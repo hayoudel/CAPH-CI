@@ -1,193 +1,487 @@
-import { useState, useEffect } from 'react';
-import { useMutation } from '@tanstack/react-query';
-import PageHero from '../components/PageHero';
-import { api } from '../api';
-import { partnershipSchema } from '../schemas/forms';
-import { useZodForm } from '../components/forms/useZodForm';
-import { a11y, ApiErrorAlert, ErrorSummary, FieldError } from '../components/forms/FormKit';
-import { useNavigation } from '../context/NavigationContext';
-import PartnershipTracker from '../components/PartnershipTracker';
+import { useState } from "react"
+import PageHero from "../components/PageHero"
+import PartnersMarquee from "../components/PartnersMarquee"
+import { useNavigation } from "../context/NavigationContext"
+import { partners } from "../mocks/data/partners"
 
 const partnerTypes = [
-  { icon: '🏢', title: 'Entreprises', description: 'Intégrez le handicap dans votre politique RSE, recrutez des profils handicapés et contribuez à une économie inclusive.' },
-  { icon: '🏛️', title: 'Administrations & Collectivités', description: 'Collaborez avec la CAPH-CI pour rendre vos services accessibles et inclusifs pour tous les citoyens.' },
-  { icon: '🌐', title: 'ONG & Fondations', description: 'Mutualisez vos ressources et expertises pour un impact plus fort en faveur des personnes handicapées.' },
-  { icon: '🌍', title: 'Organisations internationales', description: 'Rejoignez nos partenaires techniques et financiers internationaux pour des projets à grande échelle.' },
-];
+  {
+    code: "EN",
+    title: "Entreprises",
+    description:
+      "Intégrez le handicap dans votre politique RSE, développez l’emploi inclusif et soutenez des actions à impact.",
+  },
+  {
+    code: "AC",
+    title: "Administrations & Collectivités",
+    description:
+      "Collaborez avec la CAPH-CI pour rendre les politiques, services et territoires accessibles à toutes et à tous.",
+  },
+  {
+    code: "OF",
+    title: "ONG & Fondations",
+    description:
+      "Mutualisez vos ressources, vos réseaux et vos expertises en faveur des personnes handicapées.",
+  },
+  {
+    code: "OI",
+    title: "Organisations internationales",
+    description:
+      "Construisez des programmes durables et mesurables à l’échelle nationale avec la CAPH-CI.",
+  },
+]
 
-type Props = { confirmed?: boolean };
+type Props = { confirmed?: boolean }
 
 export default function PartnerPage({ confirmed }: Props) {
-  const { navigate } = useNavigation();
-  const [step, setStep] = useState<'form' | 'confirm'>(confirmed ? 'confirm' : 'form');
-  useEffect(() => { setStep(confirmed ? 'confirm' : 'form'); }, [confirmed]);
-  const { register, handleSubmit, formState: { errors, submitCount } } = useZodForm(partnershipSchema, {
-    organisation: '', responsable: '', fonction: '', telephone: '', email: '',
-    typeOrg: '', domaine: '', collaboration: '', message: '',
-  });
-  const mutation = useMutation({
-    mutationFn: api.submitPartnership,
-    onSuccess: () => navigate('partner-confirm'),
-  });
-  const onSubmit = handleSubmit(values => mutation.mutateAsync(values).catch(() => undefined));
-  const fieldIds = { message: 'message-partner' };
+  const { navigate } = useNavigation()
+  const [step, setStep] = useState<"form" | "confirm">(
+    confirmed ? "confirm" : "form",
+  )
+  const [form, setForm] = useState({
+    organisation: "",
+    responsable: "",
+    fonction: "",
+    telephone: "",
+    email: "",
+    typeOrg: "",
+    domaine: "",
+    collaboration: "",
+    message: "",
+  })
 
-  if (step === 'confirm') {
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    setStep("confirm")
+    window.scrollTo({ top: 0, behavior: "smooth" })
+  }
+
+  if (step === "confirm") {
     return (
       <>
-        <PageHero title="Demande reçue !" breadcrumbs={[{ label: 'Devenir partenaire', page: 'partner' }, { label: 'Confirmation' }]} compact />
-        <section className="py-16 bg-white">
-          <div className="max-w-xl mx-auto px-4 text-center">
-            <div className="text-7xl mb-6" aria-hidden="true">🤝</div>
-            <h2 className="text-2xl font-bold text-slate-900 font-display mb-4">Merci pour votre intérêt !</h2>
-            <p className="text-slate-600 mb-4">Votre proposition de partenariat a bien été reçue. L'équipe CAPH-CI analysera votre demande et vous contactera dans les <strong>5 jours ouvrables</strong>.</p>
-            <p className="text-slate-500 text-sm mb-8">Vous recevrez un accusé de réception par email. Pour toute urgence, contactez-nous au 07 08 24 95 30.</p>
-            <div className="flex gap-3 justify-center flex-wrap">
-              <button onClick={() => navigate('home')} className="px-5 py-2.5 bg-blue-600 text-white rounded-lg font-semibold hover:bg-blue-700 transition-colors text-sm">Retour à l'accueil</button>
-              <button onClick={() => navigate('contact')} className="px-5 py-2.5 border border-slate-300 text-slate-700 rounded-lg font-medium hover:bg-slate-50 transition-colors text-sm">Nous contacter</button>
+        <PageHero
+          title="Demande reçue !"
+          breadcrumbs={[
+            { label: "Partenariats", page: "partner" },
+            { label: "Confirmation" },
+          ]}
+          compact
+        />
+        <section className="bg-white py-16">
+          <div className="mx-auto max-w-xl px-4 text-center">
+            <div
+              className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-blue-50 text-blue-600"
+              aria-hidden="true"
+            >
+              <svg
+                className="h-10 w-10"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+              >
+                <path
+                  d="M5 12.5 9.5 17 19 7.5"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </div>
+            <h2 className="mb-4 text-2xl font-bold text-slate-900 font-display">
+              Merci pour votre intérêt
+            </h2>
+            <p className="mb-4 text-slate-600">
+              Votre proposition a été enregistrée dans cette démonstration.
+              Aucune donnée réelle n’a été transmise ni conservée.
+            </p>
+            <p className="mb-8 text-sm text-slate-500">
+              L’équipe de la CAPH-CI devra analyser et valider toute proposition
+              de partenariat.
+            </p>
+            <div className="flex flex-wrap justify-center gap-3">
+              <button
+                onClick={() => navigate("home")}
+                className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-blue-700"
+              >
+                Retour à l’accueil
+              </button>
+              <button
+                onClick={() => navigate("contact")}
+                className="rounded-lg border border-slate-300 px-5 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
+              >
+                Nous contacter
+              </button>
             </div>
           </div>
         </section>
       </>
-    );
+    )
   }
 
   return (
     <>
       <PageHero
-        title="Devenir partenaire"
-        subtitle="Rejoignez les entreprises, institutions et organisations qui s'engagent avec la CAPH-CI pour une Côte d'Ivoire inclusive."
-        breadcrumbs={[{ label: 'Devenir partenaire' }]}
+        title="Nos partenariats"
+        subtitle="Des collaborations engagées pour faire progresser les droits, l’autonomie et la pleine participation des personnes handicapées en Côte d’Ivoire."
+        breadcrumbs={[{ label: "Partenariats" }]}
       />
 
-      {/* Partner types */}
-      {/* Formulaire à gauche, informations à droite */}
-      <section className="py-12 bg-white">
-        <div className="max-w-7xl mx-auto px-4">
-          <div className="grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] gap-10 items-start">
-
-            {/* ───── GAUCHE : formulaire ───── */}
-         <div className="flex flex-wrap items-center gap-4 mb-6"> 
-              <h2 className="text-xl font-bold text-slate-900 font-display">
-                Proposer un partenariat
-              </h2>
-
-              <button
-                type="button"
-                onClick={() => {
-                  document.getElementById('partnership-tracker')?.scrollIntoView({
-                    behavior: 'smooth',
-                    block: 'start'
-                  });
-                }}
-                className="px-3 py-2 border border-blue-600 text-blue-600 rounded-lg font-semibold text-sm hover:bg-blue-50 transition-colors"
+      <section
+        className="bg-white py-16"
+        aria-labelledby="partnership-intro-title"
+      >
+        <div className="mx-auto grid max-w-7xl gap-12 px-6 lg:grid-cols-[1.15fr_0.85fr] lg:items-center">
+          <div>
+            <p className="mb-3 text-xs font-bold uppercase tracking-[0.18em] text-blue-600">
+              Construire ensemble
+            </p>
+            <h2
+              id="partnership-intro-title"
+              className="mb-5 text-3xl font-bold text-slate-900 font-display"
+            >
+              Un partenariat au service d’un impact durable
+            </h2>
+            <p className="mb-4 leading-relaxed text-slate-600">
+              La CAPH-CI développe des collaborations avec les institutions, les
+              entreprises, les fondations, les organisations de la société
+              civile et les acteurs internationaux qui partagent son engagement
+              pour une société inclusive.
+            </p>
+            <p className="leading-relaxed text-slate-600">
+              Chaque partenariat est construit autour d’objectifs communs, de
+              responsabilités clairement définies et d’actions concrètes dans
+              les domaines de l’emploi, de la formation, de la santé, de
+              l’accessibilité et de la protection sociale.
+            </p>
+          </div>
+          <div className="rounded-3xl bg-[#1A1A1A] p-8 text-white shadow-xl">
+            <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-blue-600">
+              <svg
+                className="h-6 w-6"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                aria-hidden="true"
               >
-                Suivre ma demande
-              </button>
-              <form onSubmit={onSubmit} noValidate className="space-y-5 bg-white border border-slate-200 rounded-2xl p-8">
-                <ErrorSummary errors={errors} ids={fieldIds} show={submitCount > 0} submitCount={submitCount} />
-                <div className="grid sm:grid-cols-2 gap-4">
-                  {[
-                    { id: 'organisation', label: 'Organisation *', type: 'text', placeholder: 'Nom de votre organisation', key: 'organisation' as const },
-                    { id: 'responsable', label: 'Responsable *', type: 'text', placeholder: 'Nom & Prénom', key: 'responsable' as const },
-                    { id: 'fonction', label: 'Fonction *', type: 'text', placeholder: 'Votre poste', key: 'fonction' as const },
-                    { id: 'telephone', label: 'Téléphone *', type: 'tel', placeholder: '+225 07 00 00 00 00', key: 'telephone' as const },
-                    { id: 'email', label: 'Email *', type: 'email', placeholder: 'votre@email.com', key: 'email' as const },
-                  ].map(f => (
-                    <div key={f.id} className={f.id === 'email' ? 'sm:col-span-2' : ''}>
-                      <label htmlFor={f.id} className="block text-sm font-medium text-slate-700 mb-1">{f.label}</label>
-                      <input {...register(f.key)} {...a11y(errors, f.key, f.id)} type={f.type} placeholder={f.placeholder}
-                        className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none" />
-                      <FieldError errors={errors} name={f.key} id={f.id} />
-                    </div>
-                  ))}
-                </div>
-
-                <div className="grid sm:grid-cols-2 gap-4">
-                  <div>
-                    <label htmlFor="typeOrg" className="block text-sm font-medium text-slate-700 mb-1">Type d'organisation *</label>
-                    <select {...register('typeOrg')} {...a11y(errors, 'typeOrg', 'typeOrg')} className="w-full px-3 py-2.5 rounded-lg border border-slate-300 text-sm focus:border-blue-500 outline-none bg-white">
-                      <option value="">Choisir...</option>
-                      {['Entreprise privée', 'Administration publique', 'Collectivité territoriale', 'ONG', 'Fondation', 'Organisation internationale', 'Autre'].map(t => <option key={t} value={t}>{t}</option>)}
-                    </select>
-                    <FieldError errors={errors} name="typeOrg" id="typeOrg" />
-                  </div>
-                  <div>
-                    <label htmlFor="collaboration" className="block text-sm font-medium text-slate-700 mb-1">Type de collaboration *</label>
-                    <select {...register('collaboration')} {...a11y(errors, 'collaboration', 'collaboration')} className="w-full px-3 py-2.5 rounded-lg border border-slate-300 text-sm focus:border-blue-500 outline-none bg-white">
-                      <option value="">Choisir...</option>
-                      {['Partenariat technique', 'Partenariat financier', 'Partenariat RSE', 'Partenariat de projet', 'Mécénat', 'Autre'].map(t => <option key={t} value={t}>{t}</option>)}
-                    </select>
-                    <FieldError errors={errors} name="collaboration" id="collaboration" />
-                  </div>
-                </div>
-
-                <div>
-                  <label htmlFor="domaine" className="block text-sm font-medium text-slate-700 mb-1">Domaine de partenariat</label>
-                  <input {...register('domaine')} id="domaine" type="text" placeholder="Ex : Emploi inclusif, accessibilité numérique..."
-                    className="w-full px-3 py-2.5 rounded-lg border border-slate-300 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none" />
-                </div>
-
-                <div>
-                  <label htmlFor="message-partner" className="block text-sm font-medium text-slate-700 mb-1">Message *</label>
-                  <textarea {...register('message')} {...a11y(errors, 'message', 'message-partner')} rows={5} placeholder="Décrivez votre projet de partenariat, vos objectifs et ce que vous souhaitez apporter à la CAPH-CI..."
-                    className="w-full px-3 py-2.5 rounded-lg border border-slate-300 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none resize-none" />
-                  <FieldError errors={errors} name="message" id="message-partner" />
-                </div>
-
-                <ApiErrorAlert message={mutation.error?.message} />
-                <button type="submit" disabled={mutation.isPending} aria-busy={mutation.isPending} className="w-full py-3.5 bg-blue-600 text-white rounded-lg font-semibold hover:bg-blue-700 transition-colors disabled:opacity-60 cursor-pointer">
-                  {mutation.isPending ? 'Envoi en cours…' : 'Envoyer ma proposition de partenariat'}
-                </button>
-              </form>
-              <div id="partnership-tracker" className="scroll-mt-24 mt-8">
-                <PartnershipTracker />
-              </div>
+                <path
+                  d="M8 12h8M12 8v8M5 5h14v14H5z"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
             </div>
-
-            {/* ───── DROITE : informations ───── */}
-            <aside className="space-y-8" aria-label="Informations sur le partenariat">
-              {/* Types de partenariats */}
-              <div>
-                <h2 className="text-2xl font-bold text-slate-900 font-display mb-6">Types de partenariats</h2>
-                <div className="grid sm:grid-cols-2 gap-4">
-                  {partnerTypes.map(p => (
-                    <div key={p.title} className="p-2 rounded-xl border border-slate-200 hover:border-blue-200 transition-colors">
-                      <div className="text-xl mb-3" aria-hidden="true">{p.icon}</div>
-                      <h3 className="font-bold text-slate-900 font-display text-sm mb-2">{p.title}</h3>
-                      <p className="text-slate-500 text-xs leading-relaxed">{p.description}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Avantages */}
-              <div className="bg-blue-50 border border-blue-200 rounded-2xl p-8">
-                <h2 className="text-lg font-bold text-slate-900 font-display mb-6">Pourquoi s'associer à la CAPH-CI ?</h2>
-                <div className="space-y-5">
-                  {[
-                    { icon: '🌟', title: 'Visibilité nationale', text: 'Votre logo sur nos supports officiels, portail web et événements nationaux.' },
-                    { icon: '🎯', title: 'Impact concret', text: 'Contribuez directement à des projets qui transforment les conditions de vie des PH.' },
-                    { icon: '🤝', title: 'Réseau exclusif', text: 'Accédez au réseau des 37 organisations affiliées et des délégations régionales.' },
-                    { icon: '📊', title: 'Rapport d\'impact', text: 'Recevez un rapport annuel détaillé sur l\'utilisation de votre contribution.' },
-                    { icon: '💼', title: 'Expertise RSE', text: 'Bénéficiez de l\'expertise du Cabinet CAPH-CI Conseil pour vos enjeux handicap.' },
-                    { icon: '🏅', title: 'Reconnaissance', text: 'Label Partenaire CAPH-CI valorisable dans votre communication RSE et ESG.' },
-                  ].map(b => (
-                    <div key={b.title} className="flex gap-3">
-                      <span className="text-sm flex-shrink-0" aria-hidden="true">{b.icon}</span>
-                      <div>
-                        <div className="font-bold text-slate-900 text-sm font-display">{b.title}</div>
-                        <p className="text-slate-600 text-xs">{b.text}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </aside>
-
+            <h3 className="mb-3 text-xl font-bold font-display">
+              Vous souhaitez agir avec nous ?
+            </h3>
+            <p className="mb-6 text-sm leading-relaxed text-slate-300">
+              Présentez votre organisation, votre expertise et le type de
+              collaboration envisagé. La CAPH-CI étudiera votre proposition.
+            </p>
+            <a
+              href="#proposer-partenariat"
+              className="inline-flex min-h-11 items-center justify-center rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-blue-700"
+            >
+              Proposer un partenariat
+            </a>
           </div>
         </div>
       </section>
+
+      <PartnersMarquee compact />
+
+      <section
+        className="bg-slate-50 py-16"
+        aria-labelledby="partner-list-title"
+      >
+        <div className="mx-auto max-w-7xl px-6">
+          <div className="mx-auto mb-10 max-w-3xl text-center">
+            <p className="mb-3 text-xs font-bold uppercase tracking-[0.18em] text-blue-600">
+              Réseau de collaboration
+            </p>
+            <h2
+              id="partner-list-title"
+              className="mb-4 text-3xl font-bold text-slate-900 font-display"
+            >
+              Présentation de nos partenariats
+            </h2>
+            <p className="text-slate-600">
+              Les noms et logos officiels seront ajoutés dès leur validation.
+              Les cartes ci-dessous présentent les formes de collaboration
+              prévues.
+            </p>
+          </div>
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {partners.map((partner) => (
+              <article
+                key={partner.id}
+                className="group rounded-2xl border border-slate-200 bg-white p-6 transition-all hover:-translate-y-1 hover:border-blue-200 hover:shadow-lg"
+              >
+                <div className="mb-5 flex items-start justify-between gap-4">
+                  <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-blue-50 text-lg font-extrabold text-blue-700 font-display">
+                    {partner.initials}
+                  </div>
+                  <span className="rounded-full bg-orange-50 px-3 py-1 text-[0.68rem] font-bold uppercase tracking-wide text-orange-700">
+                    À valider
+                  </span>
+                </div>
+                <p className="mb-2 text-xs font-bold uppercase tracking-wider text-blue-600">
+                  {partner.category}
+                </p>
+                <h3 className="mb-3 text-lg font-bold text-slate-900 font-display">
+                  {partner.name}
+                </h3>
+                <p className="text-sm leading-relaxed text-slate-600">
+                  {partner.description}
+                </p>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="bg-white py-16" aria-labelledby="partner-types-title">
+        <div className="mx-auto max-w-7xl px-6">
+          <h2
+            id="partner-types-title"
+            className="mb-8 text-center text-2xl font-bold text-slate-900 font-display"
+          >
+            Avec qui collaborons-nous ?
+          </h2>
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {partnerTypes.map((type) => (
+              <article
+                key={type.title}
+                className="rounded-2xl border border-slate-200 p-6 transition-colors hover:border-blue-200"
+              >
+                <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-blue-600 text-xs font-extrabold text-white font-display">
+                  {type.code}
+                </div>
+                <h3 className="mb-2 text-sm font-bold text-slate-900 font-display">
+                  {type.title}
+                </h3>
+                <p className="text-xs leading-relaxed text-slate-500">
+                  {type.description}
+                </p>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section
+        id="proposer-partenariat"
+        className="scroll-mt-40 bg-slate-50 py-16"
+        aria-labelledby="partnership-form-title"
+      >
+        <div className="mx-auto max-w-2xl px-6">
+          <div className="mb-8 text-center">
+            <p className="mb-3 text-xs font-bold uppercase tracking-[0.18em] text-blue-600">
+              Passez à l’action
+            </p>
+            <h2
+              id="partnership-form-title"
+              className="mb-3 text-3xl font-bold text-slate-900 font-display"
+            >
+              Proposer un partenariat
+            </h2>
+            <p className="text-sm text-slate-600">
+              Cette soumission est une simulation : aucune donnée réelle n’est
+              transmise ni conservée.
+            </p>
+          </div>
+          <form
+            onSubmit={handleSubmit}
+            className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8"
+          >
+            <div className="grid gap-4 sm:grid-cols-2">
+              {[
+                {
+                  id: "organisation",
+                  label: "Organisation *",
+                  type: "text",
+                  placeholder: "Nom de votre organisation",
+                  key: "organisation" as keyof typeof form,
+                },
+                {
+                  id: "responsable",
+                  label: "Responsable *",
+                  type: "text",
+                  placeholder: "Nom et prénom",
+                  key: "responsable" as keyof typeof form,
+                },
+                {
+                  id: "fonction",
+                  label: "Fonction *",
+                  type: "text",
+                  placeholder: "Votre poste",
+                  key: "fonction" as keyof typeof form,
+                },
+                {
+                  id: "telephone",
+                  label: "Téléphone *",
+                  type: "tel",
+                  placeholder: "+225 07 00 00 00 00",
+                  key: "telephone" as keyof typeof form,
+                },
+                {
+                  id: "email",
+                  label: "Email *",
+                  type: "email",
+                  placeholder: "votre@email.com",
+                  key: "email" as keyof typeof form,
+                },
+              ].map((field) => (
+                <div
+                  key={field.id}
+                  className={field.id === "email" ? "sm:col-span-2" : ""}
+                >
+                  <label
+                    htmlFor={field.id}
+                    className="mb-1 block text-sm font-medium text-slate-700"
+                  >
+                    {field.label}
+                  </label>
+                  <input
+                    id={field.id}
+                    type={field.type}
+                    placeholder={field.placeholder}
+                    required
+                    value={form[field.key]}
+                    onChange={(event) =>
+                      setForm((previous) => ({
+                        ...previous,
+                        [field.key]: event.target.value,
+                      }))
+                    }
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                  />
+                </div>
+              ))}
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label
+                  htmlFor="typeOrg"
+                  className="mb-1 block text-sm font-medium text-slate-700"
+                >
+                  Type d’organisation *
+                </label>
+                <select
+                  id="typeOrg"
+                  required
+                  value={form.typeOrg}
+                  onChange={(event) =>
+                    setForm((previous) => ({
+                      ...previous,
+                      typeOrg: event.target.value,
+                    }))
+                  }
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-500"
+                >
+                  <option value="">Choisir...</option>
+                  {[
+                    "Entreprise privée",
+                    "Administration publique",
+                    "Collectivité territoriale",
+                    "ONG",
+                    "Fondation",
+                    "Organisation internationale",
+                    "Autre",
+                  ].map((type) => (
+                    <option key={type} value={type}>
+                      {type}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label
+                  htmlFor="collaboration"
+                  className="mb-1 block text-sm font-medium text-slate-700"
+                >
+                  Type de collaboration *
+                </label>
+                <select
+                  id="collaboration"
+                  required
+                  value={form.collaboration}
+                  onChange={(event) =>
+                    setForm((previous) => ({
+                      ...previous,
+                      collaboration: event.target.value,
+                    }))
+                  }
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-500"
+                >
+                  <option value="">Choisir...</option>
+                  {[
+                    "Partenariat technique",
+                    "Partenariat financier",
+                    "Partenariat RSE",
+                    "Partenariat de projet",
+                    "Mécénat",
+                    "Autre",
+                  ].map((type) => (
+                    <option key={type} value={type}>
+                      {type}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <div>
+              <label
+                htmlFor="domaine"
+                className="mb-1 block text-sm font-medium text-slate-700"
+              >
+                Domaine de partenariat
+              </label>
+              <input
+                id="domaine"
+                type="text"
+                placeholder="Ex. : emploi inclusif, accessibilité numérique"
+                value={form.domaine}
+                onChange={(event) =>
+                  setForm((previous) => ({
+                    ...previous,
+                    domaine: event.target.value,
+                  }))
+                }
+                className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="message-partner"
+                className="mb-1 block text-sm font-medium text-slate-700"
+              >
+                Description de la proposition *
+              </label>
+              <textarea
+                id="message-partner"
+                required
+                rows={5}
+                placeholder="Décrivez votre projet, ses objectifs et la contribution envisagée..."
+                value={form.message}
+                onChange={(event) =>
+                  setForm((previous) => ({
+                    ...previous,
+                    message: event.target.value,
+                  }))
+                }
+                className="w-full resize-none rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+              />
+            </div>
+            <button
+              type="submit"
+              className="w-full rounded-lg bg-blue-600 py-3.5 font-semibold text-white transition-colors hover:bg-blue-700"
+            >
+              Envoyer ma proposition de partenariat
+            </button>
+          </form>
+        </div>
+      </section>
     </>
-  );
+  )
 }

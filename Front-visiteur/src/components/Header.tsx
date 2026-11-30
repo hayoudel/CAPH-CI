@@ -45,6 +45,7 @@ const navGroups: NavGroup[] = [
   { id: 'news', label: 'Actualités', page: 'news' },
   { id: 'agenda', label: 'Agenda', page: 'agenda' },
   { id: 'opportunities', label: 'Opportunités', page: 'opportunities' },
+  { id: 'Partenaire', label: 'Partenaire', page: 'partnerPage' },
   { id: 'media', label: 'Médiathèque', page: 'media' },
   { id: 'resources', label: 'Ressources', page: 'resources' },
   { id: 'contact', label: 'Contact', page: 'contact' },
@@ -80,6 +81,7 @@ const pageParent: Partial<Record<PageName, string>> = {
   members: 'home',
   opportunities: 'opportunities',
   'opportunity-detail': 'opportunities',
+  partner: 'partnerPages',
   resources: 'resources',
   'resource-detail': 'resources',
   contact: 'contact',
@@ -174,6 +176,7 @@ function Dropdown({
             );
           })}
         </div>
+        
       )}
     </div>
   );

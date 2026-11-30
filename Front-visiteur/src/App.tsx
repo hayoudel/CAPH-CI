@@ -115,6 +115,7 @@ export function AppRoutes() {
         <Route path={p['adhesion-form']} element={<AdhesionPage initialStep="form" />} />
         <Route path={p['adhesion-confirm']} element={<AdhesionPage initialStep="confirm" />} />
         <Route path={p.partner} element={<PartnerPage />} />
+        <Route path={p.partnerPage} element={<PartnerPage />} />
         <Route path={p['partner-confirm']} element={<PartnerPage confirmed />} />
         <Route path={p.donate} element={<DonatePage />} />
         <Route path={p['donate-confirm']} element={<DonatePage confirmed />} />
