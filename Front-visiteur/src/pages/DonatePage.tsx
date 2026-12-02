@@ -87,11 +87,11 @@ export default function DonatePage({ confirmed }: Props) {
   if (step === 5) {
     return (
       <>
-        <PageHero title="Simulation terminée" breadcrumbs={[{ label: 'Faire un don', page: 'donate' }, { label: 'Confirmation' }]} compact />
+        <PageHero title="Confirmation" breadcrumbs={[{ label: 'Faire un don', page: 'donate' }, { label: 'Confirmation' }]} compact />
         <section className="py-16 bg-white">
           <div className="max-w-xl mx-auto px-4 text-center">
             <div className="text-7xl mb-6" aria-hidden="true">❤️</div>
-            <h2 className="text-2xl font-bold text-slate-900 font-display mb-4">Votre parcours de don est prêt</h2>
+            <h2 className="text-2xl font-bold text-slate-900 font-display mb-4">Merçi pour votre don </h2>
             <div className="bg-blue-50 border border-blue-200 rounded-xl p-5 mb-6 text-left space-y-2">
               {finalAmount && <div className="flex justify-between text-sm"><span className="text-slate-500">Montant</span><span className="font-bold text-slate-900">{finalAmount.toLocaleString('fr-FR')} FCFA</span></div>}
               <div className="flex justify-between text-sm"><span className="text-slate-500">Type</span><span className="font-bold text-slate-900">{supportForms.find(item => item.id === type)?.label}</span></div>

@@ -11,6 +11,7 @@ const navCol: { label: string; page: PageName }[] = [
   { label: 'Actualités', page: 'news' },
   { label: 'Agenda', page: 'agenda' },
   { label: 'Opportunités', page: 'opportunities' },
+  { label: 'Partenaire', page: 'partnerPage' },
   { label: 'Médiathèque', page: 'media' },
   { label: 'Ressources', page: 'resources' },
   { label: 'Contact', page: 'contact' },
@@ -33,7 +34,7 @@ export default function Footer() {
   return (
     <footer className="bg-slate-900 text-white" role="contentinfo">
       <div className="max-w-7xl mx-auto px-4 pt-14 pb-8">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-10 mb-12">
+     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_0.8fr_1.2fr] gap-x-8 gap-y-10 mb-12 items-start">
           {/* Brand */}
           <div>
             <div className="flex items-center gap-2.5 mb-4">
@@ -50,11 +51,13 @@ export default function Footer() {
 
           {/* Navigation */}
           <div>
-            <h3 className="font-semibold text-white mb-4 text-sm uppercase tracking-wider font-display">Navigation</h3>
-            <ul className="space-y-2">
+            <h3 className="font-semibold text-white mb-4 text-sm uppercase tracking-wider font-display text-center">
+              Navigation
+            </h3>
+            <ul className="grid grid-cols-2 gap-x-2 gap-y-1">
               {navCol.map(item => (
                 <li key={item.page}>
-                  <button onClick={() => navigate(item.page)} className="text-slate-400 hover:text-blue-400 transition-colors text-sm text-left">
+                  <button onClick={() => navigate(item.page)} className="text-slate-400 hover:text-blue-400 transition-colors text-sm text-left cursor-pointer">
                     {item.label}
                   </button>
                 </li>
@@ -68,7 +71,7 @@ export default function Footer() {
             <ul className="space-y-2">
               {participerCol.map(item => (
                 <li key={item.label}>
-                  <button onClick={() => navigate(item.page)} className="text-slate-400 hover:text-blue-400 transition-colors text-sm text-left">
+                  <button onClick={() => navigate(item.page)} className="text-slate-400 hover:text-blue-400 transition-colors text-sm text-left cursor-pointer">
                     {item.label}
                   </button>
                 </li>

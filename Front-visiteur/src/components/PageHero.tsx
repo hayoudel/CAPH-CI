@@ -19,9 +19,9 @@ export default function PageHero({ title, subtitle, breadcrumbs, compact, childr
         {/* Breadcrumb */}
         {breadcrumbs && (
           <nav aria-label="Fil d'Ariane" className="mb-2">
-            <ol className="flex items-center gap-2 text-sm text-slate-400 flex-wrap">
+            <ol className="flex items-center gap-2 text-sm text-slate-700 flex-wrap">
               <li>
-                <button onClick={() => navigate('home')} className="hover:text-blue-400 transition-colors">Accueil</button>
+                <button onClick={() => navigate('home')} className="hover:text-blue-100 transition-colors">Accueil</button>
               </li>
               {breadcrumbs.map((crumb, i) => (
                 <li key={i} className="flex items-center gap-2">
@@ -48,7 +48,7 @@ export default function PageHero({ title, subtitle, breadcrumbs, compact, childr
           </button>
           <div className="flex-1">
             <h1 className="text-2xl sm:text-3xl lg:text-lg font-bold font-display">{title}</h1>
-            {subtitle && <p className="text-slate-300 lg:text-xs mt-2 text-base max-w-2xl">{subtitle}</p>}
+            {subtitle && <p className="text-slate-100 lg:text-xs mt-2 text-base max-w-2xl">{subtitle}</p>}
             {children}
           </div>
         </div>
