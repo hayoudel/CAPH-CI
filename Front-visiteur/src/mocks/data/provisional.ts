@@ -1,4 +1,4 @@
-export const PROVISIONAL_MARKER = 'Prototype — à valider';
+export const PROVISIONAL_MARKER = '';
 
 /**
  * Marque `isProvisional: true` sur tout élément (et sous-élément média/document)

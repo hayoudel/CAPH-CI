@@ -20,6 +20,7 @@ import {
   Award, Plus, Handshake, Heart
 } from 'lucide-react';
 
+import PartnersMarquee from "../components/PartnersMarquee"
 const domainIcons = {
   droits: Scale,
   emploi: BriefcaseBusiness,
@@ -396,9 +397,9 @@ function HomePageContent({ domains, projects, newsItems, opportunities }: { doma
               <div className="p-10 lg:p-14">
                 <h2 className="text-3xl font-bold text-white font-display mb-4 leading-tight">
                   Cabinet CAPH-CI Conseil<br />
-                  <span className="text-blue-300">en Solutions Handicap</span>
+                  <span className="text-blue-100">en Solutions Handicap</span>
                 </h2>
-                <p className="text-slate-300 leading-relaxed mb-8 text-sm">
+                <p className="text-slate-700 leading-relaxed mb-8 text-sm">
                   Accompagnez votre organisation vers une inclusion réelle et mesurable. Notre cabinet propose des prestations de conseil, audit d'accessibilité, formation RSE et certification pour les entreprises, institutions publiques et organisations internationales.
                 </p>
 
@@ -413,7 +414,7 @@ function HomePageContent({ domains, projects, newsItems, opportunities }: { doma
                     const Icon = s.icon;
 
                     return (
-                      <div key={s.label} className="p-3.5 rounded-xl bg-white/8 border border-white/10">
+                      <div key={s.label} className="p-3.5 rounded-xl bg-white/6 border border-white/10">
                         <div className="mb-2">
                           <Icon
                             size={23}
@@ -427,7 +428,7 @@ function HomePageContent({ domains, projects, newsItems, opportunities }: { doma
                           {s.label}
                         </div>
 
-                        <div className="text-slate-400 text-xs">
+                        <div className="text-slate-700 text-xs">
                           {s.desc}
                         </div>
                       </div>
@@ -454,7 +455,7 @@ function HomePageContent({ domains, projects, newsItems, opportunities }: { doma
 
               {/* Right — stats column */}
               <div className="hidden lg:flex flex-col justify-center p-10 lg:p-14 border-l border-white/10">
-                <p className="text-blue-200 text-xs font-semibold tracking-widest uppercase mb-8">Pourquoi nous choisir</p>
+                <p className="text-blue-400 text-xl font-semibold tracking-widest uppercase mb-8">Pourquoi nous choisir</p>
                 <div className="space-y-6">
                   {[
                     { num: '10+', label: 'Années d\'expertise', sub: 'Inclusion du handicap en Côte d\'Ivoire' },
@@ -465,7 +466,7 @@ function HomePageContent({ domains, projects, newsItems, opportunities }: { doma
                       <div className="text-3xl font-bold text-blue-400 font-display w-16 flex-shrink-0">{s.num}</div>
                       <div>
                         <div className="font-bold text-white text-sm font-display">{s.label}</div>
-                        <div className="text-slate-400 text-xs mt-0.5">{s.sub}</div>
+                        <div className="text-slate-700 text-xs mt-0.5">{s.sub}</div>
                       </div>
                     </div>
                   ))}
@@ -475,6 +476,12 @@ function HomePageContent({ domains, projects, newsItems, opportunities }: { doma
           </div>
         </div>
       </section>
+
+      {/* ══════════════════════════════════════════
+         PARTENARIATS 
+      ══════════════════════════════════════════ */}
+      <PartnersMarquee onExplore={() => navigate("partner")} compact />
+
 
       {/* ══════════════════════════════════════════
           PROJETS RÉCENTS

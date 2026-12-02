@@ -46,9 +46,6 @@ export default function PartnersMarquee({
           >
             Nos partenaires
           </h2>
-          <p className="mt-2 max-w-2xl text-sm text-slate-500">
-            Les logos officiels seront publiés après validation par la CAPH-CI.
-          </p>
         </div>
         {onExplore && (
           <button

@@ -4,6 +4,7 @@ import PartnersMarquee from "../components/PartnersMarquee"
 import { useNavigation } from "../context/NavigationContext"
 import { partners } from "../mocks/data/partners"
 
+import PartnershipTracker from "../components/PartnershipTracker"
 const partnerTypes = [
   {
     code: "EN",
@@ -155,22 +156,7 @@ export default function PartnerPage({ confirmed }: Props) {
             </p>
           </div>
           <div className="rounded-3xl bg-[#1A1A1A] p-8 text-white shadow-xl">
-            <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-blue-600">
-              <svg
-                className="h-6 w-6"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                aria-hidden="true"
-              >
-                <path
-                  d="M8 12h8M12 8v8M5 5h14v14H5z"
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            </div>
+          
             <h3 className="mb-3 text-xl font-bold font-display">
               Vous souhaitez agir avec nous ?
             </h3>
@@ -178,12 +164,21 @@ export default function PartnerPage({ confirmed }: Props) {
               Présentez votre organisation, votre expertise et le type de
               collaboration envisagé. La CAPH-CI étudiera votre proposition.
             </p>
-            <a
-              href="#proposer-partenariat"
-              className="inline-flex min-h-11 items-center justify-center rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-blue-700"
-            >
-              Proposer un partenariat
-            </a>
+         <div className="flex flex-col gap-3 sm:flex-row ">
+  <a
+    href="#proposer-partenariat"
+    className="inline-flex min-h-11 items-center justify-center rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-blue-700"
+  >
+    Proposer un partenariat
+  </a>
+
+  <a
+    href="#partnership-tracker"
+    className="inline-flex min-h-11 items-center justify-center rounded-lg border border-white/40 px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-white/10"
+  >
+    Suivre ma demande
+  </a>
+</div>
           </div>
         </div>
       </section>
@@ -269,219 +264,248 @@ export default function PartnerPage({ confirmed }: Props) {
         </div>
       </section>
 
-      <section
-        id="proposer-partenariat"
-        className="scroll-mt-40 bg-slate-50 py-16"
-        aria-labelledby="partnership-form-title"
-      >
-        <div className="mx-auto max-w-2xl px-6">
-          <div className="mb-8 text-center">
-            <p className="mb-3 text-xs font-bold uppercase tracking-[0.18em] text-blue-600">
-              Passez à l’action
-            </p>
-            <h2
-              id="partnership-form-title"
-              className="mb-3 text-3xl font-bold text-slate-900 font-display"
-            >
-              Proposer un partenariat
-            </h2>
-            <p className="text-sm text-slate-600">
-              Cette soumission est une simulation : aucune donnée réelle n’est
-              transmise ni conservée.
-            </p>
-          </div>
-          <form
-            onSubmit={handleSubmit}
-            className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8"
+
+<section
+  id="proposer-partenariat"
+  className="scroll-mt-40 bg-slate-50 py-16"
+  aria-labelledby="partnership-form-title"
+>
+  <div className="mx-auto max-w-7xl px-6">
+
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
+
+      {/* COLONNE GAUCHE : PROPOSER UN PARTENARIAT */}
+      <div>
+        <div className="mb-8">
+          <p className="mb-3 text-xs font-bold uppercase tracking-[0.18em] text-blue-600">
+            Passez à l’action
+          </p>
+
+          <h2
+            id="partnership-form-title"
+            className="mb-3 text-3xl font-bold text-slate-900 font-display"
           >
-            <div className="grid gap-4 sm:grid-cols-2">
-              {[
-                {
-                  id: "organisation",
-                  label: "Organisation *",
-                  type: "text",
-                  placeholder: "Nom de votre organisation",
-                  key: "organisation" as keyof typeof form,
-                },
-                {
-                  id: "responsable",
-                  label: "Responsable *",
-                  type: "text",
-                  placeholder: "Nom et prénom",
-                  key: "responsable" as keyof typeof form,
-                },
-                {
-                  id: "fonction",
-                  label: "Fonction *",
-                  type: "text",
-                  placeholder: "Votre poste",
-                  key: "fonction" as keyof typeof form,
-                },
-                {
-                  id: "telephone",
-                  label: "Téléphone *",
-                  type: "tel",
-                  placeholder: "+225 07 00 00 00 00",
-                  key: "telephone" as keyof typeof form,
-                },
-                {
-                  id: "email",
-                  label: "Email *",
-                  type: "email",
-                  placeholder: "votre@email.com",
-                  key: "email" as keyof typeof form,
-                },
-              ].map((field) => (
-                <div
-                  key={field.id}
-                  className={field.id === "email" ? "sm:col-span-2" : ""}
-                >
-                  <label
-                    htmlFor={field.id}
-                    className="mb-1 block text-sm font-medium text-slate-700"
-                  >
-                    {field.label}
-                  </label>
-                  <input
-                    id={field.id}
-                    type={field.type}
-                    placeholder={field.placeholder}
-                    required
-                    value={form[field.key]}
-                    onChange={(event) =>
-                      setForm((previous) => ({
-                        ...previous,
-                        [field.key]: event.target.value,
-                      }))
-                    }
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-                  />
-                </div>
-              ))}
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label
-                  htmlFor="typeOrg"
-                  className="mb-1 block text-sm font-medium text-slate-700"
-                >
-                  Type d’organisation *
-                </label>
-                <select
-                  id="typeOrg"
-                  required
-                  value={form.typeOrg}
-                  onChange={(event) =>
-                    setForm((previous) => ({
-                      ...previous,
-                      typeOrg: event.target.value,
-                    }))
-                  }
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-500"
-                >
-                  <option value="">Choisir...</option>
-                  {[
-                    "Entreprise privée",
-                    "Administration publique",
-                    "Collectivité territoriale",
-                    "ONG",
-                    "Fondation",
-                    "Organisation internationale",
-                    "Autre",
-                  ].map((type) => (
-                    <option key={type} value={type}>
-                      {type}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label
-                  htmlFor="collaboration"
-                  className="mb-1 block text-sm font-medium text-slate-700"
-                >
-                  Type de collaboration *
-                </label>
-                <select
-                  id="collaboration"
-                  required
-                  value={form.collaboration}
-                  onChange={(event) =>
-                    setForm((previous) => ({
-                      ...previous,
-                      collaboration: event.target.value,
-                    }))
-                  }
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-500"
-                >
-                  <option value="">Choisir...</option>
-                  {[
-                    "Partenariat technique",
-                    "Partenariat financier",
-                    "Partenariat RSE",
-                    "Partenariat de projet",
-                    "Mécénat",
-                    "Autre",
-                  ].map((type) => (
-                    <option key={type} value={type}>
-                      {type}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-            <div>
-              <label
-                htmlFor="domaine"
-                className="mb-1 block text-sm font-medium text-slate-700"
-              >
-                Domaine de partenariat
-              </label>
-              <input
-                id="domaine"
-                type="text"
-                placeholder="Ex. : emploi inclusif, accessibilité numérique"
-                value={form.domaine}
-                onChange={(event) =>
-                  setForm((previous) => ({
-                    ...previous,
-                    domaine: event.target.value,
-                  }))
-                }
-                className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-              />
-            </div>
-            <div>
-              <label
-                htmlFor="message-partner"
-                className="mb-1 block text-sm font-medium text-slate-700"
-              >
-                Description de la proposition *
-              </label>
-              <textarea
-                id="message-partner"
-                required
-                rows={5}
-                placeholder="Décrivez votre projet, ses objectifs et la contribution envisagée..."
-                value={form.message}
-                onChange={(event) =>
-                  setForm((previous) => ({
-                    ...previous,
-                    message: event.target.value,
-                  }))
-                }
-                className="w-full resize-none rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-              />
-            </div>
-            <button
-              type="submit"
-              className="w-full rounded-lg bg-blue-600 py-3.5 font-semibold text-white transition-colors hover:bg-blue-700"
-            >
-              Envoyer ma proposition de partenariat
-            </button>
-          </form>
+            Proposer un partenariat
+          </h2>
+
+          <p className="text-sm text-slate-600">
+            Cette soumission est une simulation : aucune donnée réelle n’est
+            transmise ni conservée.
+          </p>
         </div>
-      </section>
+
+        <form
+          onSubmit={handleSubmit}
+          className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8"
+        >
+          {/* Tes champs existants */}
+          <div className="grid gap-4 sm:grid-cols-2">
+            {[
+              {
+                id: "organisation",
+                label: "Organisation *",
+                type: "text",
+                placeholder: "Nom de votre organisation",
+                key: "organisation" as keyof typeof form,
+              },
+              {
+                id: "responsable",
+                label: "Responsable *",
+                type: "text",
+                placeholder: "Nom et prénom",
+                key: "responsable" as keyof typeof form,
+              },
+              {
+                id: "fonction",
+                label: "Fonction *",
+                type: "text",
+                placeholder: "Votre poste",
+                key: "fonction" as keyof typeof form,
+              },
+              {
+                id: "telephone",
+                label: "Téléphone *",
+                type: "tel",
+                placeholder: "+225 07 00 00 00 00",
+                key: "telephone" as keyof typeof form,
+              },
+              {
+                id: "email",
+                label: "Email *",
+                type: "email",
+                placeholder: "votre@email.com",
+                key: "email" as keyof typeof form,
+              },
+            ].map((field) => (
+              <div
+                key={field.id}
+                className={field.id === "email" ? "sm:col-span-2" : ""}
+              >
+                <label
+                  htmlFor={field.id}
+                  className="mb-1 block text-sm font-medium text-slate-700"
+                >
+                  {field.label}
+                </label>
+
+                <input
+                  id={field.id}
+                  type={field.type}
+                  placeholder={field.placeholder}
+                  required
+                  value={form[field.key]}
+                  onChange={(event) =>
+                    setForm((previous) => ({
+                      ...previous,
+                      [field.key]: event.target.value,
+                    }))
+                  }
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                />
+              </div>
+            ))}
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="typeOrg" className="mb-1 block text-sm font-medium text-slate-700">
+                Type d’organisation *
+              </label>
+
+              <select
+                id="typeOrg"
+                required
+                value={form.typeOrg}
+                onChange={(event) =>
+                  setForm((previous) => ({
+                    ...previous,
+                    typeOrg: event.target.value,
+                  }))
+                }
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-500"
+              >
+                <option value="">Choisir...</option>
+                {[
+                  "Entreprise privée",
+                  "Administration publique",
+                  "Collectivité territoriale",
+                  "ONG",
+                  "Fondation",
+                  "Organisation internationale",
+                  "Autre",
+                ].map((type) => (
+                  <option key={type} value={type}>{type}</option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="collaboration" className="mb-1 block text-sm font-medium text-slate-700">
+                Type de collaboration *
+              </label>
+
+              <select
+                id="collaboration"
+                required
+                value={form.collaboration}
+                onChange={(event) =>
+                  setForm((previous) => ({
+                    ...previous,
+                    collaboration: event.target.value,
+                  }))
+                }
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-500"
+              >
+                <option value="">Choisir...</option>
+                {[
+                  "Partenariat technique",
+                  "Partenariat financier",
+                  "Partenariat RSE",
+                  "Partenariat de projet",
+                  "Mécénat",
+                  "Autre",
+                ].map((type) => (
+                  <option key={type} value={type}>{type}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label htmlFor="domaine" className="mb-1 block text-sm font-medium text-slate-700">
+              Domaine de partenariat
+            </label>
+
+            <input
+              id="domaine"
+              type="text"
+              placeholder="Ex. : emploi inclusif, accessibilité numérique"
+              value={form.domaine}
+              onChange={(event) =>
+                setForm((previous) => ({
+                  ...previous,
+                  domaine: event.target.value,
+                }))
+              }
+              className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="message-partner" className="mb-1 block text-sm font-medium text-slate-700">
+              Description de la proposition *
+            </label>
+
+            <textarea
+              id="message-partner"
+              required
+              rows={5}
+              placeholder="Décrivez votre projet, ses objectifs et la contribution envisagée..."
+              value={form.message}
+              onChange={(event) =>
+                setForm((previous) => ({
+                  ...previous,
+                  message: event.target.value,
+                }))
+              }
+              className="w-full resize-none rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+            />
+          </div>
+
+          <button
+            type="submit"
+            className="w-full rounded-lg bg-blue-600 py-3.5 font-semibold text-white transition-colors hover:bg-blue-700"
+          >
+            Envoyer ma proposition de partenariat
+          </button>
+        </form>
+      </div>
+
+      {/* COLONNE DROITE : SUIVRE MA DEMANDE */}
+      <div id="partnership-tracker" className="scroll-mt-32">
+        <div className="mb-8">
+          <p className="mb-3 text-xs font-bold uppercase tracking-[0.18em] text-blue-600">
+            Espace de suivi
+          </p>
+
+          <h2 className="mb-3 text-3xl font-bold text-slate-900 font-display">
+            Suivre ma demande
+          </h2>
+
+          <p className="text-sm text-slate-600">
+            Saisissez la référence reçue lors de l'envoi de votre proposition
+            pour consulter l'état de son traitement.
+          </p>
+        </div>
+
+        <PartnershipTracker />
+      </div>
+
+    </div>
+  </div>
+</section>
+
+
     </>
   )
 }

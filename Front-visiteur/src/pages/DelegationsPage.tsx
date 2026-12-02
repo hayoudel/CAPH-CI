@@ -1,7 +1,7 @@
 import { useMemo, useState, type KeyboardEvent } from 'react';
 import PageHero from '../components/PageHero';
 import QueryState from '../components/QueryState';
-import ProvisionalBadge from '../components/ProvisionalBadge';
+
 import { useDelegations } from '../hooks/queries';
 import { useNavigation } from '../context/NavigationContext';
 import { ciMap, projectPoint } from '../lib/ciMap';
@@ -187,10 +187,10 @@ function DelegationsPageContent({ delegations, initialId }: { delegations: Deleg
                           <dt className="font-bold text-slate-700">Niveau</dt><dd className="text-slate-600">Délégation {selectedDelegation.level}</dd>
                           <dt className="font-bold text-slate-700">Chef-lieu</dt><dd className="text-slate-600">{selectedDelegation.chefLieu}</dd>
                           <dt className="font-bold text-slate-700">District</dt><dd className="text-slate-600">{selectedDelegation.district}</dd>
-                          <dt className="font-bold text-slate-700">Contact</dt><dd className="text-slate-600">À valider par la CAPH-CI</dd>
+                          <dt className="font-bold text-slate-700">Contact</dt><dd className="text-slate-600"></dd>
                         </dl>
                       )}
-                      <div className="mt-4"><ProvisionalBadge item={selectedDelegation ?? zoneDelegations[0]} /></div>
+                     
                     </>
                   ) : (
                     <>
@@ -200,7 +200,7 @@ function DelegationsPageContent({ delegations, initialId }: { delegations: Deleg
                   )}
                 </div>
 
-                <div className="rounded-2xl bg-[#004D29] text-white p-7">
+                <div className="rounded-2xl bg-[#F56600] text-white p-7">
                   <div className="text-5xl font-extrabold font-display text-[#FFD600]">45</div>
                   <h2 className="text-xl font-bold font-display mt-2">délégations régionales et communales</h2>
                   <p className="text-green-100 text-sm leading-relaxed mt-4">Un réseau de proximité destiné à écouter les besoins et agir au plus près des populations.</p>
@@ -214,7 +214,7 @@ function DelegationsPageContent({ delegations, initialId }: { delegations: Deleg
                   <h2 className="font-bold text-slate-900 font-display">{d.name}</h2>
                   <p className="text-sm text-slate-600 mt-1">{d.chefLieu} · {regionName(d.zoneId)}</p>
                   <div className="mt-3 flex items-center justify-between gap-2">
-                    <ProvisionalBadge item={d} />
+                   
                     <button onClick={() => { selectDelegation(d); setView('map'); }} className="min-h-11 text-sm font-bold text-blue-700 hover:underline">Voir sur la carte</button>
                   </div>
                 </li>
