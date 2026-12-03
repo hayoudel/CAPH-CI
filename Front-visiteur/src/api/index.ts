@@ -1,8 +1,27 @@
-import { apiGet, apiPost } from './client';
+import { apiGet, apiPost, apiFetch } from './client';
+
 import type {
-  AgendaEvent, AuthSession, Delegation, Domain, FormReceipt, HomeData, MediaItem, NewsItem, OPH,
-  Opportunity, Paginated, Project, Resource, SiteSettings, Testimonial,PartnershipStatus
-} from '../types';
+  AgendaEvent,
+  Delegation,
+  Domain,
+  FormReceipt,
+  HomeData,
+  MediaItem,
+  NewsItem,
+  OPH,
+  Opportunity,
+  Paginated,
+  Project,
+  Resource,
+  SiteSettings,
+  Testimonial,
+  PartnershipStatus,
+  SessionResponse,
+  MembershipRequirements,
+  MembershipCategory,
+  MembershipRequestView
+} from '../types/index';
+
 import type {
   ContactValues, DonationValues, FundingValues, LoginValues, MembershipValues, PartnershipValues, QuoteValues,
 } from '../schemas/forms';
@@ -30,7 +49,7 @@ export const api = {
   resources: () => apiGet<Resource[]>('/resources'),
   resource: (id: string) => apiGet<Resource>(`/resources/${id}`),
   testimonials: () => apiGet<Testimonial[]>('/testimonials'),
-trackPartnership: (reference: string) => apiGet<PartnershipStatus>(`/forms/partnership/status/${encodeURIComponent(reference)}`),
+  trackPartnership: (reference: string) => apiGet<PartnershipStatus>(`/forms/partnership/status/${encodeURIComponent(reference)}`),
 
   submitContact: (v: ContactValues) => apiPost<FormReceipt>('/forms/contact', v),
   submitMembership: (v: MembershipValues) => apiPost<FormReceipt>('/forms/membership', v),
@@ -38,7 +57,69 @@ trackPartnership: (reference: string) => apiGet<PartnershipStatus>(`/forms/partn
   submitQuoteRequest: (v: QuoteValues) => apiPost<FormReceipt>('/forms/quote-request', v),
   submitFundingInterest: (v: FundingValues) => apiPost<FormReceipt>('/forms/funding-interest', v),
   submitDonationInterest: (v: DonationValues) => apiPost<FormReceipt>('/forms/donation-interest', v),
+ login: (v: LoginValues, rememberMe = false) =>
+  apiFetch<SessionResponse>('/auth/login', {
+    method: 'POST',
+    body: { ...v, rememberMe },
+    auth: false,
+  }),
 
-  login: (v: LoginValues) => apiPost<AuthSession>('/auth/login', v),
-  logout: () => apiPost<{ ok: true }>('/auth/logout', {}),
+logout: () =>
+  apiFetch<{ ok: true }>('/auth/logout', {
+    method: 'POST',
+    auth: false,
+  }),
+  // Adhésion
+membershipRequirements: (category = 'PM_ORGANISATION') =>
+  apiFetch<MembershipRequirements>('/adhesions/requirements', {
+    params: { category },
+    auth: false,
+  }),
+
+membershipCategories: () =>
+  apiFetch<MembershipCategory[]>('/adhesions/categories', {
+    auth: false,
+  }),
+  // Récupérer un dossier
+membershipRequest: (id: string, code: string) =>
+  apiFetch<MembershipRequestView>(`/adhesions/requests/${id}`, {
+    auth: false,
+    headers: { 'x-tracking-code': code },
+  }),
+
+// Ajouter une pièce justificative
+uploadMembershipDocument: (id: string, code: string, formData: FormData) =>
+  apiFetch<MembershipRequestView>(`/adhesions/requests/${id}/documents`, {
+    method: 'POST',
+    auth: false,
+    headers: { 'x-tracking-code': code },
+    body: formData,
+  }),
+
+// Supprimer une pièce justificative
+removeMembershipDocument: (id: string, docId: string, code: string) =>
+  apiFetch<void>(`/adhesions/requests/${id}/documents/${docId}`, {
+    method: 'DELETE',
+    auth: false,
+    headers: { 'x-tracking-code': code },
+  }),
+
+// Déposer définitivement le dossier
+submitMembershipRequest: (
+  id: string,
+  code: string,
+  data: {
+    acceptAccuracy: boolean;
+    acceptStatutes: boolean;
+    acceptDataProcessing: boolean;
+    signerName: string;
+    publicationConsent: boolean;
+  },
+) =>
+  apiFetch<{ reference: string }>(`/adhesions/requests/${id}/submit`, {
+    method: 'POST',
+    auth: false,
+    headers: { 'x-tracking-code': code },
+    body: data,
+  }),
 };

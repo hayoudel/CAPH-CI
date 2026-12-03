@@ -7,7 +7,7 @@ import path from 'node:path';
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: { alias: { '@': path.resolve(__dirname, './src') } },
-  server: { host: '0.0.0.0', port: 5173 },
+  server: { host: '0.0.0.0', port: 5174 },
   test: {
     environment: 'jsdom',
     globals: true,

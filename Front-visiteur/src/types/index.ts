@@ -193,7 +193,7 @@ export type FormReceipt = {
   message: string;
 };
 
-export type AuthSession = { authenticated: boolean; prototype: true; displayName: string };
+
 export type PartnershipStatusCode = 'recue' | 'en_analyse' | 'complement' | 'traitee';
 
 export type PartnershipStatus = {
@@ -205,3 +205,150 @@ export type PartnershipStatus = {
   /** Toujours vrai : statut fictif, aucune demande réelle n'est consultée. */
   simulated: true;
 };
+export interface SessionUser {
+  id: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  permissions: string[];
+  roleCodes: string[];
+  organizationId: string | null;
+  organizationName: string | null;
+  organizationRole: {
+    code: string;
+    label: string;
+  } | null;
+  delegationIds: string[];
+  isGlobalScope: boolean;
+}
+
+export interface SessionResponse {
+  accessToken: string;
+  expiresIn: number;
+  user: SessionUser;
+}
+
+// ── Adhésion (Lot F3) ──
+
+export interface RefItem {
+  id: string;
+  label: string;
+}
+
+export interface FieldSpec {
+  label: string;
+  type: 'text' | 'email' | 'phone' | 'url' | 'uuid' | 'uuidList';
+  required: boolean;
+  max?: number;
+}
+
+export type FieldSpecs = Record<string, Record<string, FieldSpec>>;
+
+export interface DocSpec {
+  type: string;
+  label: string;
+  requirement: 'REQUIRED' | 'RECOMMENDED' | 'OPTIONAL' | 'AFTER_ADMISSION';
+}
+
+export interface MembershipRequirements {
+  category: {
+    code: string;
+    label: string;
+    description: string | null;
+    isOpen: boolean;
+  };
+  eligibility: {
+    intro: string;
+    criteria: string[];
+  };
+  conditions: string[];
+  procedure: string[];
+  documents: DocSpec[];
+  fees: {
+    code: string;
+    label: string;
+    amountFcfa: number;
+    periodicity: string;
+  }[];
+  feesNotice: string;
+  declarations: {
+    acceptAccuracy: string;
+    acceptStatutes: string;
+    acceptDataProcessing: string;
+  };
+  fields: FieldSpecs | null;
+  options: {
+    regions: { id: string; name: string }[];
+    delegations: {
+      id: string;
+      name: string;
+      regionId: string | null;
+    }[];
+    domains: RefItem[];
+    typesHandicap: RefItem[];
+  };
+}
+
+export interface MembershipCategory {
+  code: string;
+  label: string;
+  description: string | null;
+  isOpen: boolean;
+}
+// ── Gestion des demandes d'adhésion ──
+
+export interface MembershipDocument {
+  id: string;
+  type: string;
+  label: string;
+  originalName: string;
+  sizeBytes: number;
+  mimeType: string;
+  status: 'PENDING' | 'ACCEPTED' | 'REJECTED';
+  reviewNote: string | null;
+}
+
+export interface MembershipRequestView {
+  id: string;
+  reference: string | null;
+  status: string;
+  statusLabel: string;
+  canEdit: boolean;
+
+  category: {
+    code: string;
+    label: string;
+  };
+
+  requestType: 'FIRST' | 'RENEWAL';
+  existingMemberNumber: string | null;
+
+  applicant: {
+    name: string;
+    email: string;
+    phone: string | null;
+  };
+
+  delegationId: string | null;
+  delegationOverrideReason: string | null;
+
+  data: Record<string, Record<string, unknown>>;
+
+  documents: MembershipDocument[];
+  documentSpecs: DocSpec[];
+
+  completeness: {
+    missingFields: {
+      field: string;
+      message: string;
+    }[];
+    missingDocuments: {
+      type: string;
+      label: string;
+    }[];
+    complete: boolean;
+  };
+
+  submittedAt: string | null;
+  updatedAt: string;
+}

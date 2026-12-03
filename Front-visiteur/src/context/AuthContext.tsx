@@ -1,56 +1,115 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
-import { useMutation } from '@tanstack/react-query';
+
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
+
 import { api } from '../api';
-import type { AuthSession } from '../types';
+import {
+  onSessionChange,
+  refreshSession,
+  setAccessToken,
+} from '../api/client';
+
+import type { SessionUser, SessionResponse } from '../types';
 import type { LoginValues } from '../schemas/forms';
 
-type AuthState = {
-  session: AuthSession | null;
-  login: (values: LoginValues) => Promise<AuthSession>;
+type Status = 'loading' | 'authenticated' | 'anonymous';
+
+interface AuthValue {
+  status: Status;
+  user: SessionUser | null;
+  login: (values: LoginValues, rememberMe?: boolean) => Promise<SessionUser>;
   logout: () => Promise<void>;
-  isLoggingIn: boolean;
-};
-
-const AuthContext = createContext<AuthState | null>(null);
-const STORAGE_KEY = 'caph-ci:prototype-session';
-
-function readStored(): AuthSession | null {
-  try {
-    const raw = window.sessionStorage.getItem(STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as AuthSession) : null;
-  } catch {
-    return null;
-  }
+  can: (permission: string) => boolean;
 }
 
-/** Session de prototype uniquement : aucun identifiant ni mot de passe n'est conservé. */
+const AuthContext = createContext<AuthValue | null>(null);
+
+/** Redirection selon le profil de l'utilisateur. */
+export const homePathFor = (user: SessionUser) =>
+  user.organizationId ? '/espace' : '/admin';
+
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<AuthSession | null>(readStored);
-  const loginMutation = useMutation({ mutationFn: api.login });
-  const logoutMutation = useMutation({ mutationFn: api.logout });
+  const [status, setStatus] = useState<Status>('loading');
+  const [user, setUser] = useState<SessionUser | null>(null);
 
-  const login = useCallback(async (values: LoginValues) => {
-    const result = await loginMutation.mutateAsync(values);
-    setSession(result);
-    try { window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(result)); } catch { /* stockage indisponible */ }
-    return result;
-  }, [loginMutation]);
+  const apply = useCallback((session: SessionResponse | null) => {
+    setUser(session?.user ?? null);
+    setStatus(session ? 'authenticated' : 'anonymous');
+  }, []);
 
-  const logout = useCallback(async () => {
-    await logoutMutation.mutateAsync().catch(() => undefined);
-    setSession(null);
-    try { window.sessionStorage.removeItem(STORAGE_KEY); } catch { /* stockage indisponible */ }
-  }, [logoutMutation]);
+  // Restauration automatique de la session.
+  useEffect(() => {
+    onSessionChange(apply);
 
-  const value = useMemo(
-    () => ({ session, login, logout, isLoggingIn: loginMutation.isPending }),
-    [session, login, logout, loginMutation.isPending],
+    refreshSession().catch(() => {
+      apply(null);
+    });
+
+    return () => onSessionChange(null);
+  }, [apply]);
+
+  // Connexion.
+  const login = useCallback(
+    async (values: LoginValues, rememberMe = false) => {
+      const session = await api.login(values, rememberMe);
+
+      setAccessToken(session.accessToken);
+      apply(session);
+
+      return session.user;
+    },
+    [apply],
   );
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+
+  // Déconnexion.
+  const logout = useCallback(async () => {
+    try {
+      await api.logout();
+    } catch {
+      // On déconnecte quand même côté navigateur.
+    }
+
+    setAccessToken(null);
+    apply(null);
+  }, [apply]);
+
+  // Vérification des permissions.
+  const can = useCallback(
+    (permission: string) => !!user?.permissions.includes(permission),
+    [user],
+  );
+
+  const value = useMemo<AuthValue>(
+    () => ({
+      status,
+      user,
+      login,
+      logout,
+      can,
+    }),
+    [status, user, login, logout, can],
+  );
+
+  return (
+    <AuthContext.Provider value={value}>
+      {children}
+    </AuthContext.Provider>
+  );
 }
 
-export function useAuth(): AuthState {
+export function useAuth(): AuthValue {
   const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error('useAuth doit être utilisé dans <AuthProvider>.');
+
+  if (!ctx) {
+    throw new Error('useAuth doit être utilisé dans <AuthProvider>.');
+  }
+
   return ctx;
 }

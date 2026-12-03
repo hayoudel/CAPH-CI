@@ -28,7 +28,7 @@ import InstitutionalTextPage from './pages/InstitutionalTextPage';
 import NotFoundPage from './pages/NotFoundPage';
 import CardReader from './components/CardReader';
 import useCardReader from './hooks/useCardReader';
-
+import LoginPage, { AuthLayout } from './pages/LoginPage';
 type FontSize = 'sm' | 'base' | 'lg' | 'xl';
 const fontSizeOrder: FontSize[] = ['sm', 'base', 'lg', 'xl'];
 const fontSizeClass: Record<FontSize, string> = { sm: 'text-sm-mode', base: '', lg: 'text-lg', xl: 'text-xl' };
@@ -86,6 +86,12 @@ const p = pagePatterns;
 export function AppRoutes() {
   return (
     <Routes>
+       <Route element={<AuthLayout />}>
+        <Route
+          path="/connexion"
+          element={<LoginPage />}
+        />
+      </Route>
       <Route element={<Layout />}>
         <Route path={p.home} element={<HomePage />} />
         <Route path={p.about} element={<AboutPage />} />

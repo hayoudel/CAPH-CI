@@ -22,9 +22,9 @@ export type PageName =
   | 'donate' | 'donate-confirm'
   | 'adhesion' | 'adhesion-form' | 'adhesion-confirm'
   | 'contact'
-  | 'members' | 'members-dashboard'
   | 'legal' | 'privacy' | 'accessibility'
-  | 'search' | 'not-found';
+  | 'search' | 'not-found'
+  | 'connexion';
 
 /** Pattern React Router de chaque page. */
 export const pagePatterns: Record<Exclude<PageName, 'search' | 'not-found'>, string> = {
@@ -77,12 +77,10 @@ export const pagePatterns: Record<Exclude<PageName, 'search' | 'not-found'>, str
 
   contact: '/contact',
 
-  members: '/espace-membres/connexion',
-  'members-dashboard': '/espace-membres/tableau-de-bord',
-
   legal: '/mentions-legales',
   privacy: '/confidentialite',
   accessibility: '/accessibilite',
+  connexion: '/connexion',
 };
 
 const NOT_FOUND_PATH = '/404';
