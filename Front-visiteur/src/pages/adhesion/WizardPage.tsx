@@ -253,7 +253,7 @@ const abandon = useMutation({
   onSuccess: () => {
     clearDraft();
     qc.removeQueries({ queryKey: ['request'] });
-    navigate('/adhesion', { replace: true });
+    navigate('/adherer', { replace: true });
   },
 
   onError: (e) => {
@@ -273,13 +273,13 @@ const abandon = useMutation({
   if (submitted) return <SubmittedView done={submitted} />;
   if (reqs.isLoading || (draft && view.isLoading)) return <div className="container"><Spinner label="Chargement de votre demande…" /></div>;
   if (reqs.isError || !reqs.data) return <div className="container"><Alert kind="error" title="Chargement impossible">{reqs.error?.message}</Alert></div>;
-  if (!reqs.data.category.isOpen) return <div className="container container--narrow stack"><h1>Demandes fermées</h1><p>Les demandes de cette catégorie ne sont pas ouvertes pour le moment.</p><LinkButton to="/adhesion" variant="secondary">Retour</LinkButton></div>;
+  if (!reqs.data.category.isOpen) return <div className="container container--narrow stack"><h1>Demandes fermées</h1><p>Les demandes de cette catégorie ne sont pas ouvertes pour le moment.</p><LinkButton to="/adherer" variant="secondary">Retour</LinkButton></div>;
   if (draft && view.isError) {
     return (
       <div className="container container--narrow stack">
         <h1>Demande introuvable</h1>
         <p>Ce brouillon n’est plus disponible (il est effacé après 30 jours sans modification) ou le lien est incorrect.</p>
-        <div className="row"><Button onClick={() => { clearDraft(); setDraft(null); view.refetch(); }}>Commencer une nouvelle demande</Button><LinkButton to="/adhesion/suivi" variant="secondary">Suivre un dossier déposé</LinkButton></div>
+        <div className="row"><Button onClick={() => { clearDraft(); setDraft(null); view.refetch(); }}>Commencer une nouvelle demande</Button><LinkButton to="/adherer/suivi" variant="secondary">Suivre un dossier déposé</LinkButton></div>
       </div>
     );
   }
@@ -288,7 +288,7 @@ const abandon = useMutation({
       <div className="container container--narrow stack">
         <h1>Dossier déposé</h1>
         <Alert kind="info" title={view.data.reference ? `Référence ${view.data.reference}` : 'Dossier déposé'}>Ce dossier n’est plus modifiable : {view.data.statusLabel.toLowerCase()}.</Alert>
-        <div className="row"><LinkButton to="/adhesion/suivi">Suivre mon dossier</LinkButton><Button variant="secondary" onClick={() => { clearDraft(); setDraft(null); loadedFor.current = null; setValues({ requestType: 'FIRST' }); }}>Commencer une autre demande</Button></div>
+        <div className="row"><LinkButton to="/adherer/suivi">Suivre mon dossier</LinkButton><Button variant="secondary" onClick={() => { clearDraft(); setDraft(null); loadedFor.current = null; setValues({ requestType: 'FIRST' }); }}>Commencer une autre demande</Button></div>
       </div>
     );
   }
@@ -378,7 +378,7 @@ const abandon = useMutation({
               )}
           </section>
         )}
-        <p><Link to="/adhesion">Retour à la page d’adhésion</Link></p>
+        <p><Link to="/adherer">Retour à la page d’adhésion</Link></p>
       </div>
     </FormCtx.Provider>
   );
@@ -400,7 +400,7 @@ function SubmittedView({ done }: { done: Submitted }) {
         <p className="code-box" tabIndex={0}>{done.code}</p>
         <p className="item__meta">Ces deux informations, avec votre adresse e-mail, permettent de suivre votre dossier. Elles sont aussi dans l’e-mail reçu.</p>
       </section>
-      <div className="row"><LinkButton to="/adhesion/suivi">Suivre mon dossier</LinkButton><LinkButton to="/" variant="secondary">Retour à l’accueil</LinkButton></div>
+      <div className="row"><LinkButton to="/adherer/suivi">Suivre mon dossier</LinkButton><LinkButton to="/" variant="secondary">Retour à l’accueil</LinkButton></div>
     </div>
   );
 }

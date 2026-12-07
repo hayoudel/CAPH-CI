@@ -6,10 +6,6 @@ import { AppRoutes } from './App';
 import { AuthProvider } from './context/AuthContext';
 import { createQueryClient } from './api/queryClient';
 import './index.css';
-import './styles/tokens.css';
-import './styles/base.css';
-import './styles/components.css';
-import './styles/layout.css';
 
 async function enableMocking() {
   if (import.meta.env.VITE_ENABLE_MOCK_API !== 'true') return;

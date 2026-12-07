@@ -8,7 +8,7 @@ import {
 } from '../../schemas/forms';
 import type { FormKind, FormReceipt, Paginated, PartnershipStatus, PartnershipStatusCode } from '../../types';
 
-const BASE = '/api';
+const BASE = '/api/v1';
 const LATENCY = import.meta.env.MODE === 'test' ? 0 : 250;
 
 const data = {

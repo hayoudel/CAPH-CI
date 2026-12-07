@@ -20,7 +20,11 @@ export type PageName =
   | 'cabinet' | 'devis'
   | 'partner' | 'partner-confirm' | 'partnerPage'
   | 'donate' | 'donate-confirm'
-  | 'adhesion' | 'adhesion-form' | 'adhesion-confirm'
+  | 'adhesion'
+| 'adhesion-form'
+| 'adhesion-confirm'
+| 'adhesion-resume'
+| 'adhesion-track'
   | 'contact'
   | 'legal' | 'privacy' | 'accessibility'
   | 'search' | 'not-found'
@@ -74,6 +78,8 @@ export const pagePatterns: Record<Exclude<PageName, 'search' | 'not-found'>, str
   adhesion: '/adherer',
   'adhesion-form': '/adherer/demande',
   'adhesion-confirm': '/adherer/confirmation',
+  'adhesion-resume': '/adherer/reprendre',
+'adhesion-track': '/adherer/suivi',
 
   contact: '/contact',
 

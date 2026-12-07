@@ -40,6 +40,9 @@
   --color-orange-600: #D94F00;
   --color-orange-700: #A63D00;
   --color-orange-800: #7C2E00;
+    --color-caph-green: #008B3D;
+  --color-caph-green-access: #006B35;
+  --color-caph-green-deep: #004D29;
   --font-display: 'Montserrat', Arial, sans-serif;
   --font-body: 'Atkinson Hyperlegible', Arial, sans-serif;
 }
@@ -216,4 +219,986 @@ main [aria-invalid='true'] {
     animation: none;
     transform: none;
   }
+}
+
+/* ========================================
+   PAGE ADHÉSION - CAPH-CI
+======================================== */
+
+.adhesion-page {
+  width: 100%;
+  overflow: clip;
+}
+
+/* Présentation principale */
+.adhesion-page .hero {
+  background: #f7f6f2;
+  padding: 64px 24px;
+}
+
+.adhesion-page .hero__inner {
+  max-width: 1040px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: 64px;
+}
+
+.adhesion-page .hero h1 {
+  color: #005b36;
+  font-size: clamp(1.8rem, 3vw, 2.5rem);
+  font-weight: 800;
+  line-height: 1.2;
+  margin-bottom: 20px;
+}
+
+.adhesion-page .hero__lead {
+  color: #333a36;
+  font-size: 1rem;
+  line-height: 1.7;
+  max-width: 520px;
+  margin-bottom: 24px;
+}
+
+.adhesion-page .hero__logo {
+  width: 100%;
+  max-width: 360px;
+  height: auto;
+  object-fit: contain;
+  justify-self: center;
+}
+
+/* Boutons */
+.adhesion-page .hero .row,
+.adhesion-page .choice .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* Section des choix */
+.adhesion-page > .container {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 40px 24px 56px;
+}
+
+.adhesion-page > .container > h2 {
+  color: #d94f00;
+  font-size: 1.5rem;
+  font-weight: 800;
+  margin-bottom: 24px;
+}
+
+/* Cartes */
+.adhesion-page .choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  align-items: stretch;
+}
+
+.adhesion-page .choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 22px;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03);
+}
+
+.adhesion-page .choice h3 {
+  color: #d94f00;
+  font-size: 1.1rem;
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+
+.adhesion-page .choice p {
+  color: #333a36;
+  font-size: 0.9rem;
+  line-height: 1.6;
+  margin-bottom: 20px;
+}
+
+.adhesion-page .choice > a:last-child,
+.adhesion-page .choice > .row:last-child {
+  margin-top: auto;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .adhesion-page .hero {
+    padding: 44px 20px;
+  }
+
+  .adhesion-page .hero__inner {
+    grid-template-columns: 1fr;
+    gap: 32px;
+    text-align: center;
+  }
+
+  .adhesion-page .hero__lead {
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  .adhesion-page .hero__logo {
+    max-width: 260px;
+  }
+
+  .adhesion-page .hero .row {
+    justify-content: center;
+  }
+
+  .adhesion-page .choices {
+    grid-template-columns: 1fr;
+  }
+
+  .adhesion-page > .container {
+    padding: 32px 20px;
+  }
+}
+
+/* Boutons spécifiques à la page Adhésion */
+
+.adhesion-page .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 10px 20px;
+  border-radius: 7px;
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-decoration: none;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.adhesion-page .btn--primary {
+  background: #F56600;
+  color: #fff;
+  border-color: #F56600;
+}
+
+.adhesion-page .btn--primary:hover {
+  background: #D94F00;
+  border-color: #D94F00;
+}
+
+.adhesion-page .btn--secondary {
+  background: #fff;
+  color: #D94F00;
+  border-color: #F56600;
+}
+
+.adhesion-page .btn--secondary:hover {
+  background: #FFF4E8;
+}
+
+/* =========================================
+   PAGE INFORMATIONS ADHÉSION
+========================================= */
+
+.adhesion-info-page {
+  width: 100%;
+  background: #f3f5f4;
+}
+
+/* Conteneur principal */
+.adhesion-info-content {
+  width: min(100% - 48px, 1100px);
+  margin: 0 auto;
+  padding: 30px 0 52px;
+}
+
+/* Première rangée */
+.adhesion-info-top {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr;
+  gap: 20px;
+  margin-bottom: 20px;
+}
+
+.adhesion-info-notice,
+.adhesion-info-category {
+  padding: 18px;
+  border: 1px solid #e1e7e3;
+  border-radius: 7px;
+  background: #fff;
+}
+
+.adhesion-info-notice {
+  border-left: 3px solid #00834b;
+  display: flex;
+  align-items: center;
+}
+
+.adhesion-info-notice p {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.6;
+  color: #414a44;
+}
+
+.adhesion-info-category {
+  background: #fff7ed;
+  border-color: #ffe1c2;
+}
+
+.adhesion-info-category h2 {
+  color: #005b36;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 800;
+  margin: 0 0 12px;
+}
+
+.adhesion-info-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.adhesion-info-draft {
+  color: #66716b;
+  font-size: 0.78rem;
+  margin: 10px 0 0;
+}
+
+/* Boutons : styles locaux, sans modifier Button.tsx */
+.adhesion-info-page .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 9px 16px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.adhesion-info-page .btn--primary {
+  background: #f56600;
+  color: #fff;
+  border-color: #f56600;
+}
+
+.adhesion-info-page .btn--primary:hover {
+  background: #d94f00;
+  border-color: #d94f00;
+}
+
+.adhesion-info-page .btn--secondary {
+  background: #fff;
+  color: #d94f00;
+  border-color: #f56600;
+}
+
+.adhesion-info-page .btn--secondary:hover {
+  background: #fff0df;
+}
+
+/* Grille des quatre sections */
+.adhesion-info-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  align-items: stretch;
+}
+
+
+
+.adhesion-info-card {
+  min-width: 0;
+  padding: 20px;
+  background: #fff;
+  border: 1px solid #e0e6e2;
+  border-radius: 7px;
+  box-shadow: 0 2px 5px rgba(20, 50, 35, 0.035);
+    padding: 24px;
+}
+
+.adhesion-info-card h2 {
+  position: relative;
+  padding-left: 12px;
+  margin: 0 0 14px;
+  color: #005b36;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1.4;
+}
+
+.adhesion-info-card h2::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 2px;
+  bottom: 2px;
+  width: 3px;
+  background: #f56600;
+  border-radius: 2px;
+}
+
+.adhesion-info-card p,
+.adhesion-info-card li {
+  color: #3d4640;
+  font-size: 0.82rem;
+  line-height: 1.65;
+}
+
+.adhesion-info-card > p {
+  margin: 0 0 12px;
+}
+
+.adhesion-info-card ul,
+.adhesion-info-card ol {
+  padding-left: 20px;
+  margin: 10px 0;
+}
+
+.adhesion-info-card li {
+  padding-left: 2px;
+  margin-bottom: 7px;
+}
+
+.adhesion-info-card li:last-child {
+  margin-bottom: 0;
+}
+
+.adhesion-info-muted {
+  color: #7b857f !important;
+  font-size: 0.76rem !important;
+  font-style: italic;
+  margin-top: 14px !important;
+}
+
+.adhesion-info-intro {
+  font-size: 0.78rem !important;
+}
+
+/* Étapes */
+.adhesion-info-steps {
+  list-style: decimal;
+}
+
+/* Documents */
+.adhesion-info-documents {
+  list-style: none;
+  padding: 0 !important;
+  margin: 12px 0 0 !important;
+}
+
+.adhesion-info-documents li {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 9px 0;
+  margin: 0;
+  border-bottom: 1px solid #edf0ed;
+}
+
+.adhesion-info-documents li:first-child {
+  padding-top: 0;
+}
+
+.adhesion-info-document-title {
+  color: #252925;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.adhesion-info-document-meta {
+  color: #7b857f;
+  font-size: 0.73rem;
+}
+
+/* Tableau des droits */
+.adhesion-info-fees {
+  margin-top: 14px;
+}
+
+.adhesion-info-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.adhesion-info-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+}
+
+.adhesion-info-table thead {
+  background: #f5f6f3;
+}
+
+.adhesion-info-table th,
+.adhesion-info-table td {
+  padding: 11px 12px;
+  text-align: left;
+  border-bottom: 1px solid #e8ece9;
+}
+
+.adhesion-info-table thead th {
+  color: #333a36;
+  font-weight: 700;
+}
+
+.adhesion-info-table tbody th {
+  background: transparent;
+  color: #333a36;
+  font-weight: 700;
+}
+
+.adhesion-info-table tbody td {
+  color: #4b554f;
+}
+
+/* Actions finales */
+.adhesion-info-footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 18px;
+}
+
+.adhesion-info-back {
+  color: #d94f00;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.adhesion-info-back:hover {
+  color: #a63d00;
+  text-decoration: underline;
+}
+.adhesion-info-fees {
+  margin-top: 20px;
+}
+
+.adhesion-info-footer {
+  margin-top: 24px;
+  gap: 18px;
+}
+/* Responsive */
+@media (max-width: 700px) {
+  .adhesion-info-content {
+    width: min(100% - 28px, 900px);
+    padding-top: 18px;
+  }
+
+  .adhesion-info-top,
+  .adhesion-info-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .adhesion-info-card {
+    padding: 17px;
+  }
+
+  .adhesion-info-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .adhesion-info-actions .btn {
+    width: 100%;
+  }
+}
+
+@media (max-width: 420px) {
+  .adhesion-info-footer {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .adhesion-info-footer .btn {
+    width: 100%;
+  }
+}
+
+/* =========================================
+   AUTHENTIFICATION - CAPH-CI
+========================================= */
+
+.auth {
+  display: grid;
+  grid-template-columns: 46% 54%;
+  min-height: 100vh;
+  min-height: 100svh;
+  width: 100%;
+  background: #fff;
+  overflow: hidden;
+}
+
+/* VOLET GAUCHE */
+.auth__aside {
+  background: #e85b00;
+  color: #fff;
+  min-height: 100vh;
+  min-height: 100svh;
+  padding: 36px 48px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  position: relative;
+}
+
+.auth__aside > a {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+
+.auth__logo {
+  width: 250px;
+  max-width: 75%;
+  height: auto;
+  object-fit: contain;
+  margin: 0 auto;
+}
+
+.auth__aside > div {
+  max-width: 430px;
+  margin-bottom: 25vh;
+}
+
+.auth__headline {
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 2vw, 2rem);
+  line-height: 1.2;
+  font-weight: 800;
+  margin-bottom: 14px;
+  color: #fff;
+}
+
+.auth__aside > div > p:last-child {
+  color: rgba(255, 255, 255, 0.95);
+  font-size: 0.95rem;
+  line-height: 1.7;
+  max-width: 390px;
+}
+
+/* Bande tricolore */
+.auth__aside .tricolor {
+  position: absolute;
+  bottom: 7px;
+  left: 7px;
+  right: 28px;
+  height: 6px;
+  background: linear-gradient(
+    to right,
+    #f56600 0%,
+    #f56600 33.33%,
+    #fff 33.33%,
+    #fff 66.66%,
+    #00834b 66.66%,
+    #00834b 100%
+  );
+}
+
+/* VOLET DROIT */
+.auth__main {
+  min-width: 0;
+  min-height: 100vh;
+  min-height: 100svh;
+  padding: 30px 6%;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+}
+
+/* Liens du haut */
+.auth__back {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  width: 100%;
+  font-size: 0.9rem;
+}
+
+.auth__back a {
+  color: #b95713;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.auth__back a:hover {
+  color: #8f3e00;
+}
+
+/* Formulaire centré */
+.auth__panel {
+  width: 100%;
+  max-width: 500px;
+  margin: auto;
+  padding: 50px 0;
+}
+
+.auth__panel h1 {
+  color: #bd5a16;
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 3vw, 2.6rem);
+  font-weight: 800;
+  margin-bottom: 12px;
+}
+
+.auth__panel > p {
+  color: #555;
+  font-size: 0.95rem;
+  margin-bottom: 24px;
+}
+
+.auth__panel form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* Labels et champs */
+.auth__panel form label {
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: #1a1a1a;
+}
+
+.auth__panel form input:not([type="checkbox"]):not([type="radio"]) {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid #9ca3af;
+  border-radius: 6px;
+  background: #fff;
+  color: #1a1a1a;
+  font-size: 0.9rem;
+}
+
+.auth__panel form input:focus {
+  outline: 2px solid #f56600;
+  outline-offset: 1px;
+  border-color: #f56600;
+}
+
+/* Bouton de connexion */
+.auth__panel form button[type="submit"] {
+  width: 100%;
+  min-height: 48px;
+  background: #bd5a16;
+  border: 1px solid #bd5a16;
+  border-radius: 6px;
+  color: #fff;
+  font-weight: 700;
+  margin-top: 8px;
+}
+
+.auth__panel form button[type="submit"]:hover {
+  background: #a64808;
+}
+
+/* Liens sous le formulaire */
+.auth__panel .link-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-top: 22px;
+}
+
+.auth__panel .link-row a {
+  color: #b95713;
+  font-size: 0.88rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Responsive tablette */
+@media (max-width: 900px) {
+  .auth {
+    grid-template-columns: 40% 60%;
+  }
+
+  .auth__aside {
+    padding: 28px 24px;
+  }
+
+  .auth__logo {
+    width: 200px;
+  }
+
+  .auth__main {
+    padding: 28px 5%;
+  }
+
+  .auth__aside > div {
+    margin-bottom: 15vh;
+  }
+}
+
+/* Responsive mobile */
+@media (max-width: 650px) {
+  .auth {
+    display: flex;
+    flex-direction: column;
+    overflow: visible;
+  }
+
+  .auth__aside {
+    min-height: auto;
+    padding: 28px 24px 38px;
+    gap: 24px;
+  }
+
+  .auth__logo {
+    width: 145px;
+  }
+
+  .auth__aside > div {
+    margin: 0;
+    max-width: 100%;
+  }
+
+  .auth__headline {
+    font-size: 1.4rem;
+  }
+
+  .auth__aside > div > p:last-child {
+    font-size: 0.85rem;
+  }
+
+  .auth__aside .tricolor {
+    bottom: 0;
+    left: 0;
+    right: 0;
+  }
+
+  .auth__main {
+    min-height: auto;
+    padding: 24px 22px 40px;
+  }
+
+  .auth__panel {
+    margin: 55px auto 20px;
+    padding: 0;
+  }
+
+  .auth__panel h1 {
+    font-size: 2rem;
+  }
+
+  .auth__panel .link-row {
+    flex-wrap: wrap;
+  }
+}
+
+
+/* =========================================
+   SUIVI DE DOSSIER - CAPH-CI
+========================================= */
+
+.track-page {
+  width: 100%;
+  background: #f3f5f4;
+}
+
+/* Contenu principal */
+.track-content {
+  width: min(100% - 40px, 560px);
+  margin: 0 auto;
+  padding: 24px 0 48px;
+}
+
+/* Message d'information */
+.track-notice {
+  background: #fff;
+  border: 1px solid #e1e7e3;
+  border-left: 3px solid #00834b;
+  border-radius: 7px;
+  padding: 17px 18px;
+  margin-bottom: 16px;
+  color: #414a44;
+  font-size: 0.85rem;
+  line-height: 1.6;
+}
+
+/* Formulaire */
+.track-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  background: #fff;
+  border: 1px solid #e0e6e2;
+  border-radius: 7px;
+  padding: 24px;
+  box-shadow: 0 2px 6px rgba(20, 50, 35, 0.04);
+}
+
+/* Champs */
+.track-form input:not([type="checkbox"]):not([type="radio"]) {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid #c6cec9;
+  border-radius: 5px;
+  padding: 10px 12px;
+  background: #fff;
+}
+
+.track-form input:focus {
+  outline: 2px solid #f56600;
+  outline-offset: 1px;
+  border-color: #f56600;
+}
+
+/* Bouton principal */
+.track-form button[type="submit"] {
+  align-self: flex-start;
+  min-width: 150px;
+  min-height: 44px;
+  padding: 10px 20px;
+  background: #f56600;
+  color: #fff;
+  border: 1px solid #f56600;
+  border-radius: 6px;
+  font-weight: 700;
+}
+
+.track-form button[type="submit"]:hover {
+  background: #d94f00;
+  border-color: #d94f00;
+}
+
+/* Bouton de retour */
+.track-footer {
+  margin-top: 16px;
+}
+
+/* Résultat du suivi */
+.track-result {
+  margin-top: 20px;
+  padding: 24px;
+  background: #fff;
+  border: 1px solid #e0e6e2;
+  border-radius: 7px;
+  box-shadow: 0 2px 6px rgba(20, 50, 35, 0.04);
+}
+
+.track-result h2 {
+  color: #005b36;
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  font-weight: 800;
+  margin-bottom: 14px;
+}
+
+.track-result h3 {
+  color: #005b36;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+
+.track-result-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.track-muted {
+  color: #737d76;
+  font-size: 0.8rem;
+}
+
+.track-result-section {
+  margin-top: 24px;
+}
+
+.track-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.track-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 12px 0;
+  border-bottom: 1px solid #edf0ed;
+}
+
+.track-list li p {
+  margin: 0;
+  font-size: 0.88rem;
+}
+
+.track-disclaimer {
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid #e5e9e6;
+  color: #737d76;
+  font-size: 0.8rem;
+  line-height: 1.6;
+}
+
+/* Timeline */
+.track-result .timeline {
+  padding-left: 22px;
+}
+
+.track-result .timeline li {
+  padding: 5px 0 14px;
+  color: #333a36;
+  font-size: 0.88rem;
+}
+
+/* Responsive */
+@media (max-width: 600px) {
+  .track-content {
+    width: calc(100% - 28px);
+    padding: 18px 0 36px;
+  }
+
+  .track-form,
+  .track-result {
+    padding: 18px;
+  }
+
+  .track-form button[type="submit"] {
+    width: 100%;
+  }
+}
+/* Bouton retour - page suivi */
+.track-footer a.btn--secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 18px;
+  min-height: 42px;
+  background: #fff;
+  color: #D94F00;
+  border: 1px solid #F56600;
+  border-radius: 6px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: all 0.2s ease;
+}
+
+.track-footer a.btn--secondary:hover {
+  background: #FFF4E8;
+  border-color: #D94F00;
+  color: #A63D00;
 }

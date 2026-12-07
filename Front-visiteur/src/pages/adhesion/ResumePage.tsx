@@ -16,12 +16,12 @@ export function ResumePage() {
   const valid = UUID.test(id) && code.length >= 20 && code.length <= 200;
   useEffect(() => { if (valid) saveDraft({ id, code }); }, [valid, id, code]);
 
-  if (valid) return <Navigate to="/adhesion/demande?etape=2" replace />;
+  if (valid) return <Navigate to="/adherer/demande?etape=2" replace />;
   return (
     <div className="container container--narrow stack">
       <h1>Lien incomplet</h1>
       <Alert kind="error" title="Nous ne pouvons pas rouvrir votre demande">Le lien est incomplet ou a été modifié. Utilisez le lien exact reçu par e-mail.</Alert>
-      <LinkButton to="/adhesion" variant="secondary">Retour à la page d’adhésion</LinkButton>
+      <LinkButton to="/adherer" variant="secondary">Retour à la page d’adhésion</LinkButton>
     </div>
   );
 }

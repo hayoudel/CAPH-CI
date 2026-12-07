@@ -22,6 +22,10 @@ import DonatePage from './pages/DonatePage';
 import ContactPage from './pages/ContactPage';
 import AgendaPage from './pages/AgendaPage';
 import AdhesionPage from './pages/AdhesionPage';
+import { AdhesionInfoPage } from './pages/adhesion/AdhesionInfoPage';
+import { ResumePage } from './pages/adhesion/ResumePage';
+import { TrackPage } from './pages/adhesion/TrackPage';
+import { WizardPage } from './pages/adhesion/WizardPage';
 import MembersPage from './pages/MembersPage';
 import MemberDashboardPage from './pages/MemberDashboardPage';
 import InstitutionalTextPage from './pages/InstitutionalTextPage';
@@ -29,6 +33,8 @@ import NotFoundPage from './pages/NotFoundPage';
 import CardReader from './components/CardReader';
 import useCardReader from './hooks/useCardReader';
 import LoginPage, { AuthLayout } from './pages/LoginPage';
+import { DirectoryDetailPage, DirectoryPage } from './pages/DirectoryPage';
+
 type FontSize = 'sm' | 'base' | 'lg' | 'xl';
 const fontSizeOrder: FontSize[] = ['sm', 'base', 'lg', 'xl'];
 const fontSizeClass: Record<FontSize, string> = { sm: 'text-sm-mode', base: '', lg: 'text-lg', xl: 'text-xl' };
@@ -58,18 +64,18 @@ function Layout() {
   return (
     <div className="min-h-screen flex flex-col bg-white">
       <ScrollToTop />
-<Header
-  fontSize={fontSize}
-  onDecrease={() => shift(-1)}
-  onReset={() => setFontSize('base')}
-  onIncrease={() => shift(1)}
-  highContrast={highContrast}
-  onToggleContrast={() => setHighContrast(c => !c)}
-  readingEnabled={enabled}
-  onToggleReading={toggleReading}
-/>
+      <Header
+        fontSize={fontSize}
+        onDecrease={() => shift(-1)}
+        onReset={() => setFontSize('base')}
+        onIncrease={() => shift(1)}
+        highContrast={highContrast}
+        onToggleContrast={() => setHighContrast(c => !c)}
+        readingEnabled={enabled}
+        onToggleReading={toggleReading}
+      />
       <main id="main-content" className="flex-1">
-         <CardReader
+        <CardReader
           enabled={enabled}
           readCard={readCard}
           stopReading={stopReading}
@@ -86,7 +92,7 @@ const p = pagePatterns;
 export function AppRoutes() {
   return (
     <Routes>
-       <Route element={<AuthLayout />}>
+      <Route element={<AuthLayout />}>
         <Route
           path="/connexion"
           element={<LoginPage />}
@@ -118,8 +124,12 @@ export function AppRoutes() {
         <Route path={p.devis} element={<CabinetPage showDevis />} />
         <Route path={p.transparency} element={<TransparencyPage />} />
         <Route path={p.adhesion} element={<AdhesionPage />} />
-        <Route path={p['adhesion-form']} element={<AdhesionPage initialStep="form" />} />
-        <Route path={p['adhesion-confirm']} element={<AdhesionPage initialStep="confirm" />} />
+        <Route path="/adherer/informations" element={<AdhesionInfoPage />} />
+        <Route path={p['adhesion-form']} element={<WizardPage />} />
+        <Route path={p['adhesion-resume']} element={<ResumePage />} />
+        <Route path={p['adhesion-track']} element={<TrackPage />} />
+        <Route path="/annuaire" element={<DirectoryPage />} />
+<Route path="/annuaire/:id" element={<DirectoryDetailPage />} />
         <Route path={p.partner} element={<PartnerPage />} />
         <Route path={p.partnerPage} element={<PartnerPage />} />
         <Route path={p['partner-confirm']} element={<PartnerPage confirmed />} />

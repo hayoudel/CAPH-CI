@@ -387,3 +387,26 @@ export interface TrackResult {
     motive: string | null;
   } | null;
 }
+
+export interface DirectoryFilters {
+  regions: { id: string; name: string }[];
+  domains: RefItem[];
+  typesHandicap: RefItem[];
+}
+
+export interface PublicOrganization {
+  id: string;
+  name: string;
+  acronym: string | null;
+  region: { id: string; name: string } | null;
+  commune: string | null;
+  interventionZone: string | null;
+  domains: RefItem[];
+  typesHandicap: RefItem[];
+  contact: {
+    email: string | null;
+    phone: string | null;
+    website: string | null;
+    postalAddress: string | null;
+  };
+}

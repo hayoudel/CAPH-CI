@@ -233,7 +233,7 @@ export default function LoginPage() {
           Mot de passe oublié ?
         </Link>
 
-        <Link to="/adhesion">
+        <Link to="/adherer">
           Pas encore membre ?
         </Link>
       </div>

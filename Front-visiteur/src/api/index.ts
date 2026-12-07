@@ -20,7 +20,9 @@ import type {
   MembershipRequirements,
   MembershipCategory,
   MembershipRequestView,
-  TrackResult
+  TrackResult,
+  DirectoryFilters,
+  PublicOrganization
 } from '../types/index';
 
 
@@ -59,122 +61,155 @@ export const api = {
   submitQuoteRequest: (v: QuoteValues) => apiPost<FormReceipt>('/forms/quote-request', v),
   submitFundingInterest: (v: FundingValues) => apiPost<FormReceipt>('/forms/funding-interest', v),
   submitDonationInterest: (v: DonationValues) => apiPost<FormReceipt>('/forms/donation-interest', v),
- login: (v: LoginValues, rememberMe = false) =>
-  apiFetch<SessionResponse>('/auth/login', {
-    method: 'POST',
-    body: { ...v, rememberMe },
-    auth: false,
-  }),
+  login: (v: LoginValues, rememberMe = false) =>
+    apiFetch<SessionResponse>('/auth/login', {
+      method: 'POST',
+      body: { ...v, rememberMe },
+      auth: false,
+    }),
 
-logout: () =>
-  apiFetch<{ ok: true }>('/auth/logout', {
-    method: 'POST',
-    auth: false,
-  }),
+  logout: () =>
+    apiFetch<{ ok: true }>('/auth/logout', {
+      method: 'POST',
+      auth: false,
+    }),
   // Adhésion
-membershipRequirements: (category = 'PM_ORGANISATION') =>
-  apiFetch<MembershipRequirements>('/adhesions/requirements', {
-    params: { category },
-    auth: false,
-  }),
+  membershipRequirements: (category = 'PM_ORGANISATION') =>
+    apiFetch<MembershipRequirements>('/adhesions/requirements', {
+      params: { category },
+      auth: false,
+    }),
 
-membershipCategories: () =>
-  apiFetch<MembershipCategory[]>('/adhesions/categories', {
-    auth: false,
-  }),
+  membershipCategories: () =>
+    apiFetch<MembershipCategory[]>('/adhesions/categories', {
+      auth: false,
+    }),
   // Récupérer un dossier
-membershipRequest: (id: string, code: string) =>
-  apiFetch<MembershipRequestView>(`/adhesions/requests/${id}`, {
-    auth: false,
-    headers: { 'x-tracking-code': code },
-  }),
+  membershipRequest: (id: string, code: string) =>
+    apiFetch<MembershipRequestView>(`/adhesions/requests/${id}`, {
+      auth: false,
+      headers: { 'x-tracking-code': code },
+    }),
 
-// Ajouter une pièce justificative
-uploadMembershipDocument: (id: string, code: string, formData: FormData) =>
-  apiFetch<MembershipRequestView>(`/adhesions/requests/${id}/documents`, {
-    method: 'POST',
-    auth: false,
-    headers: { 'x-tracking-code': code },
-    body: formData,
-  }),
+  // Ajouter une pièce justificative
+  uploadMembershipDocument: (id: string, code: string, formData: FormData) =>
+    apiFetch<MembershipRequestView>(`/adhesions/requests/${id}/documents`, {
+      method: 'POST',
+      auth: false,
+      headers: { 'x-tracking-code': code },
+      body: formData,
+    }),
 
-// Supprimer une pièce justificative
-removeMembershipDocument: (id: string, docId: string, code: string) =>
-  apiFetch<void>(`/adhesions/requests/${id}/documents/${docId}`, {
-    method: 'DELETE',
-    auth: false,
-    headers: { 'x-tracking-code': code },
-  }),
+  // Supprimer une pièce justificative
+  removeMembershipDocument: (id: string, docId: string, code: string) =>
+    apiFetch<void>(`/adhesions/requests/${id}/documents/${docId}`, {
+      method: 'DELETE',
+      auth: false,
+      headers: { 'x-tracking-code': code },
+    }),
 
-// Déposer définitivement le dossier
-submitMembershipRequest: (
-  id: string,
-  code: string,
-  data: {
-    acceptAccuracy: boolean;
-    acceptStatutes: boolean;
-    acceptDataProcessing: boolean;
-    signerName: string;
-    publicationConsent: boolean;
-  },
-) =>
-  apiFetch<{ reference: string }>(`/adhesions/requests/${id}/submit`, {
-    method: 'POST',
-    auth: false,
-    headers: { 'x-tracking-code': code },
-    body: data,
-  }),
+  // Déposer définitivement le dossier
+  submitMembershipRequest: (
+    id: string,
+    code: string,
+    data: {
+      acceptAccuracy: boolean;
+      acceptStatutes: boolean;
+      acceptDataProcessing: boolean;
+      signerName: string;
+      publicationConsent: boolean;
+    },
+  ) =>
+    apiFetch<{ reference: string }>(`/adhesions/requests/${id}/submit`, {
+      method: 'POST',
+      auth: false,
+      headers: { 'x-tracking-code': code },
+      body: data,
+    }),
   trackMembership: (data: {
-  reference: string;
-  email: string;
-  code: string;
-}) =>
-  apiFetch<TrackResult>('/adhesions/track', {
-    method: 'POST',
-    auth: false,
-    body: data,
-  }),
+    reference: string;
+    email: string;
+    code: string;
+  }) =>
+    apiFetch<TrackResult>('/adhesions/track', {
+      method: 'POST',
+      auth: false,
+      body: data,
+    }),
   // Créer une nouvelle demande d'adhésion
-createMembershipRequest: (data: {
-  categoryCode: string;
-  applicantName: string;
-  applicantEmail: string;
-  applicantPhone?: string;
-  requestType: 'FIRST' | 'RENEWAL';
-}) =>
-  apiFetch<{ id: string; trackingCode: string }>(
-    '/adhesions/requests',
-    {
-      method: 'POST',
-      auth: false,
-      body: data,
-    }
-  ),
+  createMembershipRequest: (data: {
+    categoryCode: string;
+    applicantName: string;
+    applicantEmail: string;
+    applicantPhone?: string;
+    requestType: 'FIRST' | 'RENEWAL';
+  }) =>
+    apiFetch<{ id: string; trackingCode: string }>(
+      '/adhesions/requests',
+      {
+        method: 'POST',
+        auth: false,
+        body: data,
+      }
+    ),
 
-// Modifier une demande d'adhésion
-updateMembershipRequest: (
-  id: string,
-  code: string,
-  data: Record<string, unknown>
-) =>
-  apiFetch<MembershipRequestView>(
-    `/adhesions/requests/${id}`,
-    {
-      method: 'PATCH',
-      auth: false,
-      headers: { 'x-tracking-code': code },
-      body: data,
-    }
-  ),
+  // Modifier une demande d'adhésion
+  updateMembershipRequest: (
+    id: string,
+    code: string,
+    data: Record<string, unknown>
+  ) =>
+    apiFetch<MembershipRequestView>(
+      `/adhesions/requests/${id}`,
+      {
+        method: 'PATCH',
+        auth: false,
+        headers: { 'x-tracking-code': code },
+        body: data,
+      }
+    ),
 
-// Abandonner une demande d'adhésion
-withdrawMembershipRequest: (id: string, code: string) =>
-  apiFetch<void>(
-    `/adhesions/requests/${id}/withdraw`,
-    {
-      method: 'POST',
+  // Abandonner une demande d'adhésion
+  withdrawMembershipRequest: (id: string, code: string) =>
+    apiFetch<void>(
+      `/adhesions/requests/${id}/withdraw`,
+      {
+        method: 'POST',
+        auth: false,
+        headers: { 'x-tracking-code': code },
+      }
+    ),
+
+  // Annuaire public des organisations
+  directoryFilters: () =>
+    apiFetch<DirectoryFilters>('/annuaire/filters', {
       auth: false,
-      headers: { 'x-tracking-code': code },
-    }
-  ),
+    }),
+
+  directoryOrganizations: (params?: {
+    q?: string;
+    regionId?: string;
+    domainId?: string;
+    typeHandicapId?: string;
+    page?: number;
+    limit?: number;
+  }) =>
+    apiFetch<{
+      data: PublicOrganization[];
+      meta: {
+        page: number;
+        limit: number;
+        total: number;
+        totalPages: number;
+      };
+    }>('/annuaire/organizations', {
+      auth: false,
+      params,
+    }),
+
+  directoryOrganization: (id: string) =>
+    apiFetch<PublicOrganization>(`/annuaire/organizations/${id}`, {
+      auth: false,
+    }),
+
 };
