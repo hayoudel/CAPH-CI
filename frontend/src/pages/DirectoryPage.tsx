@@ -2,7 +2,8 @@ import { useQuery } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
-import type { DirectoryFilters, Paginated, PublicOrganization } from '../api/types';
+import type { OphPublique, Paginated } from '../api/types';
+import { useOptions } from '../lib/useReferences';
 import { usePageTitle } from '../lib/usePageTitle';
 import { Alert } from '../ui/Alert';
 import { Button, LinkButton } from '../ui/Button';
@@ -15,12 +16,13 @@ export function DirectoryPage() {
   usePageTitle('Annuaire des organisations');
   const [params, setParams] = useSearchParams();
   const [text, setText] = useState(params.get('q') ?? '');
-  const filters = useQuery({ queryKey: ['filters'], queryFn: () => api<DirectoryFilters>('/annuaire/filters', { auth: false }), staleTime: 3_600_000 });
+  const regions = useOptions('REGION');
+  const handicaps = useOptions('TYPE_HANDICAP');
   const page = Number(params.get('page') ?? 1) || 1;
-  const query = { q: params.get('q') ?? undefined, regionId: params.get('regionId') ?? undefined, domainId: params.get('domainId') ?? undefined, typeHandicapId: params.get('typeHandicapId') ?? undefined, page, limit: LIMIT };
+  const query = { q: params.get('q') ?? undefined, regionId: params.get('regionId') ?? undefined, typeHandicapId: params.get('typeHandicapId') ?? undefined, page, limit: LIMIT };
   const list = useQuery({
     queryKey: ['directory', query],
-    queryFn: () => api<Paginated<PublicOrganization>>('/annuaire/organizations', { auth: false, query }),
+    queryFn: () => api<Paginated<OphPublique>>('/public/oph', { auth: false, query }),
     placeholderData: (prev) => prev,
   });
 
@@ -34,24 +36,20 @@ export function DirectoryPage() {
   const reset = () => { setText(''); setParams({}); };
   const total = list.data?.meta.total ?? 0;
   const pages = list.data?.meta.totalPages ?? 1;
-  const hasFilter = ['q', 'regionId', 'domainId', 'typeHandicapId'].some((k) => params.get(k));
+  const hasFilter = ['q', 'regionId', 'typeHandicapId'].some((k) => params.get(k));
 
   return (
     <div className="container stack">
       <div className="page-head">
         <h1>Annuaire des organisations</h1>
-        <p>Les organisations de personnes handicapées membres de la CAPH-CI qui ont choisi d’apparaître ici.</p>
+        <p>Les organisations de personnes handicapées membres de la CAPH-CI.</p>
       </div>
 
       <form className="panel" role="search" aria-label="Rechercher une organisation" onSubmit={submit}>
         <div className="filters">
-          <TextField label="Nom ou sigle" type="search" value={text} onChange={(e) => setText(e.target.value)} />
-          <SelectField label="Région" value={params.get('regionId') ?? ''} placeholder="Toutes les régions"
-            options={(filters.data?.regions ?? []).map((r) => ({ value: r.id, label: r.name }))} onChange={(e) => setParam('regionId', e.target.value)} />
-          <SelectField label="Domaine d’intervention" value={params.get('domainId') ?? ''} placeholder="Tous les domaines"
-            options={(filters.data?.domains ?? []).map((r) => ({ value: r.id, label: r.label }))} onChange={(e) => setParam('domainId', e.target.value)} />
-          <SelectField label="Type de handicap" value={params.get('typeHandicapId') ?? ''} placeholder="Tous les types"
-            options={(filters.data?.typesHandicap ?? []).map((r) => ({ value: r.id, label: r.label }))} onChange={(e) => setParam('typeHandicapId', e.target.value)} />
+          <TextField label="Nom, sigle ou ville" type="search" value={text} onChange={(e) => setText(e.target.value)} />
+          <SelectField label="Région" value={params.get('regionId') ?? ''} placeholder="Toutes les régions" options={regions} onChange={(e) => setParam('regionId', e.target.value)} />
+          <SelectField label="Type de handicap" value={params.get('typeHandicapId') ?? ''} placeholder="Tous les types" options={handicaps} onChange={(e) => setParam('typeHandicapId', e.target.value)} />
         </div>
         <div className="row row--end">
           {hasFilter && <Button variant="secondary" onClick={reset}>Effacer la recherche</Button>}
@@ -70,14 +68,14 @@ export function DirectoryPage() {
       )}
       {list.data && total > 0 && (
         <ul className="card-grid">
-          {list.data.data.map((o) => (
+          {list.data.items.map((o) => (
             <li key={o.id}>
               <Link className="card-link" to={`/annuaire/${o.id}`}>
                 <article className="panel">
-                  <h2 className="panel__title">{o.name}</h2>
-                  {o.acronym && <p className="item__meta">{o.acronym}</p>}
-                  <p style={{ margin: 0 }}>{[o.commune, o.region?.name].filter(Boolean).join(', ') || 'Lieu non précisé'}</p>
-                  {o.domains.length > 0 && <p className="item__meta" style={{ marginTop: 'var(--space-2)' }}>{o.domains.map((d) => d.label).join(' · ')}</p>}
+                  <h2 className="panel__title">{o.denomination}</h2>
+                  {o.sigle && <p className="item__meta">{o.sigle}</p>}
+                  <p style={{ margin: 0 }}>{[o.ville, o.region?.libelle].filter(Boolean).join(', ') || 'Lieu non précisé'}</p>
+                  {o.typesHandicap.length > 0 && <p className="item__meta" style={{ marginTop: 'var(--space-2)' }}>{o.typesHandicap.map((d) => d.libelle).join(' · ')}</p>}
                 </article>
               </Link>
             </li>
@@ -98,8 +96,8 @@ export function DirectoryPage() {
 
 export function DirectoryDetailPage() {
   const { id } = useParams();
-  const q = useQuery({ queryKey: ['directory', id], queryFn: () => api<PublicOrganization>(`/annuaire/organizations/${id}`, { auth: false }), retry: false });
-  usePageTitle(q.data?.name ?? 'Organisation');
+  const q = useQuery({ queryKey: ['directory', id], queryFn: () => api<OphPublique>(`/public/oph/${id}`, { auth: false }), retry: false });
+  usePageTitle(q.data?.denomination ?? 'Organisation');
 
   if (q.isLoading) return <div className="container"><Spinner /></div>;
   if (q.isError || !q.data) {
@@ -112,37 +110,33 @@ export function DirectoryDetailPage() {
     );
   }
   const o = q.data;
-  const c = o.contact;
-  const hasContact = c.email || c.phone || c.website || c.postalAddress;
+  const hasContact = o.email || o.telephone || o.adresse;
   return (
     <div className="container container--narrow stack">
       <div className="page-head">
-        <h1>{o.name}</h1>
-        {o.acronym && <p>{o.acronym}</p>}
+        {o.logoUrl && <img src={o.logoUrl} alt={`Logo de ${o.denomination ?? 'l’organisation'}`} style={{ maxHeight: 96 }} />}
+        <h1>{o.denomination}</h1>
+        {o.sigle && <p>{o.sigle}</p>}
       </div>
+      {o.description && <section className="panel"><p className="prose" style={{ margin: 0 }}>{o.description}</p></section>}
       <section className="panel" aria-labelledby="loc">
         <h2 id="loc" className="panel__title">Où et comment</h2>
         <dl className="dl">
-          <dt>Région</dt><dd>{o.region?.name ?? 'Non précisée'}</dd>
-          <dt>Commune</dt><dd>{o.commune ?? 'Non précisée'}</dd>
-          <dt>Zone d’intervention</dt><dd>{o.interventionZone ?? 'Non précisée'}</dd>
+          <dt>Ville</dt><dd>{o.ville ?? 'Non précisée'}</dd>
+          <dt>Région</dt><dd>{o.region?.libelle ?? 'Non précisée'}</dd>
+          <dt>Délégation CAPH-CI</dt><dd>{o.delegation?.nom ?? 'Non précisée'}</dd>
+          <dt>Domaine et zone d’intervention</dt><dd>{o.domaineZoneIntervention ?? 'Non précisés'}</dd>
         </dl>
-      </section>
-      <section className="panel" aria-labelledby="act">
-        <h2 id="act" className="panel__title">Activités</h2>
-        <h3>Domaines d’intervention</h3>
-        {o.domains.length ? <ul className="tags">{o.domains.map((d) => <li key={d.id} className="badge badge--green">{d.label}</li>)}</ul> : <p className="empty">Non précisés.</p>}
         <h3 style={{ marginTop: 'var(--space-4)' }}>Types de handicap concernés</h3>
-        {o.typesHandicap.length ? <ul className="tags">{o.typesHandicap.map((d) => <li key={d.id} className="badge badge--grey">{d.label}</li>)}</ul> : <p className="empty">Non précisés.</p>}
+        {o.typesHandicap.length ? <ul className="tags">{o.typesHandicap.map((d) => <li key={d.id} className="badge badge--grey">{d.libelle}</li>)}</ul> : <p className="empty">Non précisés.</p>}
       </section>
       <section className="panel" aria-labelledby="ctc">
         <h2 id="ctc" className="panel__title">Contact</h2>
         {hasContact ? (
           <dl className="dl">
-            {c.email && <><dt>E-mail</dt><dd><a href={`mailto:${c.email}`}>{c.email}</a></dd></>}
-            {c.phone && <><dt>Téléphone</dt><dd><a href={`tel:${c.phone.replace(/[^+\d]/g, '')}`}>{c.phone}</a></dd></>}
-            {c.website && <><dt>Site internet</dt><dd><a href={c.website} rel="noopener noreferrer">{c.website}</a></dd></>}
-            {c.postalAddress && <><dt>Adresse postale</dt><dd>{c.postalAddress}</dd></>}
+            {o.email && <><dt>E-mail</dt><dd><a href={`mailto:${o.email}`}>{o.email}</a></dd></>}
+            {o.telephone && <><dt>Téléphone</dt><dd><a href={`tel:${o.telephone.replace(/[^+\d]/g, '')}`}>{o.telephone}</a></dd></>}
+            {o.adresse && <><dt>Adresse</dt><dd>{o.adresse}</dd></>}
           </dl>
         ) : <p className="empty">Cette organisation n’a pas publié de coordonnées.</p>}
       </section>

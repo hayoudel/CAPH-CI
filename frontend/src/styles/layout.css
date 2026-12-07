@@ -50,6 +50,11 @@
 .shell__top { grid-area: top; display: none; align-items: center; justify-content: space-between; background: var(--brand-deep); color: #fff; padding: var(--space-2) var(--space-4); position: sticky; top: 0; z-index: 20; }
 .shell__top img { height: 2.75rem; }
 .shell__main { grid-area: main; background: var(--paper); min-width: 0; }
+/* Barre du compte : nom, rôle, « Mon compte » et « Se déconnecter », en haut de chaque page de l'espace */
+.shell__account { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: var(--space-3); padding: var(--space-3) var(--space-6); border-bottom: 1px solid var(--line, #e5e7eb); background: #fff; }
+.shell__account-who { margin-right: auto; font-size: var(--text-small); }
+.shell__account-role { color: var(--ink-2); }
+@media (max-width: 40rem) { .shell__account { padding: var(--space-2) var(--space-4); } .shell__account-role { display: none; } }
 .shell__content { max-width: none; width: 100%; padding: var(--space-6) var(--space-6) var(--space-8); }
 .page-head { margin-bottom: var(--space-6); }
 .page-head p { color: var(--ink-2); margin: 0; }

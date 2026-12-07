@@ -1,96 +1,161 @@
-import { useQuery } from '@tanstack/react-query';
-import { useState, type FormEvent } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useId, useState, type FormEvent } from 'react';
 import { api } from '../../api/client';
-import type { LibraryDocument, Paginated } from '../../api/types';
-import { DOCUMENT_CATEGORIES, formatDate, formatSize } from '../../lib/format';
+import type { DocumentMembre, DocumentPropose, Paginated } from '../../api/types';
+import { useAuth } from '../../auth/AuthContext';
+import { formatDate, formatSize, VISIBILITES } from '../../lib/format';
 import { useListParams } from '../../lib/useListParams';
 import { usePageTitle } from '../../lib/usePageTitle';
-import { useAuth } from '../../auth/AuthContext';
-import { mayModify } from '../../lib/ownership';
+import { useOptions } from '../../lib/useReferences';
 import { Alert } from '../../ui/Alert';
-import { Flash, type Notice } from '../../ui/Flash';
-import { ReviewInfo } from '../../ui/Review';
-import { AddDocumentModal } from './AddModals';
+import { ACCEPT, checkFile } from '../../ui/Attachments';
 import { Button } from '../../ui/Button';
-import { ConfirmDelete, ItemActions } from '../../ui/ConfirmDelete';
+import { deposerFichier } from '../../ui/CoverEditor';
 import { DownloadButton } from '../../ui/DownloadButton';
-import { SelectField, TextField } from '../../ui/Field';
+import { SelectField, TextAreaField, TextField } from '../../ui/Field';
+import { errorNotice, Flash, type Notice } from '../../ui/Flash';
+import { Modal } from '../../ui/Modal';
 import { Pager } from '../../ui/Pager';
 import { Spinner } from '../../ui/Spinner';
+import { BoutonsProposition, MesPropositions, Vues } from './MesPropositions';
+import { cheminProposition, enregistrerProposition, FLASHES, nettoyer, rafraichir, type Intent } from './propositions';
+
+function DocumentForm({ edit, onClose, onDone }: { edit?: DocumentPropose; onClose: () => void; onDone: (n: Notice) => void }) {
+  const qc = useQueryClient();
+  const fileId = useId();
+  const categories = useOptions('CATEGORIE_DOCUMENT');
+  const [f, setF] = useState({ titre: edit?.titre ?? '', description: edit?.description ?? '', categorieId: edit ? String(edit.categorie.id) : '', visibilite: edit?.visibilite ?? 'MEMBRES', annee: edit?.annee ? String(edit.annee) : '' });
+  const [fichier, setFichier] = useState<File | null>(null);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [busy, setBusy] = useState<Intent | null>(null);
+  const set = (k: keyof typeof f, v: string) => setF((x) => ({ ...x, [k]: v }));
+
+  async function go(intent: Intent) {
+    const next: Record<string, string> = {};
+    if (f.titre.trim().length < 2) next.titre = 'Le titre est obligatoire.';
+    if (!f.categorieId) next.categorieId = 'Choisissez une catégorie.';
+    if (f.annee && !/^(19|20|21)\d{2}$/.test(f.annee)) next.annee = 'Année invalide. Exemple : 2026';
+    if (!edit && !fichier) next.fichier = 'Choisissez le fichier.';
+    if (fichier) { const p = checkFile(fichier); if (p) next.fichier = p; }
+    setErrors(next);
+    if (Object.keys(next).length) { setNotice({ kind: 'error', title: 'Le formulaire contient des erreurs', text: 'Corrigez les champs signalés.' }); return; }
+    setNotice(null); setBusy(intent);
+    try {
+      const depot = fichier ? await deposerFichier(fichier, true) : null;
+      await enregistrerProposition('documents', {
+        ...nettoyer({ titre: f.titre, description: f.description, visibilite: f.visibilite }),
+        categorieId: Number(f.categorieId), annee: f.annee ? Number(f.annee) : null,
+        ...(depot ? { fichierUrl: depot.url, nomFichier: depot.nomFichier, mimeType: depot.mimeType, taille: depot.taille } : {}),
+      }, intent, edit?.id);
+      rafraichir(qc, 'documents');
+      onDone({ kind: 'success', ...FLASHES[intent] });
+    } catch (e) { setNotice(errorNotice(e, 'Enregistrement impossible')); setBusy(null); }
+  }
+
+  return (
+    <Modal title={edit ? 'Modifier le document' : 'Proposer un document'} onClose={onClose}>
+      <form onSubmit={(e: FormEvent) => { e.preventDefault(); void go('submit'); }} noValidate>
+        <p className="muted">Il sera mis à disposition après validation par la CAPH-CI.</p>
+        <Flash notice={notice} />
+        <TextField label="Titre" required value={f.titre} onChange={(e) => set('titre', e.target.value)} error={errors.titre} />
+        <TextAreaField label="Description" rows={3} value={f.description} onChange={(e) => set('description', e.target.value)} hint="Facultatif. 1 000 caractères au plus." />
+        <div className="form-grid">
+          <SelectField label="Catégorie" required value={f.categorieId} placeholder="Choisir…" options={categories} error={errors.categorieId} onChange={(e) => set('categorieId', e.target.value)} />
+          <SelectField label="Qui pourra le consulter" value={f.visibilite} options={[{ value: 'MEMBRES', label: 'Les membres seulement' }, { value: 'PUBLIC', label: 'Tout le monde (site public)' }]} onChange={(e) => set('visibilite', e.target.value)} />
+          <TextField label="Année" inputMode="numeric" value={f.annee} onChange={(e) => set('annee', e.target.value)} error={errors.annee} hint="Facultatif." />
+        </div>
+        <div className="field">
+          <label className="field__label" htmlFor={fileId}>{edit ? `Remplacer le fichier (actuel : ${edit.nomFichier})` : 'Fichier'}{!edit && <span className="field__req" aria-hidden="true"> *</span>}</label>
+          <input id={fileId} className="file-input" type="file" accept={ACCEPT} aria-invalid={errors.fichier ? true : undefined} onChange={(e) => setFichier(e.target.files?.[0] ?? null)} />
+          <div className="field__hint">PDF, Word, Excel, PowerPoint ou image, 10 Mo au plus.</div>
+          {errors.fichier && <p className="field__error">{errors.fichier}</p>}
+        </div>
+        <BoutonsProposition busy={busy} onDraft={() => void go('draft')} onCancel={onClose} />
+      </form>
+    </Modal>
+  );
+}
+
+function Bibliotheque() {
+  const f = useListParams();
+  const categories = useOptions('CATEGORIE_DOCUMENT');
+  const [text, setText] = useState(f.get('q'));
+  const query = { q: f.get('q') || undefined, categorieId: f.get('categorieId') || undefined, page: f.page, limit: 10 };
+  const list = useQuery({ queryKey: ['documents', query], queryFn: () => api<Paginated<DocumentMembre>>('/member/documents', { query }), placeholderData: (p) => p });
+  const total = list.data?.meta.total ?? 0;
+  const hasFilter = f.has('q', 'categorieId');
+  return (
+    <>
+      <form className="panel" role="search" aria-label="Rechercher un document" onSubmit={(e) => { e.preventDefault(); f.set('q', text.trim()); }}>
+        <div className="filters">
+          <TextField label="Titre ou description" type="search" value={text} onChange={(e) => setText(e.target.value)} />
+          <SelectField label="Catégorie" value={f.get('categorieId')} placeholder="Toutes les catégories" options={categories} onChange={(e) => f.set('categorieId', e.target.value)} />
+        </div>
+        <div className="row row--end">
+          {hasFilter && <Button variant="secondary" onClick={() => { setText(''); f.reset(); }}>Effacer la recherche</Button>}
+          <Button type="submit">Rechercher</Button>
+        </div>
+      </form>
+      <div aria-live="polite">
+        {list.isLoading && <Spinner />}
+        {list.isError && <Alert kind="error" title="Chargement impossible">{list.error.message}</Alert>}
+        {list.data && <p><strong>{total}</strong> {total > 1 ? 'documents trouvés' : 'document trouvé'}</p>}
+      </div>
+      {list.data && total === 0 && <p className="empty">{hasFilter ? 'Aucun document ne correspond à votre recherche.' : 'Aucun document n’est disponible pour le moment.'}</p>}
+      {list.data && total > 0 && (
+        <ul className="stack-list">
+          {list.data.items.map((d) => (
+            <li key={d.id}>
+              <article className="panel">
+                <h2 className="panel__title">{d.titre}</h2>
+                <p className="item__meta">
+                  <span className="badge badge--grey">{d.categorie.libelle}</span>{' '}
+                  {d.visibilite === 'MEMBRES' && <><span className="badge badge--orange">Réservé aux membres</span>{' '}</>}
+                  {d.annee ? `${d.annee} · ` : ''}Mis en ligne le {formatDate(d.createdAt)} — {d.nomFichier} ({formatSize(d.taille)})
+                  {d.adherent ? ` · Proposé par ${d.adherent.sigle ?? d.adherent.denomination}` : ''}
+                </p>
+                {d.description && <p>{d.description}</p>}
+                <DownloadButton path={`/member/documents/${d.id}/download`} name={d.nomFichier} label={`Télécharger « ${d.titre} »`} />
+              </article>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Pager page={f.page} pages={list.data?.meta.totalPages ?? 1} onPage={(p) => f.set('page', String(p))} />
+    </>
+  );
+}
 
 export function DocumentsPage() {
   usePageTitle('Documents');
-  const f = useListParams();
   const { can } = useAuth();
-  const manage = can('document.manage');
-  const canAdd = manage || can('document.propose');
-  const { user } = useAuth();
-  const [adding, setAdding] = useState(false);
-  const [editing, setEditing] = useState<LibraryDocument | null>(null);
-  const [deleting, setDeleting] = useState<LibraryDocument | null>(null);
-  /** Le personnel gère tout ; une OPH ne gère que ce que son organisation a ajouté. */
-  const mine = (d: LibraryDocument) => canAdd && (manage || (!!user?.organizationId && d.organization?.id === user.organizationId && mayModify(user, d.createdById)));
+  const proposer = can('propositions');
+  const f = useListParams();
+  const vue = proposer && f.get('vue') === 'propositions' ? 'propositions' : 'publies';
+  const [form, setForm] = useState<{ edit?: DocumentPropose } | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
-  const [text, setText] = useState(f.get('q'));
-  const query = { q: f.get('q') || undefined, category: f.get('category') || undefined, page: f.page, limit: 10 };
-  const list = useQuery({ queryKey: ['documents', query], queryFn: () => api<Paginated<LibraryDocument>>('/documents', { query }), placeholderData: (p) => p });
-  const submit = (e: FormEvent) => { e.preventDefault(); f.set('q', text.trim()); };
-  const total = list.data?.meta.total ?? 0;
-  const hasFilter = f.has('q', 'category');
-
   return (
     <>
       <header className="page-head page-head--actions">
         <div>
           <h1>Documents</h1>
-          <p>Guides, formulaires et comptes rendus mis à disposition par la CAPH-CI.</p>
+          <p>Guides, formulaires, comptes rendus et ressources mis à disposition des membres.</p>
         </div>
-        {canAdd && <div className="page-head__actions"><Button onClick={() => setAdding(true)}>+ Ajouter un document</Button></div>}
+        {proposer && <div className="page-head__actions"><Button onClick={() => { setNotice(null); setForm({}); }}>+ Proposer un document</Button></div>}
       </header>
-      <Flash notice={notice} />
-      {adding && <AddDocumentModal proposer={!manage} onClose={() => setAdding(false)} onDone={(n) => { setAdding(false); setNotice(n); }} />}
-      {editing && <AddDocumentModal proposer={!manage} edit={editing} onClose={() => setEditing(null)} onDone={(n) => { setEditing(null); setNotice(n); }} />}
-      {deleting && <ConfirmDelete what="Document" title={deleting.title} path={`/documents/${deleting.id}`} invalidate={['documents']} onClose={() => setDeleting(null)} onDone={(n) => { setDeleting(null); setNotice(n); }} />}
+      {form && <DocumentForm edit={form.edit} onClose={() => setForm(null)} onDone={(n) => { setForm(null); setNotice(n); f.set('vue', 'propositions'); }} />}
       <div className="stack">
-        <form className="panel" role="search" aria-label="Rechercher un document" onSubmit={submit}>
-          <div className="filters">
-            <TextField label="Titre ou description" type="search" value={text} onChange={(e) => setText(e.target.value)} />
-            <SelectField label="Catégorie" value={f.get('category')} placeholder="Toutes les catégories"
-              options={Object.entries(DOCUMENT_CATEGORIES).map(([value, label]) => ({ value, label }))} onChange={(e) => f.set('category', e.target.value)} />
-          </div>
-          <div className="row row--end">
-            {hasFilter && <Button variant="secondary" onClick={() => { setText(''); f.reset(); }}>Effacer la recherche</Button>}
-            <Button type="submit">Rechercher</Button>
-          </div>
-        </form>
-
-        <div aria-live="polite">
-          {list.isLoading && <Spinner />}
-          {list.isError && <Alert kind="error" title="Chargement impossible">{list.error.message}</Alert>}
-          {list.data && <p><strong>{total}</strong> {total > 1 ? 'documents trouvés' : 'document trouvé'}</p>}
-        </div>
-
-        {list.data && total === 0 && <p className="empty">{hasFilter ? 'Aucun document ne correspond à votre recherche.' : 'Aucun document n’est disponible pour le moment.'}</p>}
-        {list.data && total > 0 && (
-          <ul className="stack-list">
-            {list.data.data.map((d) => (
-              <li key={d.id}>
-                <article className="panel">
-                  <h2 className="panel__title">{d.title}{d.isFeatured && <> <span className="badge badge--orange">À la une</span></>}</h2>
-                  <p className="item__meta">
-                    <span className="badge badge--grey">{DOCUMENT_CATEGORIES[d.category] ?? d.category}</span>{' '}
-                    Publié le {formatDate(d.publishedAt)} — {d.file.originalName} ({formatSize(d.file.sizeBytes)})
-                  </p>
-                  {d.description && <p>{d.description}</p>}
-                  <ReviewInfo item={d} />
-                  <DownloadButton path={`/documents/${d.id}/file`} name={d.file.originalName} label={`Télécharger « ${d.title} »`} />
-                  {mine(d) && <ItemActions title={d.title} onEdit={() => { setNotice(null); setEditing(d); }} onDelete={() => { setNotice(null); setDeleting(d); }} />}
-                </article>
-              </li>
-            ))}
-          </ul>
+        {proposer && <Vues vue={vue} publies="Bibliothèque" onChange={(v) => f.set('vue', v === 'publies' ? '' : v)} />}
+        {vue === 'publies' ? <Bibliotheque /> : (
+          <MesPropositions<DocumentPropose> type="documents" what="Document" notice={notice} setNotice={setNotice} onEdit={(p) => setForm({ edit: p })}
+            details={(p) => (
+              <>
+                <p className="item__meta" style={{ margin: 0 }}>{p.categorie.libelle} · {VISIBILITES[p.visibilite]} · {p.nomFichier} ({formatSize(p.taille)})</p>
+                <DownloadButton path={`${cheminProposition('documents', p.id)}/download`} name={p.nomFichier} label="Télécharger" />
+              </>
+            )} />
         )}
-        <Pager page={f.page} pages={list.data?.meta.totalPages ?? 1} onPage={(p) => f.set('page', String(p))} />
       </div>
     </>
   );

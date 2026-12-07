@@ -1,935 +1,1178 @@
-// ============================================================================
-// CAPH-CI — Module OPH — Schéma de données (PostgreSQL)
-// Conventions : clés uuid, createdAt/updatedAt, archivage logique (archivedAt).
-// Les dossiers d'adhésion, décisions et journaux ne sont JAMAIS supprimés.
-// Les e-mails sont stockés en minuscules (normalisation faite par les services).
-// ============================================================================
+// Schéma Prisma — API unique CAPH-CI
+// Coordination des Associations de Personnes Handicapées de Côte d'Ivoire
+// Back-office + espace membres + site public
 
 generator client {
-  provider   = "prisma-client-js"
-  // Client « sans moteur Rust » : requêtes exécutées par l'adaptateur PostgreSQL (@prisma/adapter-pg).
-  engineType = "client"
+  provider = "prisma-client-js"
 }
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
 }
 
-// ─────────────────────────────── ENUMS ────────────────────────────────────
+// ═════════════════════════════════════════════
+// ENUMS
+// ═════════════════════════════════════════════
 
-enum UserStatus {
-  INVITED
-  ACTIVE
-  DISABLED
+enum Role {
+  // Personnel CAPH-CI (back-office) — connexion avec code par e-mail
+  ADMINISTRATEUR_GENERAL
+  DIRECTION
+  COMMUNICATION
+  PROJETS
+  CABINET_DE_CONSEIL
+  GESTIONNAIRE_DES_ADHESIONS
+  GESTIONNAIRE_DES_OPPORTUNITES
+  RESPONSABLE_DE_DELEGATION
+  // Espace membres
+  REPRESENTANT_HABILITE
+  SECRETAIRE_GENERAL
+  TRESORIER
+  ADHERENT_PERSONNE_PHYSIQUE
 }
 
-enum ContactPreference {
-  EMAIL
-  PHONE
+enum StatutCompte {
+  ACTIF
+  INVITE
+  SUSPENDU
 }
 
-enum RoleScope {
-  GLOBAL // personnel CAPH-CI
-  ORGANIZATION // rôle au sein d'une OPH
+enum TypeAdherent {
+  PERSONNE_MORALE
+  PERSONNE_PHYSIQUE
 }
 
-enum OrganizationStatus {
-  ACTIVE
-  SUSPENDED
-  ARCHIVED
+enum StatutAdherent {
+  ACTIF
+  SUSPENDU
+  RADIE
 }
 
-enum OneTimeTokenType {
-  INVITATION
-  PASSWORD_RESET
+enum NatureDemande {
+  PREMIERE_ADHESION
+  RENOUVELLEMENT
 }
 
-enum MembershipRequestType {
-  FIRST
-  RENEWAL
+enum StatutDemandeAdhesion {
+  DEMANDE_RECUE
+  VERIFICATION
+  COMPLEMENT_DEMANDE
+  VALIDATION_EN_COURS
+  DECISION_COMMUNIQUEE
 }
 
-enum MembershipStatus {
-  DRAFT
-  SUBMITTED
-  TO_COMPLETE
-  UNDER_REVIEW
-  ADMITTED_PAYMENT_PENDING
-  ADJOURNED
-  REJECTED
-  REGISTERED
-  WITHDRAWN
+enum DecisionAdhesion {
+  ACCEPTEE
+  REFUSEE
 }
 
-enum DocumentReviewStatus {
-  PENDING
-  ACCEPTED
-  REJECTED
+enum CategoriePersonne {
+  PERSONNE_HANDICAPEE
+  PARENT_TUTEUR_REPRESENTANT
+  ENGAGEMENT_RECONNU
 }
 
-enum DecisionOutcome {
-  ADMITTED
-  ADJOURNED
-  REJECTED
+enum StatutCotisation {
+  EN_ATTENTE
+  PAYEE
+  ANNULEE
 }
 
-enum DecisionBody {
-  BOARD // Conseil d'Administration
-  GENERAL_ASSEMBLY // Assemblée Générale (membres honoraires)
-}
-
-enum ActorType {
-  APPLICANT
-  STAFF
-  SYSTEM
-}
-
-enum PaymentMethod {
-  CASH
+enum MoyenPaiement {
   MOBILE_MONEY
-  BANK_TRANSFER
-  OTHER
+  CARTE_BANCAIRE
+  VIREMENT_BANCAIRE
+  PAIEMENT_INTERNATIONAL
+  ESPECES
 }
 
-enum FeePeriodicity {
-  ONE_TIME
-  MONTHLY
-  YEARLY
+enum StatutPublication {
+  BROUILLON
+  PLANIFIEE
+  PUBLIEE
+  ARCHIVEE
 }
 
-enum CategorieDocument {
-  GUIDE
-  FORM
-  MEETING_MINUTES
-  REFERENCE
-  OTHER
+// Soumissions des OPH (actualités, projets, opportunités, agenda)
+enum StatutValidation {
+  BROUILLON // proposition OPH en cours de rédaction, pas encore soumise
+  EN_ATTENTE
+  VALIDEE
+  REFUSEE
 }
 
-enum DocumentAccessLevel {
-  MEMBERS // tous les membres d'une OPH
-  CONTRIBUTORS // Président et Contributeurs uniquement
+enum StatutProjet {
+  EN_PREPARATION
+  EN_COURS
+  TERMINE
+  SUSPENDU
 }
 
-enum OpportunityType {
-  CALL_FOR_PROJECTS
-  TRAINING
-  CONSULTATION
-  JOB
-  INTERNSHIP
-  GRANT
-  OTHER
+enum StatutDelegation {
+  ACTIVE
+  EN_CREATION
+  INACTIVE
 }
 
-enum OpportunityStatus {
-  OPEN
-  CLOSED
-  ENDED
-}
-
-/// Validation par le personnel CAPH-CI des contenus proposés par une OPH (documents, opportunités, événements).
-enum ContentReviewStatus {
-  PENDING
-  APPROVED
-  REJECTED
-}
-
-enum Visibility {
+enum Visibilite {
   PUBLIC
-  MEMBERS
+  MEMBRES
+  INTERNE
 }
 
-enum CommunicationKind {
-  INTERNAL
-  EXTERNAL
+enum TypeMedia {
+  PHOTO
+  VIDEO
 }
 
-enum TypeEvenement {
-  MEETING
-  TRAINING
-  GENERAL_ASSEMBLY
-  CONFERENCE
-  FORUM
-  CAMPAIGN
-  CEREMONY
+// Traitement des formulaires entrants
+enum StatutTraitement {
+  NOUVELLE
+  EN_TRAITEMENT
+  TRAITEE
+  ARCHIVEE
 }
 
-enum ModeEvenement {
-  ONLINE
-  ONSITE
-  HYBRID
+enum StatutDevis {
+  NOUVELLE
+  EN_ETUDE
+  DEVIS_ENVOYE
+  ACCEPTE
+  REFUSE
 }
 
-enum StatutEvenement {
-  PLANNED
-  OPEN
-  REGISTRATION
-  CLOSED
-  CANCELLED
+enum FormeDon {
+  DON_PONCTUEL
+  DON_REGULIER
+  SOUTIEN_PROJET
+  SOUTIEN_FORMATION
+  SOUTIEN_ACTION_EDUCATIVE
+  SOUTIEN_ACCESSIBILITE
+  DON_EN_NATURE
+}
+
+enum StatutDon {
+  EN_ATTENTE
+  CONFIRME
+  ECHOUE
+  ANNULE
 }
 
 enum TypeRapport {
-  ACTIVITY
-  FINANCIAL
-  OTHER
+  ACTIVITE
+  FINANCIER
 }
 
 enum StatutRapport {
-  RECEIVED
-  IN_PROCESS
-  PROCESSED
-  CORRECTION_REQUESTED
+  SOUMIS
+  EN_LECTURE
+  VALIDE
+  A_COMPLETER
 }
 
-enum NewsStatus {
-  DRAFT
-  SUBMITTED
-  IN_REVIEW
-  CORRECTION
-  APPROVED
-  REJECTED
-  PUBLISHED
+enum CibleCommunication {
+  TOUS
+  DELEGATION
+  ADHERENT
 }
 
-enum ProjectStatus {
-  DRAFT
-  SUBMITTED
-  IN_REVIEW
-  TO_COMPLETE
-  VALIDATED
-  REJECTED
-  ONGOING
-  COMPLETED
+enum ListeReferentiel {
+  REGION
+  CATEGORIE_ACTUALITE
+  TYPE_OPPORTUNITE
+  SECTEUR
+  TYPE_EVENEMENT
+  TYPE_HANDICAP
+  TYPE_PARTENAIRE
+  CATEGORIE_DOCUMENT
+  PUBLIC_CIBLE
 }
 
-// ───────────────────────────── RÉFÉRENTIELS ───────────────────────────────
-
-model Region {
-  id            String         @id @default(uuid()) @db.Uuid
-  code          String         @unique
-  name          String         @unique
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
-  delegations   Delegation[]
-  organizations Organization[]
-  evenements        Evenement[]
-
-  @@map("regions")
-}
-
-model Delegation {
-  id                 String              @id @default(uuid()) @db.Uuid
-  name               String              @unique
-  regionId           String?             @db.Uuid @map("region_id")
-  region             Region?             @relation(fields: [regionId], references: [id])
-  commune            String?
-  email              String?
-  phone              String?
-  archivedAt         DateTime?
-  createdAt          DateTime            @default(now())
-  updatedAt          DateTime            @updatedAt
-  organizations      Organization[]
-  userRoles          UserRole[]
-  membershipRequests MembershipRequest[]
-  communications     Communication[]
-
-  @@index([regionId])
-  @@map("delegations")
-}
-
-model DomaineIntervention {
-  id            String         @id @default(uuid()) @db.Uuid
-  code          String         @unique
-  label         String
-  sortOrder     Int            @default(0)
-  organizations Organization[]
-
-  @@map("domaines_intervention")
-}
-
-model TypeHandicap {
-  id            String         @id @default(uuid()) @db.Uuid
-  code          String         @unique
-  label         String
-  sortOrder     Int            @default(0)
-  organizations Organization[]
-
-  @@map("types_handicap")
-}
-
-model NewsCategory {
-  id            String         @id @default(uuid()) @db.Uuid
-  code          String         @unique
-  label         String
-  sortOrder     Int            @default(0)
-  newsProposals NewsProposal[]
-
-  @@map("categories_actualites")
-}
-
-// ─────────────────────────── COMPTES ET ACCÈS ─────────────────────────────
+// ═════════════════════════════════════════════
+// COMPTES ET ACCÈS
+// ═════════════════════════════════════════════
 
 model User {
-  id                String            @id @default(uuid()) @db.Uuid
-  email             String            @unique
-  passwordHash      String? // null tant que l'invitation n'est pas acceptée
-  firstName         String
-  lastName          String
-  phone             String?
-  jobTitle          String?
-  avatarKey         String?
-  status            UserStatus        @default(INVITED)
-  contactPreference ContactPreference @default(EMAIL)
-  failedLoginCount  Int               @default(0)
-  lockedUntil       DateTime?
-  passwordChangedAt DateTime?
-  lastLoginAt       DateTime?
-  createdAt         DateTime          @default(now())
-  updatedAt         DateTime          @updatedAt
+  id                Int          @id @default(autoincrement())
+  nom               String
+  prenoms           String
+  email             String       @unique
+  telephone         String?
+  fonction          String?
+  motDePasse        String // hash bcrypt
+  role              Role
+  statut            StatutCompte @default(ACTIF)
+  avatarUrl         String?
+  // Membre : adhérent auquel le compte est rattaché
+  adherentId        Int?
+  adherent          Adherent?    @relation(fields: [adherentId], references: [id], onDelete: SetNull)
+  // Responsable de délégation : délégation gérée
+  delegationId      Int?
+  delegation        Delegation?  @relation(fields: [delegationId], references: [id], onDelete: SetNull)
+  derniereConnexion DateTime?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
 
-  roles              UserRole[]
-  membership         OrganizationMember?
-  refreshTokens      RefreshToken[]
-  oneTimeTokens      OneTimeToken[]
-  communicationReads CommunicationRead[]
-  auditLogs          AuditLog[]
-  decisionsRecorded  MembershipDecision[] @relation("DecisionRecorder")
-  paymentsRecorded   PaymentRecord[]      @relation("PaymentRecorder")
-  documentsReviewed  MembershipDocument[] @relation("DocumentReviewer")
-  rapportsAuthored    Rapport[]             @relation("RapportAuthor")
-  rapportsReviewed    Rapport[]             @relation("RapportReviewer")
-  newsAuthored       NewsProposal[]       @relation("NewsAuthor")
-  newsReviewed       NewsProposal[]       @relation("NewsReviewer")
-  projectsAuthored   Project[]            @relation("ProjectAuthor")
-  projectsReviewed   Project[]            @relation("ProjectReviewer")
+  sessions            Session[]
+  passwordResetTokens PasswordResetToken[]
+  twoFactorCodes      TwoFactorCode[]
 
-  @@index([status])
-  @@map("utilisateurs")
+  actualitesSoumises    Actualite[]            @relation("ActualiteSoumisPar")
+  actualitesValidees    Actualite[]            @relation("ActualiteValideePar")
+  projetsSoumis         Projet[]               @relation("ProjetSoumisPar")
+  projetsValides        Projet[]               @relation("ProjetValidePar")
+  opportunitesSoumises  Opportunite[]          @relation("OpportuniteSoumisPar")
+  opportunitesValidees  Opportunite[]          @relation("OpportuniteValideePar")
+  evenementsSoumis      Evenement[]            @relation("EvenementSoumisPar")
+  evenementsValides     Evenement[]            @relation("EvenementValidePar")
+  demandesTraitees      DemandeAdhesion[]
+  cotisationsSaisies    Cotisation[]
+  indicateurValeurs     IndicateurValeur[]
+  documents             Document[]            @relation("DocumentAuteur")
+  documentsSoumis       Document[]            @relation("DocumentSoumisPar")
+  documentsValides      Document[]            @relation("DocumentValidePar")
+  piecesJointes         PieceJointe[]
+  lecturesCommunications CommunicationLecture[]
+  medias                Media[]
+  devisTraites          DemandeDevis[]
+  messagesTraites       MessageContact[]
+  partenariatsTraites   DemandePartenariat[]
+  rapportsSoumis        Rapport[]              @relation("RapportSoumisPar")
+  rapportsTraites       Rapport[]              @relation("RapportTraitePar")
+  communications        CommunicationInterne[]
+  journal               JournalActivite[]
+
+  @@index([adherentId])
+  @@map("users")
 }
 
-model Permission {
-  id          String           @id @default(uuid()) @db.Uuid
-  code        String           @unique
-  description String?
-  roles       RolePermission[]
-
-  @@map("permissions")
-}
-
-model Role {
-  id          String               @id @default(uuid()) @db.Uuid
-  code        String               @unique
-  label       String
-  scope       RoleScope
-  permissions RolePermission[]
-  userRoles   UserRole[]
-  members     OrganizationMember[]
-
-  @@map("roles")
-}
-
-model RolePermission {
-  roleId       String     @db.Uuid @map("role_id")
-  permissionId String     @db.Uuid @map("permission_id")
-  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
-  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
-
-  @@id([roleId, permissionId])
-  @@map("roles_permissions")
-}
-
-// Rôles du personnel CAPH-CI. delegationId limite le rôle à une délégation.
-model UserRole {
-  id           String      @id @default(uuid()) @db.Uuid
-  userId       String      @db.Uuid @map("utilisateur_id")
-  roleId       String      @db.Uuid @map("role_id")
-  delegationId String?     @db.Uuid @map("delegation_id")
-  createdAt    DateTime    @default(now())
-  user         User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  role         Role        @relation(fields: [roleId], references: [id])
-  delegation   Delegation? @relation(fields: [delegationId], references: [id])
+model Session {
+  id               String    @id @default(uuid())
+  userId           Int
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  refreshTokenHash String    @unique // sha256
+  userAgent        String?
+  ipAddress        String?
+  expiresAt        DateTime
+  revokedAt        DateTime?
+  createdAt        DateTime  @default(now())
 
   @@index([userId])
-  @@map("roles_utilisateurs")
+  @@map("session")
 }
 
-// Appartenance d'un utilisateur à UNE seule OPH (userId unique).
-model OrganizationMember {
-  id             String       @id @default(uuid()) @db.Uuid
-  userId         String       @unique @db.Uuid @map("utilisateur_id")
-  organizationId String       @db.Uuid @map("organisation_id")
-  roleId         String       @db.Uuid @map("role_id")
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
-  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  organization   Organization @relation(fields: [organizationId], references: [id])
-  role           Role         @relation(fields: [roleId], references: [id])
-
-  @@index([organizationId])
-  @@map("membres_organisation")
-}
-
-model RefreshToken {
-  id        String    @id @default(uuid()) @db.Uuid
-  userId    String    @db.Uuid @map("utilisateur_id")
-  tokenHash String    @unique
-  expiresAt DateTime
-  revokedAt DateTime?
-  userAgent String?
-  ip        String?
-  createdAt DateTime  @default(now())
+model PasswordResetToken {
+  id        Int       @id @default(autoincrement())
+  userId    Int
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId])
-  @@map("jetons_actualisation")
-}
-
-// Jetons à usage unique (invitation, réinitialisation). Seul le hash est stocké.
-model OneTimeToken {
-  id        String           @id @default(uuid()) @db.Uuid
-  userId    String           @db.Uuid @map("utilisateur_id")
-  type      OneTimeTokenType
-  tokenHash String           @unique
+  tokenHash String    @unique // sha256
   expiresAt DateTime
   usedAt    DateTime?
-  createdAt DateTime         @default(now())
-  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime  @default(now())
 
-  @@index([userId, type])
-  @@map("jetons_usage_unique")
+  @@index([userId])
+  @@map("password_reset_token")
 }
 
-// ───────────────────────────── ORGANISATIONS ──────────────────────────────
+// Code à 6 chiffres envoyé par e-mail à la connexion du personnel CAPH-CI
+model TwoFactorCode {
+  id         String    @id @default(uuid()) // identifiant de la tentative (challengeId)
+  userId     Int
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash   String // HMAC-SHA256
+  expiresAt  DateTime
+  tentatives Int       @default(0)
+  usedAt     DateTime?
+  ipAddress  String?
+  createdAt  DateTime  @default(now())
 
-model Organization {
-  id                   String             @id @default(uuid()) @db.Uuid
-  name                 String             @unique
-  acronym              String?
-  legalReference       String? // n° de récépissé / référence légale
-  status               OrganizationStatus @default(ACTIVE)
-  memberNumber         String?            @unique
-  registeredAt         DateTime?
-  delegationId         String?            @db.Uuid @map("delegation_id")
-  regionId             String?            @db.Uuid @map("region_id")
-  commune              String?
-  address              String?
-  postalAddress        String?
-  phone                String?
-  email                String? // e-mail de l'organisation (privé : connexion et notifications)
-  website              String?
-  interventionZone     String?
-  // Annuaire : l'OPH n'apparaît que si isListed ET consentement enregistré.
-  isListed             Boolean            @default(false)
-  publicationConsentAt DateTime?
-  // Visibilité champ par champ. Liste blanche : publicEmail, publicPhone, postalAddress, website
-  fieldVisibility      Json               @default("{}")
-  publicEmail          String?
-  publicPhone          String?
-  archivedAt           DateTime?
-  createdAt            DateTime           @default(now())
-  updatedAt            DateTime           @updatedAt
-
-  delegation        Delegation?          @relation(fields: [delegationId], references: [id])
-  region            Region?              @relation(fields: [regionId], references: [id])
-  domains           DomaineIntervention[]
-  typesHandicap   TypeHandicap[]
-  members           OrganizationMember[]
-  membershipRequest MembershipRequest?
-  rapports           Rapport[]
-  newsProposals     NewsProposal[]
-  projects          Project[]
-  communications    Communication[]
-  documents Document[]
-  opportunities     Opportunity[]
-  evenements            Evenement[]
-
-  @@index([delegationId])
-  @@index([regionId])
-  @@index([isListed, status])
-  @@map("organisations")
+  @@index([userId])
+  @@map("two_factor_code")
 }
 
-// ──────────────────────────────── ADHÉSION ────────────────────────────────
+// ═════════════════════════════════════════════
+// LA CAPH-CI
+// ═════════════════════════════════════════════
 
-model MembershipCategory {
-  id                String              @id @default(uuid()) @db.Uuid
-  code              String              @unique
-  label             String
-  description       String?
-  isActive          Boolean             @default(false)
-  // [{ type, label, requirement: REQUIRED|RECOMMENDED|OPTIONAL|AFTER_ADMISSION }]
-  requiredDocuments Json                @default("[]")
-  sortOrder         Int                 @default(0)
-  createdAt         DateTime            @default(now())
-  updatedAt         DateTime            @updatedAt
-  requests          MembershipRequest[]
+model DomaineIntervention {
+  id          Int      @id @default(autoincrement())
+  slug        String   @unique
+  titre       String   @unique
+  icone       String?
+  resume      String?
+  contenu     String?  @db.Text
+  ordre       Int      @default(0)
+  actif       Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
-  @@map("categories_adhesion")
+  actualites Actualite[]
+  projets    Projet[]
+
+  @@map("domaine_intervention")
 }
 
-// Barème des droits et cotisations (RI 2026, transitoire : modifiable).
-model FeeSchedule {
-  id          String         @id @default(uuid()) @db.Uuid
-  code        String         @unique
-  label       String
-  amountFcfa  Int
-  periodicity FeePeriodicity
-  validFrom   DateTime       @default(now())
-  validTo     DateTime?
-  isActive    Boolean        @default(true)
-  updatedAt   DateTime       @updatedAt
-
-  @@map("baremes_cotisations")
-}
-
-// Compteur annuel pour générer CAPH-AAAA-NNNNNN sans doublon.
-model ReferenceCounter {
-  year Int @id
-  last Int @default(0)
-
-  @@map("compteurs_reference")
-}
-
-model FileAsset {
-  id           String    @id @default(uuid()) @db.Uuid
-  storageKey   String    @unique // nom aléatoire sur disque, jamais le nom d'origine
-  originalName String
-  mimeType     String
-  sizeBytes    Int
-  sha256       String
-  encrypted    Boolean   @default(false)
-  uploadedById String?   @db.Uuid @map("depose_par_id")
-  createdAt    DateTime  @default(now())
-  deletedAt    DateTime?
-
-  membershipDocuments MembershipDocument[]
-  rapportPiecesJointes   RapportPieceJointe[]
-  newsAttachments     NewsAttachment[]
-  newsCovers          NewsProposal[]       @relation("NewsCover")
-  projectCovers       Project[]            @relation("ProjectCover")
-  projectAttachments  ProjectAttachment[]
-  documents   Document[]
-  opportunities       Opportunity[]
-
-  @@map("fichiers")
-}
-
-model MembershipRequest {
-  id                       String                @id @default(uuid()) @db.Uuid
-  reference                String?               @unique // générée à la soumission
-  categoryId               String                @db.Uuid @map("categorie_id")
-  requestType              MembershipRequestType @default(FIRST)
-  existingMemberNumber     String?
-  status                   MembershipStatus      @default(DRAFT)
-  applicantName            String
-  applicantEmail           String
-  applicantPhone           String?
-  trackingTokenHash        String
-  data                     Json                  @default("{}") // champs propres à la catégorie
-  dataVersion              Int                   @default(1)
-  delegationId             String?               @db.Uuid @map("delegation_id")
-  delegationOverrideReason String?
-  declarationsAcceptedAt   DateTime?
-  declarationIp            String?
-  signerName               String?
-  publicationConsent       Boolean               @default(false)
-  submittedAt              DateTime?
-  lastActionAt             DateTime              @default(now())
-  organizationId           String?               @unique @db.Uuid @map("organisation_id") // renseigné à l'enregistrement
-  memberCardNumber         String?
-  createdAt                DateTime              @default(now())
-  updatedAt                DateTime              @updatedAt
-
-  category     MembershipCategory   @relation(fields: [categoryId], references: [id])
-  delegation   Delegation?          @relation(fields: [delegationId], references: [id])
-  organization Organization?        @relation(fields: [organizationId], references: [id])
-  documents    MembershipDocument[]
-  events       MembershipEvent[]
-  decisions    MembershipDecision[]
-  payments     PaymentRecord[]
-
-  @@index([status])
-  @@index([categoryId])
-  @@index([applicantEmail])
-  @@index([delegationId])
-  @@index([submittedAt])
-  @@map("demandes_adhesion")
-}
-
-model MembershipDocument {
-  id           String               @id @default(uuid()) @db.Uuid
-  requestId    String               @db.Uuid @map("demande_id")
-  type         String // ex. LEGAL_REGISTRATION, STATUTES, REPRESENTATIVE_ID
-  fileId       String               @db.Uuid @map("fichier_id")
-  status       DocumentReviewStatus @default(PENDING)
-  reviewNote   String?
-  reviewedById String?              @db.Uuid @map("valide_par_id")
-  reviewedAt   DateTime?
-  createdAt    DateTime             @default(now())
-  deletedAt    DateTime?
-  request      MembershipRequest    @relation(fields: [requestId], references: [id])
-  file         FileAsset            @relation(fields: [fileId], references: [id])
-  reviewedBy   User?                @relation("DocumentReviewer", fields: [reviewedById], references: [id])
-
-  @@index([requestId])
-  @@map("documents_adhesion")
-}
-
-// Historique append-only : on n'édite ni ne supprime jamais une ligne.
-model MembershipEvent {
-  id         String            @id @default(uuid()) @db.Uuid
-  requestId  String            @db.Uuid @map("demande_id")
-  actorType  ActorType
-  actorId    String?           @db.Uuid @map("acteur_id")
-  action     String // SUBMIT, REQUEST_INFO, DECISION, PAYMENT, REGISTER…
-  fromStatus MembershipStatus?
-  toStatus   MembershipStatus?
-  comment    String?
-  createdAt  DateTime          @default(now())
-  request    MembershipRequest @relation(fields: [requestId], references: [id])
-
-  @@index([requestId, createdAt])
-  @@map("evenements_adhesion")
-}
-
-model MembershipDecision {
-  id                String            @id @default(uuid()) @db.Uuid
-  requestId         String            @db.Uuid @map("demande_id")
-  outcome           DecisionOutcome
-  body              DecisionBody
-  decisionReference String
-  decidedAt         DateTime
-  motive            String? // obligatoire si ajourné ou refusé (contrôlé par le service)
-  recordedById      String            @db.Uuid @map("enregistre_par_id")
-  createdAt         DateTime          @default(now())
-  request           MembershipRequest @relation(fields: [requestId], references: [id])
-  recordedBy        User              @relation("DecisionRecorder", fields: [recordedById], references: [id])
-
-  @@index([requestId])
-  @@map("decisions_adhesion")
-}
-
-model PaymentRecord {
-  id            String            @id @default(uuid()) @db.Uuid
-  requestId     String            @db.Uuid @map("demande_id")
-  lines         Json // [{ feeCode, label, amountFcfa }]
-  totalFcfa     Int
-  method        PaymentMethod
-  receiptNumber String            @unique
-  paidAt        DateTime
-  recordedById  String            @db.Uuid @map("enregistre_par_id")
-  createdAt     DateTime          @default(now())
-  request       MembershipRequest @relation(fields: [requestId], references: [id])
-  recordedBy    User              @relation("PaymentRecorder", fields: [recordedById], references: [id])
-
-  @@index([requestId])
-  @@map("paiements_adhesion")
-}
-
-// ─────────────────────────────── ESPACE MEMBRE ────────────────────────────
-
-model Document {
-  id          String                   @id @default(uuid()) @db.Uuid
-  title       String
+model Indicateur {
+  id          Int      @id @default(autoincrement())
+  code        String   @unique
+  libelle     String   @unique
+  valeur      Decimal  @db.Decimal(14, 2)
+  prefixe     String? // ex. « + »
+  unite       String?
   description String?
-  category    CategorieDocument
-  accessLevel DocumentAccessLevel      @default(MEMBERS)
-  fileId      String                   @db.Uuid @map("fichier_id")
-  isFeatured  Boolean                  @default(false)
-  publishedAt DateTime                 @default(now())
-  archivedAt  DateTime?
-  createdById String?                  @db.Uuid @map("cree_par_id")
-  createdAt   DateTime                 @default(now())
-  updatedAt   DateTime                 @updatedAt
-  file        FileAsset                @relation(fields: [fileId], references: [id])
-  organizationId String?             @db.Uuid @map("organisation_id") // OPH auteur ; vide = publié par le personnel CAPH-CI
-  reviewStatus   ContentReviewStatus @default(APPROVED)
-  reviewedAt     DateTime?
-  reviewedById   String?             @db.Uuid @map("valide_par_id")
-  reviewNote     String? // motif en cas de refus
-  organization   Organization?       @relation(fields: [organizationId], references: [id])
+  icone       String?
+  couleur     String?
+  public      Boolean  @default(true)
+  ordre       Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
-  @@index([category, publishedAt])
-  @@index([organizationId, reviewStatus])
-  @@map("documents")
+  historique IndicateurValeur[]
+
+  @@map("indicateur")
 }
 
-model Opportunity {
-  id          String            @id @default(uuid()) @db.Uuid
-  reference   String            @unique // OP-AAAA-NN
-  title       String
-  summary     String
-  body        String?
-  type        OpportunityType
-  status      OpportunityStatus @default(OPEN)
-  deadline    DateTime?
-  audience    String? // public concerné
-  modality    String? // ex. dépôt en ligne
-  visibility  Visibility        @default(MEMBERS)
-  sheetFileId String?           @db.Uuid @map("fichier_fiche_id") // fiche à télécharger
-  archivedAt  DateTime?
-  createdById String?           @db.Uuid @map("cree_par_id")
-  createdAt   DateTime          @default(now())
-  updatedAt   DateTime          @updatedAt
-  sheetFile   FileAsset?        @relation(fields: [sheetFileId], references: [id])
-  organizationId String?             @db.Uuid @map("organisation_id") // OPH auteur ; vide = publié par le personnel CAPH-CI
-  reviewStatus   ContentReviewStatus @default(APPROVED)
-  reviewedAt     DateTime?
-  reviewedById   String?             @db.Uuid @map("valide_par_id")
-  reviewNote     String? // motif en cas de refus
-  isDemo         Boolean             @default(false) // donnée de démonstration (jamais en production)
-  organization   Organization?       @relation(fields: [organizationId], references: [id])
+model IndicateurValeur {
+  id           Int        @id @default(autoincrement())
+  indicateurId Int
+  indicateur   Indicateur @relation(fields: [indicateurId], references: [id], onDelete: Cascade)
+  valeur       Decimal    @db.Decimal(14, 2)
+  periode      String // ex. « 2025 », « T1 2026 »
+  source       String?
+  saisiParId   Int?
+  saisiPar     User?      @relation(fields: [saisiParId], references: [id], onDelete: SetNull)
+  createdAt    DateTime   @default(now())
 
-  @@index([organizationId, reviewStatus])
-  @@index([status, deadline])
-  @@index([visibility])
-  @@map("opportunites")
+  @@index([indicateurId])
+  @@map("indicateur_valeur")
 }
 
-model Communication {
-  id            String              @id @default(uuid()) @db.Uuid
-  kind          CommunicationKind   @default(INTERNAL)
-  category      String?
-  title         String
-  body          String
-  senderLabel   String              @default("Équipe CAPH-CI")
-  audienceAll   Boolean             @default(true)
-  delegations   Delegation[]
-  organizations Organization[]
-  publishedAt   DateTime            @default(now())
-  archivedAt    DateTime?
-  isDemo        Boolean             @default(false) // donnée de démonstration
-  createdById   String?             @db.Uuid @map("cree_par_id")
-  createdAt     DateTime            @default(now())
-  updatedAt     DateTime            @updatedAt
-  reads         CommunicationRead[]
+// ═════════════════════════════════════════════
+// RÉSEAU ET ADHÉSION
+// ═════════════════════════════════════════════
 
-  @@index([kind, publishedAt])
-  @@map("communications")
+model Delegation {
+  id             Int              @id @default(autoincrement())
+  nom            String           @unique
+  regionId       Int?
+  region         Referentiel?     @relation("DelegationRegion", fields: [regionId], references: [id])
+  commune        String?
+  responsableNom String?
+  telephone      String?
+  email          String?
+  adresse        String?
+  latitude       Decimal?         @db.Decimal(9, 6)
+  longitude      Decimal?         @db.Decimal(9, 6)
+  description    String?          @db.Text
+  statut         StatutDelegation @default(ACTIVE)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  adherents              Adherent[]
+  users                  User[]
+  actualites             Actualite[]
+  evenements             Evenement[]
+  documents              Document[]
+  demandesSollicitees    DemandeAdhesion[]      @relation("DemandeDelegationSollicitee")
+  demandesDerogatoires   DemandeAdhesion[]      @relation("DemandeDelegationDerogatoire")
+  communications         CommunicationInterne[]
+
+  @@map("delegation")
 }
 
-model CommunicationRead {
-  communicationId String        @db.Uuid @map("communication_id")
-  userId          String        @db.Uuid @map("utilisateur_id")
-  readAt          DateTime      @default(now())
-  communication   Communication @relation(fields: [communicationId], references: [id], onDelete: Cascade)
-  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+// Membre accepté : OPH (personne morale) ou personne physique
+model Adherent {
+  id              Int            @id @default(autoincrement())
+  numeroAdherent  String         @unique
+  type            TypeAdherent
+  statut          StatutAdherent @default(ACTIF)
+  membreHonoraire Boolean        @default(false)
+  dateAdhesion    DateTime       @default(now())
+  delegationId    Int?
+  delegation      Delegation?    @relation(fields: [delegationId], references: [id], onDelete: SetNull)
+  regionId        Int?
+  region          Referentiel?   @relation("AdherentRegion", fields: [regionId], references: [id])
+  ville           String?
+  telephone       String?
+  email           String?
 
-  @@id([communicationId, userId])
-  @@map("communications_lues")
+  // ── Personne morale (OPH)
+  denomination            String?
+  sigle                   String?
+  logoUrl                 String?
+  siege                   String?
+  domaineZoneIntervention String?
+  numeroRecepisse         String?
+  description             String?  @db.Text
+  representantNom         String?
+  representantFonction    String?
+  representantTelephone   String?
+  representantEmail       String?
+  // Annuaire public : coordonnées que l'OPH accepte de publier
+  publierTelephone        Boolean  @default(false)
+  publierEmail            Boolean  @default(false)
+  publierAdresse          Boolean  @default(false)
+
+  // ── Personne physique (données sensibles : jamais exposées publiquement)
+  nom                String?
+  prenoms            String?
+  dateNaissance      DateTime?          @db.Date
+  lieuNaissance      String?
+  pays               String?
+  commune            String?
+  quartier           String?
+  profession         String?
+  categoriePersonne  CategoriePersonne?
+  categoriePrecision String?
+  besoinsAmenagement String?
+  tuteurNom          String?
+  tuteurContact      String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  typesHandicap   AdherentTypeHandicap[]
+  users           User[]
+  demandes        DemandeAdhesion[]
+  cotisations     Cotisation[]
+  actualites      Actualite[]
+  projets         Projet[]
+  opportunites    Opportunite[]
+  evenements      Evenement[]
+  rapports        Rapport[]
+  communications  CommunicationInterne[]
+  documents       Document[]
+
+  @@index([type, statut])
+  @@map("adherent")
+}
+
+model AdherentTypeHandicap {
+  adherentId     Int
+  adherent       Adherent    @relation(fields: [adherentId], references: [id], onDelete: Cascade)
+  typeHandicapId Int
+  typeHandicap   Referentiel @relation(fields: [typeHandicapId], references: [id])
+
+  @@id([adherentId, typeHandicapId])
+  @@map("adherent_type_handicap")
+}
+
+// Bulletin d'adhésion et d'engagement (personne morale ou physique)
+model DemandeAdhesion {
+  id              Int                   @id @default(autoincrement())
+  numeroDossier   String                @unique
+  nature          NatureDemande         @default(PREMIERE_ADHESION)
+  typeDemandeur   TypeAdherent
+  membreHonoraire Boolean               @default(false)
+  statut          StatutDemandeAdhesion @default(DEMANDE_RECUE)
+  decision        DecisionAdhesion?
+  motifDecision   String?
+  complementDemande String?
+  dateDecision    DateTime?
+  // Renouvellement : adhérent existant. Première adhésion acceptée : adhérent créé.
+  adherentId      Int?
+  adherent        Adherent?             @relation(fields: [adherentId], references: [id], onDelete: SetNull)
+  telephone       String
+  email           String?
+
+  delegationSolliciteeId  Int?
+  delegationSollicitee    Delegation? @relation("DemandeDelegationSollicitee", fields: [delegationSolliciteeId], references: [id], onDelete: SetNull)
+  delegationDerogatoireId Int?
+  delegationDerogatoire   Delegation? @relation("DemandeDelegationDerogatoire", fields: [delegationDerogatoireId], references: [id], onDelete: SetNull)
+  motifDerogation         String?
+
+  // ── Personne morale
+  denomination            String?
+  siege                   String?
+  domaineZoneIntervention String?
+  numeroRecepisse         String?
+  representantNom         String?
+  representantFonction    String?
+  representantTelephone   String?
+  representantEmail       String?
+  secretaireNom           String?
+  secretaireTelephone     String?
+  secretaireEmail         String?
+  tresorierNom            String?
+  tresorierTelephone      String?
+  tresorierEmail          String?
+
+  // ── Personne physique
+  nom                String?
+  prenoms            String?
+  dateNaissance      DateTime?          @db.Date
+  lieuNaissance      String?
+  pays               String?
+  ville              String?
+  commune            String?
+  quartier           String?
+  profession         String?
+  categoriePersonne  CategoriePersonne?
+  categoriePrecision String?
+  typeHandicapId     Int?
+  typeHandicap       Referentiel?       @relation("DemandeTypeHandicap", fields: [typeHandicapId], references: [id])
+  besoinsAmenagement String?
+  tuteurNom          String?
+  tuteurContact      String?
+
+  traiteeParId Int?
+  traiteePar   User?    @relation(fields: [traiteeParId], references: [id], onDelete: SetNull)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  pieces DemandeAdhesionPiece[]
+
+  @@index([statut])
+  @@map("demande_adhesion")
+}
+
+model DemandeAdhesionPiece {
+  id         Int             @id @default(autoincrement())
+  demandeId  Int
+  demande    DemandeAdhesion @relation(fields: [demandeId], references: [id], onDelete: Cascade)
+  typePiece  String
+  nomFichier String
+  fichierUrl String
+  mimeType   String
+  taille     Int
+  createdAt  DateTime        @default(now())
+
+  @@index([demandeId])
+  @@map("demande_adhesion_piece")
+}
+
+model Cotisation {
+  id                Int              @id @default(autoincrement())
+  adherentId        Int
+  adherent          Adherent         @relation(fields: [adherentId], references: [id], onDelete: Cascade)
+  annee             Int
+  montant           Int // FCFA
+  statut            StatutCotisation @default(EN_ATTENTE)
+  moyenPaiement     MoyenPaiement?
+  referencePaiement String?
+  datePaiement      DateTime?
+  saisieParId       Int?
+  saisiePar         User?            @relation(fields: [saisieParId], references: [id], onDelete: SetNull)
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  @@unique([adherentId, annee])
+  @@map("cotisation")
+}
+
+// ═════════════════════════════════════════════
+// CONTENUS PUBLICS
+// adherentId null = contenu CAPH-CI ; renseigné = soumission d'une OPH
+// ═════════════════════════════════════════════
+
+model Actualite {
+  id               Int                  @id @default(autoincrement())
+  titre            String
+  slug             String               @unique
+  resume           String?
+  contenu          String               @db.Text
+  imageUrl         String?
+  texteAlternatif  String?
+  categorieId      Int
+  categorie        Referentiel          @relation("ActualiteCategorie", fields: [categorieId], references: [id])
+  domaineId        Int?
+  domaine          DomaineIntervention? @relation(fields: [domaineId], references: [id], onDelete: SetNull)
+  delegationId     Int?
+  delegation       Delegation?          @relation(fields: [delegationId], references: [id], onDelete: SetNull)
+  projetId         Int?
+  projet           Projet?              @relation(fields: [projetId], references: [id], onDelete: SetNull)
+  statut           StatutPublication    @default(BROUILLON)
+  datePublication  DateTime?
+  datePlanifiee    DateTime?
+  misEnAvant       Boolean              @default(false)
+  vues             Int                  @default(0)
+
+  adherentId       Int?
+  adherent         Adherent?            @relation(fields: [adherentId], references: [id], onDelete: SetNull)
+  soumisParId      Int?
+  soumisPar        User?                @relation("ActualiteSoumisPar", fields: [soumisParId], references: [id], onDelete: SetNull)
+  statutValidation StatutValidation     @default(VALIDEE)
+  valideeParId     Int?
+  valideePar       User?                @relation("ActualiteValideePar", fields: [valideeParId], references: [id], onDelete: SetNull)
+  valideeLe        DateTime?
+  motifRefus       String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  piecesJointes PieceJointe[]
+
+  @@index([statut, datePublication])
+  @@index([adherentId, statutValidation])
+  @@map("actualite")
+}
+
+model Projet {
+  id              Int                  @id @default(autoincrement())
+  titre           String
+  slug            String               @unique
+  resume          String?
+  presentation    String?              @db.Text
+  objectifs       String?              @db.Text
+  activites       String?              @db.Text
+  resultats       String?              @db.Text
+  beneficiaires   String?
+  publicCibleId   Int?
+  publicCible     Referentiel?         @relation("ProjetPublicCible", fields: [publicCibleId], references: [id])
+  domaineId       Int?
+  domaine         DomaineIntervention? @relation(fields: [domaineId], references: [id], onDelete: SetNull)
+  regionId        Int?
+  region          Referentiel?         @relation("ProjetRegion", fields: [regionId], references: [id])
+  zone            String?
+  dateDebut       DateTime?            @db.Date
+  dateFin         DateTime?            @db.Date
+  budget          BigInt? // FCFA
+  imageUrl        String?
+  statut          StatutProjet         @default(EN_PREPARATION)
+  statutPublication StatutPublication  @default(BROUILLON)
+  misEnAvant      Boolean              @default(false) // projets phares
+
+  adherentId       Int?
+  adherent         Adherent?           @relation(fields: [adherentId], references: [id], onDelete: SetNull)
+  soumisParId      Int?
+  soumisPar        User?               @relation("ProjetSoumisPar", fields: [soumisParId], references: [id], onDelete: SetNull)
+  statutValidation StatutValidation    @default(VALIDEE)
+  valideParId      Int?
+  validePar        User?               @relation("ProjetValidePar", fields: [valideParId], references: [id], onDelete: SetNull)
+  valideLe         DateTime?
+  motifRefus       String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  partenaires     ProjetPartenaire[]
+  actualites      Actualite[]
+  documents       Document[]
+  albums          Album[]
+  medias          Media[]
+  histoiresImpact HistoireImpact[]
+  dons            Don[]
+  piecesJointes   PieceJointe[]
+
+  @@index([statutPublication])
+  @@index([adherentId, statutValidation])
+  @@map("projet")
+}
+
+model ProjetPartenaire {
+  projetId     Int
+  projet       Projet     @relation(fields: [projetId], references: [id], onDelete: Cascade)
+  partenaireId Int
+  partenaire   Partenaire @relation(fields: [partenaireId], references: [id], onDelete: Cascade)
+  role         String? // ex. « Bailleur », « Partenaire technique »
+
+  @@id([projetId, partenaireId])
+  @@map("projet_partenaire")
+}
+
+model Opportunite {
+  id               Int               @id @default(autoincrement())
+  titre            String
+  slug             String            @unique
+  typeId           Int
+  type             Referentiel       @relation("OpportuniteType", fields: [typeId], references: [id])
+  secteurId        Int?
+  secteur          Referentiel?      @relation("OpportuniteSecteur", fields: [secteurId], references: [id])
+  regionId         Int?
+  region           Referentiel?      @relation("OpportuniteRegion", fields: [regionId], references: [id])
+  organisme        String? // structure qui propose l'opportunité
+  dateLimite       DateTime?
+  description      String            @db.Text
+  lienCandidature  String?
+  contactEmail     String?
+  reserveeMembres  Boolean           @default(false) // « Opportunités réservées »
+  statut           StatutPublication @default(BROUILLON)
+  datePublication  DateTime?
+
+  adherentId       Int?
+  adherent         Adherent?         @relation(fields: [adherentId], references: [id], onDelete: SetNull)
+  soumisParId      Int?
+  soumisPar        User?             @relation("OpportuniteSoumisPar", fields: [soumisParId], references: [id], onDelete: SetNull)
+  statutValidation StatutValidation  @default(VALIDEE)
+  valideeParId     Int?
+  valideePar       User?             @relation("OpportuniteValideePar", fields: [valideeParId], references: [id], onDelete: SetNull)
+  valideeLe        DateTime?
+  motifRefus       String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([statut, dateLimite])
+  @@index([adherentId, statutValidation])
+  @@map("opportunite")
 }
 
 model Evenement {
-  id          String      @id @default(uuid()) @db.Uuid
-  type        TypeEvenement
-  title       String
-  description String?
-  startsAt    DateTime
-  endsAt      DateTime?
-  mode        ModeEvenement   @default(ONSITE)
-  location    String?
-  regionId    String?     @db.Uuid @map("region_id")
-  status      StatutEvenement @default(PLANNED)
-  archivedAt  DateTime?
-  createdById String?     @db.Uuid @map("cree_par_id")
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime    @updatedAt
-  region      Region?     @relation(fields: [regionId], references: [id])
-  organizationId String?             @db.Uuid @map("organisation_id") // OPH auteur ; vide = publié par le personnel CAPH-CI
-  reviewStatus   ContentReviewStatus @default(APPROVED)
-  reviewedAt     DateTime?
-  reviewedById   String?             @db.Uuid @map("valide_par_id")
-  reviewNote     String? // motif en cas de refus
-  isDemo         Boolean             @default(false) // donnée de démonstration (jamais en production)
-  organization   Organization?       @relation(fields: [organizationId], references: [id])
+  id                 Int               @id @default(autoincrement())
+  titre              String
+  slug               String            @unique
+  typeId             Int
+  type               Referentiel       @relation("EvenementType", fields: [typeId], references: [id])
+  dateDebut          DateTime
+  dateFin            DateTime?
+  journeeEntiere     Boolean           @default(false)
+  lieu               String?
+  description        String?           @db.Text
+  delegationId       Int?
+  delegation         Delegation?       @relation(fields: [delegationId], references: [id], onDelete: SetNull)
+  inscriptionOuverte Boolean           @default(false)
+  placesMax          Int?
+  statut             StatutPublication @default(BROUILLON)
 
-  @@index([organizationId, reviewStatus])
-  @@index([startsAt])
-  @@index([type])
-  @@map("evenements")
+  adherentId       Int?
+  adherent         Adherent?         @relation(fields: [adherentId], references: [id], onDelete: SetNull)
+  soumisParId      Int?
+  soumisPar        User?             @relation("EvenementSoumisPar", fields: [soumisParId], references: [id], onDelete: SetNull)
+  statutValidation StatutValidation  @default(VALIDEE)
+  valideParId      Int?
+  validePar        User?             @relation("EvenementValidePar", fields: [valideParId], references: [id], onDelete: SetNull)
+  valideLe         DateTime?
+  motifRefus       String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  inscriptions Inscription[]
+
+  @@index([dateDebut])
+  @@index([adherentId, statutValidation])
+  @@map("evenement")
 }
+
+model HistoireImpact {
+  id             Int               @id @default(autoincrement())
+  titre          String
+  nomTemoin      String
+  fonctionTemoin String?
+  recit          String            @db.Text
+  photoUrl       String?
+  texteAlternatif String?
+  projetId       Int?
+  projet         Projet?           @relation(fields: [projetId], references: [id], onDelete: SetNull)
+  statut         StatutPublication @default(BROUILLON)
+  ordre          Int               @default(0)
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  @@map("histoire_impact")
+}
+
+model Partenaire {
+  id             Int         @id @default(autoincrement())
+  nom            String
+  sigle          String?
+  typeId         Int
+  type           Referentiel @relation("PartenaireType", fields: [typeId], references: [id])
+  pays           String?
+  logoUrl        String?
+  siteWeb        String?
+  description    String?     @db.Text
+  visibleAccueil Boolean     @default(true)
+  actif          Boolean     @default(true)
+  ordre          Int         @default(0)
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  projets ProjetPartenaire[]
+
+  @@map("partenaire")
+}
+
+// Ressources, documents institutionnels, documents internes, outils, catalogue du Cabinet
+model Document {
+  id              Int               @id @default(autoincrement())
+  titre           String
+  description     String?
+  categorieId     Int
+  categorie       Referentiel       @relation("DocumentCategorie", fields: [categorieId], references: [id])
+  visibilite      Visibilite        @default(PUBLIC)
+  statut          StatutPublication @default(BROUILLON)
+  fichierUrl      String
+  nomFichier      String
+  mimeType        String
+  taille          Int
+  annee           Int?
+  projetId        Int?
+  projet          Projet?           @relation(fields: [projetId], references: [id], onDelete: SetNull)
+  delegationId    Int?
+  delegation      Delegation?       @relation(fields: [delegationId], references: [id], onDelete: SetNull)
+  telechargements Int               @default(0)
+  auteurId        Int?
+  auteur          User?             @relation("DocumentAuteur", fields: [auteurId], references: [id], onDelete: SetNull)
+
+  // Document proposé par une OPH (validé dans l'espace OPH du back-office)
+  adherentId       Int?
+  adherent         Adherent?        @relation(fields: [adherentId], references: [id], onDelete: SetNull)
+  soumisParId      Int?
+  soumisPar        User?            @relation("DocumentSoumisPar", fields: [soumisParId], references: [id], onDelete: SetNull)
+  statutValidation StatutValidation @default(VALIDEE)
+  valideParId      Int?
+  validePar        User?            @relation("DocumentValidePar", fields: [valideParId], references: [id], onDelete: SetNull)
+  valideLe         DateTime?
+  motifRefus       String?
+
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  @@index([visibilite, statut])
+  @@index([adherentId, statutValidation])
+  @@map("document")
+}
+
+model Album {
+  id            Int               @id @default(autoincrement())
+  titre         String
+  slug          String            @unique
+  description   String?
+  couvertureUrl String?
+  date          DateTime?         @db.Date
+  projetId      Int?
+  projet        Projet?           @relation(fields: [projetId], references: [id], onDelete: SetNull)
+  statut        StatutPublication @default(BROUILLON)
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  medias Media[]
+
+  @@map("album")
+}
+
+model Media {
+  id              Int       @id @default(autoincrement())
+  type            TypeMedia
+  titre           String
+  url             String
+  miniatureUrl    String?
+  texteAlternatif String // obligatoire (accessibilité)
+  legende         String?
+  sousTitresUrl   String? // fichier .vtt pour les vidéos
+  duree           Int? // secondes
+  mimeType        String
+  taille          Int
+  albumId         Int?
+  album           Album?    @relation(fields: [albumId], references: [id], onDelete: SetNull)
+  projetId        Int?
+  projet          Projet?   @relation(fields: [projetId], references: [id], onDelete: SetNull)
+  ordre           Int       @default(0)
+  auteurId        Int?
+  auteur          User?     @relation(fields: [auteurId], references: [id], onDelete: SetNull)
+  createdAt       DateTime  @default(now())
+
+  @@map("media")
+}
+
+// ═════════════════════════════════════════════
+// CABINET DE CONSEIL EN SOLUTIONS HANDICAP
+// ═════════════════════════════════════════════
+
+model CabinetExpertise {
+  id          Int      @id @default(autoincrement())
+  slug        String   @unique
+  titre       String   @unique
+  description String?  @db.Text
+  icone       String?
+  ordre       Int      @default(0)
+  actif       Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  formations CabinetFormation[]
+  devis      DemandeDevis[]
+
+  @@map("cabinet_expertise")
+}
+
+model CabinetFormation {
+  id                 Int               @id @default(autoincrement())
+  titre              String
+  slug               String            @unique
+  expertiseId        Int?
+  expertise          CabinetExpertise? @relation(fields: [expertiseId], references: [id], onDelete: SetNull)
+  description        String?           @db.Text
+  duree              String?
+  publicVise         String?
+  modalite           String? // présentiel, en ligne, hybride
+  prix               Int? // FCFA
+  dateSession        DateTime?
+  lieu               String?
+  inscriptionOuverte Boolean           @default(false)
+  placesMax          Int?
+  statut             StatutPublication @default(BROUILLON)
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  inscriptions Inscription[]
+
+  @@map("cabinet_formation")
+}
+
+model DemandeDevis {
+  id             Int               @id @default(autoincrement())
+  reference      String            @unique
+  organisation   String
+  nomContact     String
+  fonction       String?
+  telephone      String
+  email          String
+  expertiseId    Int?
+  expertise      CabinetExpertise? @relation(fields: [expertiseId], references: [id], onDelete: SetNull)
+  besoin         String            @db.Text
+  delaiSouhaite  String?
+  statut         StatutDevis       @default(NOUVELLE)
+  noteInterne    String?
+  traiteeParId   Int?
+  traiteePar     User?             @relation(fields: [traiteeParId], references: [id], onDelete: SetNull)
+  accuseEnvoyeLe DateTime?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  @@map("demande_devis")
+}
+
+// ═════════════════════════════════════════════
+// FORMULAIRES ENTRANTS
+// ═════════════════════════════════════════════
+
+model MessageContact {
+  id             Int              @id @default(autoincrement())
+  nomPrenoms     String
+  organisation   String?
+  telephone      String?
+  email          String
+  objet          String
+  message        String           @db.Text
+  statut         StatutTraitement @default(NOUVELLE)
+  noteInterne    String?
+  traiteParId    Int?
+  traitePar      User?            @relation(fields: [traiteParId], references: [id], onDelete: SetNull)
+  accuseEnvoyeLe DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  @@map("message_contact")
+}
+
+model DemandePartenariat {
+  id                 Int              @id @default(autoincrement())
+  organisation       String
+  responsable        String
+  fonction           String?
+  telephone          String
+  email              String
+  domainePartenariat String
+  typeCollaboration  String
+  message            String           @db.Text
+  statut             StatutTraitement @default(NOUVELLE)
+  noteInterne        String?
+  traiteeParId       Int?
+  traiteePar         User?            @relation(fields: [traiteeParId], references: [id], onDelete: SetNull)
+  accuseEnvoyeLe     DateTime?
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+
+  @@map("demande_partenariat")
+}
+
+// Inscription à un événement de l'agenda ou à une formation du Cabinet
+model Inscription {
+  id                  Int               @id @default(autoincrement())
+  nomPrenoms          String
+  email               String
+  telephone           String?
+  organisation        String?
+  besoinsAccessibilite String?
+  evenementId         Int?
+  evenement           Evenement?        @relation(fields: [evenementId], references: [id], onDelete: Cascade)
+  formationId         Int?
+  formation           CabinetFormation? @relation(fields: [formationId], references: [id], onDelete: Cascade)
+  statut              StatutTraitement  @default(NOUVELLE)
+  accuseEnvoyeLe      DateTime?
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+
+  @@index([evenementId])
+  @@index([formationId])
+  @@map("inscription")
+}
+
+model Don {
+  id                   Int           @id @default(autoincrement())
+  reference            String        @unique
+  donateurNom          String
+  email                String
+  telephone            String?
+  organisation         String?
+  anonyme              Boolean       @default(false)
+  forme                FormeDon
+  montant              Int? // FCFA ; null pour un don en nature
+  descriptionNature    String?
+  moyenPaiement        MoyenPaiement?
+  statut               StatutDon     @default(EN_ATTENTE)
+  referenceTransaction String?
+  projetId             Int?
+  projet               Projet?       @relation(fields: [projetId], references: [id], onDelete: SetNull)
+  confirmationEnvoyeeLe DateTime?
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
+
+  @@index([statut])
+  @@map("don")
+}
+
+// ═════════════════════════════════════════════
+// ESPACE MEMBRES
+// ═════════════════════════════════════════════
 
 model Rapport {
-  id                   String             @id @default(uuid()) @db.Uuid
-  organizationId       String             @db.Uuid @map("organisation_id")
-  authorId             String             @db.Uuid @map("auteur_id")
-  type                 TypeRapport
-  periodStart          DateTime?
-  periodEnd            DateTime?
-  title                String
-  summary              String // 600 caractères maximum (contrôlé par le DTO)
-  status               StatutRapport       @default(RECEIVED)
-  certifiedAuthorityAt DateTime // attestation d'habilitation à transmettre
-  reviewerNote         String?
-  reviewedById         String?            @db.Uuid @map("valide_par_id")
-  submittedAt          DateTime           @default(now())
-  processedAt          DateTime?
-  updatedAt            DateTime           @updatedAt
-  organization         Organization       @relation(fields: [organizationId], references: [id])
-  author               User               @relation("RapportAuthor", fields: [authorId], references: [id])
-  reviewedBy           User?              @relation("RapportReviewer", fields: [reviewedById], references: [id])
-  isDemo               Boolean            @default(false) // donnée de démonstration
-  attachments          RapportPieceJointe[]
+  id          Int           @id @default(autoincrement())
+  adherentId  Int
+  adherent    Adherent      @relation(fields: [adherentId], references: [id], onDelete: Cascade)
+  type        TypeRapport // ACTIVITE : Secrétaire général ; FINANCIER : Trésorier
+  titre       String
+  periode     String
+  description String?
+  fichierUrl  String
+  nomFichier  String
+  mimeType    String
+  taille      Int
+  statut      StatutRapport @default(SOUMIS)
+  commentaire String?
+  soumisParId Int?
+  soumisPar   User?         @relation("RapportSoumisPar", fields: [soumisParId], references: [id], onDelete: SetNull)
+  traiteParId Int?
+  traitePar   User?         @relation("RapportTraitePar", fields: [traiteParId], references: [id], onDelete: SetNull)
+  traiteLe    DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
 
-  @@index([organizationId, submittedAt])
-  @@index([status])
-  @@map("rapports")
+  piecesJointes PieceJointe[]
+
+  @@index([adherentId])
+  @@map("rapport")
 }
 
-model RapportPieceJointe {
-  id        String    @id @default(uuid()) @db.Uuid
-  rapportId  String    @db.Uuid @map("rapport_id")
-  fileId    String    @db.Uuid @map("fichier_id")
-  createdAt DateTime  @default(now())
-  rapport    Rapport    @relation(fields: [rapportId], references: [id], onDelete: Cascade)
-  file      FileAsset @relation(fields: [fileId], references: [id])
+model CommunicationInterne {
+  id             Int                @id @default(autoincrement())
+  titre          String
+  contenu        String             @db.Text
+  cible          CibleCommunication @default(TOUS)
+  delegationId   Int?
+  delegation     Delegation?        @relation(fields: [delegationId], references: [id], onDelete: Cascade)
+  adherentId     Int?
+  adherent       Adherent?          @relation(fields: [adherentId], references: [id], onDelete: Cascade)
+  pieceJointeUrl String?
+  publieeLe      DateTime           @default(now())
+  auteurId       Int?
+  auteur         User?              @relation(fields: [auteurId], references: [id], onDelete: SetNull)
+  archiveeLe     DateTime?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
 
+  lectures CommunicationLecture[]
+
+  @@map("communication_interne")
+}
+
+// ═════════════════════════════════════════════
+// ADMINISTRATION
+// ═════════════════════════════════════════════
+
+// Listes de choix gérées depuis Paramètres > Référentiels.
+// Une option n'est jamais supprimée : on la désactive.
+model Referentiel {
+  id      Int              @id @default(autoincrement())
+  liste   ListeReferentiel
+  libelle String
+  actif   Boolean          @default(true)
+  ordre   Int              @default(0)
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  delegations          Delegation[]           @relation("DelegationRegion")
+  adherents            Adherent[]             @relation("AdherentRegion")
+  adherentsHandicap    AdherentTypeHandicap[]
+  demandesHandicap     DemandeAdhesion[]      @relation("DemandeTypeHandicap")
+  actualites           Actualite[]            @relation("ActualiteCategorie")
+  projetsPublicCible   Projet[]               @relation("ProjetPublicCible")
+  projetsRegion        Projet[]               @relation("ProjetRegion")
+  opportunitesType     Opportunite[]          @relation("OpportuniteType")
+  opportunitesSecteur  Opportunite[]          @relation("OpportuniteSecteur")
+  opportunitesRegion   Opportunite[]          @relation("OpportuniteRegion")
+  evenements           Evenement[]            @relation("EvenementType")
+  partenaires          Partenaire[]           @relation("PartenaireType")
+  documents            Document[]             @relation("DocumentCategorie")
+
+  @@unique([liste, libelle])
+  @@index([liste, actif])
+  @@map("referentiel")
+}
+
+model JournalActivite {
+  id             Int      @id @default(autoincrement())
+  horodatage     DateTime @default(now())
+  userId         Int?
+  user           User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  utilisateurNom String
+  module         String
+  action         String
+  elementId      String?
+  details        String?
+
+  @@index([horodatage])
+  @@index([module])
+  @@map("journal_activite")
+}
+
+// Réglages clé/valeur (ex. e-mails de destination des formulaires)
+model Parametre {
+  cle       String   @id
+  valeur    Json
+  updatedAt DateTime @updatedAt
+
+  @@map("parametre")
+}
+
+// ═════════════════════════════════════════════
+// ESPACE MEMBRES
+// ═════════════════════════════════════════════
+
+/// Accusé de lecture d'une communication interne par un compte membre.
+model CommunicationLecture {
+  communicationId Int
+  communication   CommunicationInterne @relation(fields: [communicationId], references: [id], onDelete: Cascade)
+  userId          Int
+  user            User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lueLe           DateTime             @default(now())
+
+  @@id([communicationId, userId])
+  @@index([userId])
+  @@map("communication_lecture")
+}
+
+/// Pièce jointe (fichier privé) d'une actualité, d'un projet ou d'un rapport proposé par une OPH.
+model PieceJointe {
+  id          Int        @id @default(autoincrement())
+  nomFichier  String
+  fichierUrl  String
+  mimeType    String
+  taille      Int
+  actualiteId Int?
+  actualite   Actualite? @relation(fields: [actualiteId], references: [id], onDelete: Cascade)
+  projetId    Int?
+  projet      Projet?    @relation(fields: [projetId], references: [id], onDelete: Cascade)
+  rapportId   Int?
+  rapport     Rapport?   @relation(fields: [rapportId], references: [id], onDelete: Cascade)
+  ajouteeParId Int?
+  ajouteePar  User?      @relation(fields: [ajouteeParId], references: [id], onDelete: SetNull)
+  createdAt   DateTime   @default(now())
+
+  @@index([actualiteId])
+  @@index([projetId])
   @@index([rapportId])
-  @@map("rapports_pieces_jointes")
-}
-
-model NewsProposal {
-  id             String              @id @default(uuid()) @db.Uuid
-  organizationId String              @db.Uuid @map("organisation_id")
-  authorId       String              @db.Uuid @map("auteur_id")
-  categoryId     String?             @db.Uuid @map("categorie_id")
-  title          String
-  summary        String? // résumé court
-  description    String // contenu complet
-  newsDate       DateTime? // date de l'événement ou de l'actualité
-  coverFileId    String?             @db.Uuid @map("fichier_couverture_id")
-  status         NewsStatus          @default(DRAFT)
-  reviewerNote   String?
-  reviewedById   String?            @db.Uuid @map("valide_par_id")
-  createdAt      DateTime            @default(now())
-  submittedAt    DateTime? // renseignée à la soumission (null pour un brouillon)
-  reviewedAt     DateTime?
-  updatedAt      DateTime            @updatedAt
-  organization   Organization        @relation(fields: [organizationId], references: [id])
-  category       NewsCategory?       @relation(fields: [categoryId], references: [id])
-  author         User                @relation("NewsAuthor", fields: [authorId], references: [id])
-  reviewedBy     User?               @relation("NewsReviewer", fields: [reviewedById], references: [id])
-  isDemo         Boolean             @default(false) // donnée de démonstration
-  cover          FileAsset?          @relation("NewsCover", fields: [coverFileId], references: [id])
-  attachments    NewsAttachment[]
-  history        NewsStatusHistory[]
-
-  @@index([organizationId, updatedAt])
-  @@index([status])
-  @@map("actualites")
-}
-
-/// Historique des décisions : une ligne à chaque changement de statut (jamais modifiée).
-model NewsStatusHistory {
-  id         String       @id @default(uuid()) @db.Uuid
-  proposalId String       @db.Uuid @map("actualite_id")
-  fromStatus NewsStatus?
-  toStatus   NewsStatus
-  note       String?
-  actorId    String?      @db.Uuid @map("acteur_id")
-  createdAt  DateTime     @default(now())
-  proposal   NewsProposal @relation(fields: [proposalId], references: [id], onDelete: Cascade)
-
-  @@index([proposalId, createdAt])
-  @@map("actualites_historique")
-}
-
-model NewsAttachment {
-  id         String       @id @default(uuid()) @db.Uuid
-  proposalId String       @db.Uuid @map("actualite_id")
-  fileId     String       @db.Uuid @map("fichier_id")
-  createdAt  DateTime     @default(now())
-  proposal   NewsProposal @relation(fields: [proposalId], references: [id], onDelete: Cascade)
-  file       FileAsset    @relation(fields: [fileId], references: [id])
-
-  @@index([proposalId])
-  @@map("actualites_pieces_jointes")
-}
-
-/// Projet proposé par une OPH. Validé par le personnel ; seul le personnel le passe « en cours » puis « terminé ».
-model Project {
-  id              String          @id @default(uuid()) @db.Uuid
-  organizationId  String          @db.Uuid @map("organisation_id")
-  authorId        String          @db.Uuid @map("auteur_id")
-  title           String
-  context         String? // contexte et justification
-  objectives      String?
-  description     String
-  beneficiaries   String?
-  zone            String? // zone d'intervention
-  startDate       DateTime?
-  endDate         DateTime? // fin prévisionnelle
-  budgetXof       Int? // budget estimatif en F CFA
-  partners        String?
-  expectedResults String?
-  coverFileId     String?         @db.Uuid @map("fichier_couverture_id")
-  status          ProjectStatus   @default(DRAFT)
-  reviewerNote    String?
-  reviewedById    String?         @db.Uuid @map("valide_par_id")
-  progress        Int? // % d'avancement : renseigné par le personnel uniquement, jamais calculé ni inventé
-  results         String? // résultats / réalisations constatés, renseignés par le personnel
-  createdAt       DateTime        @default(now())
-  submittedAt     DateTime?
-  reviewedAt      DateTime?
-  updatedAt       DateTime        @updatedAt
-  organization    Organization    @relation(fields: [organizationId], references: [id])
-  author          User            @relation("ProjectAuthor", fields: [authorId], references: [id])
-  reviewedBy      User?           @relation("ProjectReviewer", fields: [reviewedById], references: [id])
-  isDemo          Boolean         @default(false) // donnée de démonstration
-  cover           FileAsset?      @relation("ProjectCover", fields: [coverFileId], references: [id])
-  attachments     ProjectAttachment[]
-  history         ProjectStatusHistory[]
-
-  @@index([organizationId, updatedAt])
-  @@index([status])
-  @@map("projets")
-}
-
-model ProjectAttachment {
-  id        String   @id @default(uuid()) @db.Uuid
-  projectId String   @db.Uuid @map("projet_id")
-  fileId    String   @db.Uuid @map("fichier_id")
-  createdAt DateTime @default(now())
-  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  file      FileAsset @relation(fields: [fileId], references: [id])
-
-  @@index([projectId])
-  @@map("projets_pieces_jointes")
-}
-
-/// Historique des décisions : une ligne à chaque changement de statut (jamais modifiée).
-model ProjectStatusHistory {
-  id         String         @id @default(uuid()) @db.Uuid
-  projectId  String         @db.Uuid @map("projet_id")
-  fromStatus ProjectStatus?
-  toStatus   ProjectStatus
-  note       String?
-  actorId    String?        @db.Uuid @map("acteur_id")
-  createdAt  DateTime       @default(now())
-  project    Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
-
-  @@index([projectId, createdAt])
-  @@map("projets_historique")
-}
-
-// ─────────────────────────────────── AUDIT ────────────────────────────────
-
-// Append-only. Aucune donnée sensible (mot de passe, contenu de pièce) dans metadata.
-model AuditLog {
-  id         String   @id @default(uuid()) @db.Uuid
-  actorId    String?  @db.Uuid
-  actorLabel String? // e-mail ou "anonyme" (ex. échec de connexion)
-  action     String
-  entityType String?
-  entityId   String?
-  metadata   Json?
-  ip         String?
-  userAgent  String?
-  createdAt  DateTime @default(now())
-  actor      User?    @relation(fields: [actorId], references: [id])
-
-  @@index([createdAt])
-  @@index([actorId, createdAt])
-  @@index([entityType, entityId])
-  @@map("audit_logs")
+  @@map("piece_jointe")
 }

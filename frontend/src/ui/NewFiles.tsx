@@ -1,12 +1,12 @@
 import { useState, type ChangeEvent } from 'react';
 import { api } from '../api/client';
 import { formatSize } from '../lib/format';
-import { checkFile, MAX_ATTACHMENTS } from './Attachments';
+import { ACCEPT, checkFile, MAX_ATTACHMENTS } from './Attachments';
 
 export interface NewFiles { extra: File[] }
 export const noFiles: NewFiles = { extra: [] };
 
-const upload = (path: string, f: File) => { const body = new FormData(); body.append('file', f); return api(path, { method: 'POST', body }); };
+const upload = (path: string, f: File) => { const body = new FormData(); body.append('fichier', f); return api(path, { method: 'POST', body }); };
 
 /** Envoie les pièces choisies sur un élément qui vient d'être créé ; renvoie les noms des fichiers en échec (rien n'est annulé). */
 export async function uploadNewFiles(basePath: string, files: NewFiles): Promise<string[]> {
@@ -30,8 +30,8 @@ export function NewFilesPicker({ files, onChange, label = 'Pièces jointes (facu
   return (
     <div className="field">
       <label className="field__label" htmlFor="new-extra">{label}</label>
-      <input id="new-extra" type="file" className="file-input" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" aria-describedby="new-extra-hint" onChange={pick} />
-      <div className="field__hint" id="new-extra-hint">PDF, JPG ou PNG, 10 Mo maximum chacun, {MAX_ATTACHMENTS} au maximum. Ajoutez-les un par un.</div>
+      <input id="new-extra" type="file" className="file-input" accept={ACCEPT} aria-describedby="new-extra-hint" onChange={pick} />
+      <div className="field__hint" id="new-extra-hint">PDF, image ou document bureautique, 10 Mo maximum chacun, {MAX_ATTACHMENTS} au maximum. Ajoutez-les un par un.</div>
       {files.extra.length > 0 && (
         <ul className="file-list" aria-label="Fichiers choisis">
           {files.extra.map((f, i) => (

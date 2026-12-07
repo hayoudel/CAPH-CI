@@ -1,106 +1,179 @@
 import { useMutation } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
-import { api, ApiError } from '../../api/client';
-import type { TrackResult } from '../../api/types';
-import { DOC_STATUS_LABELS, EMAIL } from '../../lib/adhesion';
+import { api } from '../../api/client';
+import type { SuiviDossier } from '../../api/types';
 import { formatDate, formatDateTime } from '../../lib/format';
 import { usePageTitle } from '../../lib/usePageTitle';
 import { Alert } from '../../ui/Alert';
-import { Button, LinkButton } from '../../ui/Button';
-import { TextField } from '../../ui/Field';
-import { errorNotice, Flash } from '../../ui/Flash';
+import { ACCEPT, checkFile } from '../../ui/Attachments';
+import { Button } from '../../ui/Button';
+import { TextAreaField, TextField } from '../../ui/Field';
 
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+type Statut = SuiviDossier['statut'];
+/** Les 4 grandes étapes ; « Complément demandé » est un arrêt pendant la vérification. */
+const ETAPES: { statuts: Statut[]; libelle: string }[] = [
+  { statuts: ['DEMANDE_RECUE'], libelle: 'Demande reçue' },
+  { statuts: ['VERIFICATION', 'COMPLEMENT_DEMANDE'], libelle: 'Vérification du dossier' },
+  { statuts: ['VALIDATION_EN_COURS'], libelle: 'Validation en cours' },
+  { statuts: ['DECISION_COMMUNIQUEE'], libelle: 'Décision' },
+];
+
+/** Ce qui se passe à l'étape actuelle et ce qui suit, en clair pour le demandeur. */
+const EXPLICATIONS: Record<Statut, { texte: string; suite: string | null }> = {
+  DEMANDE_RECUE: {
+    texte: 'Votre demande a bien été enregistrée. Elle attend d’être prise en charge par le service des adhésions de la CAPH-CI.',
+    suite: 'Un gestionnaire va vérifier vos informations et vos pièces justificatives.',
+  },
+  VERIFICATION: {
+    texte: 'Un gestionnaire des adhésions vérifie vos informations et les pièces jointes à votre dossier.',
+    suite: 'Si tout est complet, le dossier passe en validation. S’il manque un élément, vous serez prévenu par e-mail.',
+  },
+  COMPLEMENT_DEMANDE: {
+    texte: 'L’étude de votre dossier est suspendue : il manque des éléments. Envoyez-les ci-dessous pour qu’elle reprenne.',
+    suite: 'Dès réception de votre complément, le dossier repasse en vérification.',
+  },
+  VALIDATION_EN_COURS: {
+    texte: 'Votre dossier est complet. Il est soumis à la décision de la CAPH-CI.',
+    suite: 'La décision vous sera communiquée par e-mail.',
+  },
+  DECISION_COMMUNIQUEE: { texte: 'La CAPH-CI a rendu sa décision sur votre demande.', suite: null },
+};
+
+/** Suivi d'un dossier d'adhésion avec le n° de dossier et l'e-mail ; envoi d'un complément si la CAPH-CI l'a demandé. */
 export function TrackPage() {
   usePageTitle('Suivre mon dossier');
-  const [f, setF] = useState({ reference: '', email: '', code: '' });
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [result, setResult] = useState<TrackResult | null>(null);
-  const track = useMutation({
-    mutationFn: () => api<TrackResult>('/adhesions/track', { method: 'POST', auth: false, body: { reference: f.reference.trim(), email: f.email.trim(), code: f.code.trim() } }),
-    onSuccess: setResult,
+  const [f, setF] = useState({ numeroDossier: '', email: '' });
+  const [errors, setErrors] = useState<{ numeroDossier?: string; email?: string }>({});
+  const [message, setMessage] = useState('');
+  const [fichiers, setFichiers] = useState<File[]>([]);
+  const [complementErreur, setComplementErreur] = useState<string | null>(null);
+
+  const suivi = useMutation({
+    mutationFn: () => api<SuiviDossier>('/public/membership-requests/track', { method: 'POST', auth: false, body: { numeroDossier: f.numeroDossier.trim(), email: f.email.trim().toLowerCase() } }),
+  });
+  const complement = useMutation({
+    mutationFn: () => {
+      const body = new FormData();
+      body.append('numeroDossier', f.numeroDossier.trim());
+      body.append('email', f.email.trim().toLowerCase());
+      if (message.trim()) body.append('message', message.trim());
+      body.append('typesPieces', JSON.stringify(fichiers.map(() => 'Complément')));
+      for (const x of fichiers) body.append('pieces', x);
+      return api<SuiviDossier>('/public/membership-requests/complement', { method: 'POST', auth: false, body });
+    },
+    onSuccess: (d) => { suivi.reset(); setMessage(''); setFichiers([]); suivi.mutate(); return d; },
   });
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    setResult(null);
-    const next: Record<string, string> = {};
-    if (!/^CAPH-\d{4}-\d{6}$/i.test(f.reference.trim())) next.reference = 'Référence invalide. Exemple : CAPH-2026-000123';
-    if (!EMAIL.test(f.email.trim())) next.email = 'Adresse e-mail invalide.';
-    if (f.code.trim().length < 20) next.code = 'Collez le code de suivi complet reçu par e-mail.';
+    const next: typeof errors = {};
+    if (f.numeroDossier.trim().length < 4) next.numeroDossier = 'Saisissez votre numéro de dossier. Exemple : DOS-2026-8F3A2C';
+    if (!EMAIL.test(f.email.trim())) next.email = 'Saisissez l’adresse e-mail indiquée dans votre demande.';
     setErrors(next);
-    if (!Object.keys(next).length) track.mutate();
+    if (!Object.keys(next).length) suivi.mutate();
+  }
+  function envoyerComplement(e: FormEvent) {
+    e.preventDefault();
+    const probleme = fichiers.map((x) => checkFile(x)).find(Boolean);
+    if (probleme) { setComplementErreur(probleme); return; }
+    if (!fichiers.length && !message.trim()) { setComplementErreur('Joignez les pièces demandées ou écrivez un message.'); return; }
+    setComplementErreur(null);
+    complement.mutate();
   }
 
-  const notFound = track.error instanceof ApiError && track.error.status === 404;
+  const d = suivi.data;
   return (
     <div className="container container--narrow stack">
       <div className="page-head">
-        <h1>Suivre mon dossier</h1>
-        <p>Saisissez les trois informations reçues par e-mail lors du dépôt de votre dossier.</p>
+        <h1>Suivre mon dossier d’adhésion</h1>
+        <p>Saisissez le numéro de dossier reçu par e-mail et l’adresse e-mail indiquée dans votre demande.</p>
       </div>
-
-      <form className="panel" onSubmit={submit} noValidate aria-label="Rechercher mon dossier">
-        {track.isError && (notFound
-          ? <Flash notice={{ kind: 'error', title: 'Dossier introuvable', text: 'Vérifiez la référence, l’adresse e-mail et le code de suivi. Les trois doivent correspondre à ceux du message reçu.' }} />
-          : <Flash notice={errorNotice(track.error, 'Recherche impossible')} />)}
-        <TextField label="Référence du dossier" required value={f.reference} error={errors.reference} hint="Exemple : CAPH-2026-000123" autoComplete="off"
-          onChange={(e) => setF({ ...f, reference: e.target.value })} />
-        <TextField label="Adresse e-mail utilisée pour la demande" type="email" required value={f.email} error={errors.email} autoComplete="email"
-          onChange={(e) => setF({ ...f, email: e.target.value })} />
-        <TextField label="Code de suivi" required value={f.code} error={errors.code} autoComplete="off" spellCheck={false}
-          hint="Une longue suite de lettres et de chiffres. Copiez-la depuis votre e-mail." onChange={(e) => setF({ ...f, code: e.target.value })} />
-        <Button type="submit" loading={track.isPending}>{track.isPending ? 'Recherche…' : 'Voir mon dossier'}</Button>
+      <form className="panel" onSubmit={submit} noValidate>
+        <div className="form-grid">
+          <TextField label="Numéro de dossier" required value={f.numeroDossier} error={errors.numeroDossier} onChange={(e) => setF({ ...f, numeroDossier: e.target.value })} />
+          <TextField label="Adresse e-mail" type="email" required value={f.email} error={errors.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
+        </div>
+        <Button type="submit" loading={suivi.isPending}>Voir mon dossier</Button>
       </form>
-
-      {result && (
-        <section className="panel" aria-labelledby="resultat" aria-live="polite">
-          <h2 id="resultat" className="panel__title">Dossier {result.reference}</h2>
-          <p><span className="badge badge--green">{result.statusLabel}</span> <span className="item__meta">{result.category}{result.submittedAt ? ` · déposé le ${formatDate(result.submittedAt)}` : ''}</span></p>
-
-          {result.decision && (
-            <Alert kind={result.decision.outcome === 'ADMITTED' ? 'success' : 'info'} title={`Décision : ${result.decision.outcomeLabel}`}>
-              {result.decision.motive ?? undefined}
+      {suivi.isError && <Alert kind="error" title="Dossier introuvable">{suivi.error.message}</Alert>}
+      {complement.isSuccess && <Alert kind="success" title="Complément envoyé">Votre dossier repasse en vérification.</Alert>}
+      {d && (
+        <>
+          <section className="panel" aria-labelledby="etat">
+            <h2 id="etat" className="panel__title">Dossier {d.numeroDossier}</h2>
+            <dl className="dl">
+              <dt>Demandeur</dt><dd>{d.demandeur}</dd>
+              <dt>Type de demande</dt><dd>{d.nature === 'RENOUVELLEMENT' ? 'Renouvellement d’adhésion' : 'Première adhésion'} · {d.typeDemandeur === 'PERSONNE_MORALE' ? 'organisation (OPH)' : 'personne physique'}</dd>
+              <dt>Déposé le</dt><dd>{formatDate(d.createdAt)}</dd>
+              <dt>Dernière mise à jour</dt><dd>{formatDateTime(d.updatedAt)}</dd>
+            </dl>
+            <Etapes d={d} />
+            <div className={`suivi-etat suivi-etat--${ton(d)}`} role="status">
+              <p className="suivi-etat__titre">État actuel : {d.statutLibelle}</p>
+              <p>{EXPLICATIONS[d.statut].texte}</p>
+              {EXPLICATIONS[d.statut].suite && <p><strong>Prochaine étape :</strong> {EXPLICATIONS[d.statut].suite}</p>}
+            </div>
+          </section>
+          {d.decision && (
+            <Alert kind={d.decision === 'ACCEPTEE' ? 'success' : 'error'} title={d.decision === 'ACCEPTEE' ? 'Adhésion acceptée' : 'Demande non retenue'}>
+              {d.decision === 'ACCEPTEE' ? 'Bienvenue à la CAPH-CI ! Les invitations à l’espace membres ont été envoyées par e-mail.' : d.motifDecision}
             </Alert>
           )}
-          {result.status === 'TO_COMPLETE' && (
-            <Alert kind="info" title="Des compléments sont demandés">
-              Ouvrez le message reçu par e-mail pour reprendre votre dossier, ou contactez la CAPH-CI.
-            </Alert>
+          {d.statut === 'COMPLEMENT_DEMANDE' && (
+            <form className="panel" onSubmit={envoyerComplement} noValidate aria-labelledby="compl">
+              <h2 id="compl" className="panel__title">La CAPH-CI vous demande un complément</h2>
+              <p className="prose">{d.complementDemande}</p>
+              {complementErreur && <p className="field__error" role="alert">{complementErreur}</p>}
+              {complement.isError && <Alert kind="error" title="Envoi impossible">{complement.error.message}</Alert>}
+              <div className="field">
+                <label className="field__label" htmlFor="compl-pieces">Pièces à joindre</label>
+                <input id="compl-pieces" className="file-input" type="file" multiple accept={ACCEPT} onChange={(e) => setFichiers(Array.from(e.target.files ?? []))} />
+              </div>
+              <TextAreaField label="Message (facultatif)" rows={3} value={message} onChange={(e) => setMessage(e.target.value)} />
+              <Button type="submit" loading={complement.isPending}>Envoyer le complément</Button>
+            </form>
           )}
-
-          {result.messages.length > 0 && (
-            <>
-              <h3>Messages de la CAPH-CI</h3>
-              <ul className="plain-list">
-                {result.messages.map((m, i) => (
-                  <li key={i}><span className="item__meta">{formatDateTime(m.date)}</span><span style={{ display: 'block' }}>{m.text}</span></li>
-                ))}
-              </ul>
-            </>
-          )}
-
-          <h3 style={{ marginTop: 'var(--space-5)' }}>Avancement</h3>
-          <ol className="timeline">
-            {result.timeline.map((t, i) => <li key={i}><strong>{t.label}</strong><br /><span className="item__meta">{formatDateTime(t.date)}</span></li>)}
-          </ol>
-
-          {result.documents.length > 0 && (
-            <>
-              <h3 style={{ marginTop: 'var(--space-5)' }}>Pièces</h3>
-              <ul className="plain-list">
-                {result.documents.map((d, i) => (
-                  <li key={i}>
-                    <span className="item__title">{d.label}</span>
-                    <span className="item__meta">{DOC_STATUS_LABELS[d.status]}{d.note ? ` : ${d.note}` : ''}</span>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-          <p className="item__meta" style={{ marginTop: 'var(--space-4)' }}>La réception d’un dossier ne vaut pas admission : seules les instances compétentes de la CAPH-CI décident.</p>
-        </section>
+          <section className="panel" aria-labelledby="pieces">
+            <h2 id="pieces" className="panel__title">Pièces transmises</h2>
+            <ul className="plain-list">{d.pieces.map((p, i) => <li key={i}><span className="item__title">{p.typePiece}</span><span className="item__meta">{p.nomFichier} · {formatDate(p.createdAt)}</span></li>)}</ul>
+          </section>
+        </>
       )}
-      <LinkButton to="/adhesion" variant="secondary">Retour à la page d’adhésion</LinkButton>
     </div>
+  );
+}
+
+const ton = (d: SuiviDossier) =>
+  d.decision === 'ACCEPTEE' ? 'succes' : d.decision === 'REFUSEE' ? 'erreur' : d.statut === 'COMPLEMENT_DEMANDE' ? 'alerte' : 'info';
+
+/** Frise des étapes : terminée (✓ + date), en cours, à venir. */
+function Etapes({ d }: { d: SuiviDossier }) {
+  const courante = ETAPES.findIndex((e) => e.statuts.includes(d.statut));
+  const termine = d.statut === 'DECISION_COMMUNIQUEE';
+  // Dates connues : dépôt pour la 1re étape, décision pour la dernière, dernière mise à jour pour l'étape en cours
+  const dateDe = (i: number) => (i === 0 ? d.createdAt : i === 3 ? (d.dateDecision ?? d.updatedAt) : i === courante ? d.updatedAt : undefined);
+  return (
+    <ol className="steps" aria-label="Avancement du dossier">
+      {ETAPES.map((e, i) => {
+        const etat = i < courante || (termine && i === courante) ? 'faite' : i === courante ? 'en-cours' : 'a-venir';
+        const libelle = i === 3 && d.decision ? (d.decision === 'ACCEPTEE' ? 'Adhésion acceptée' : 'Demande non retenue') : e.libelle;
+        const date = etat !== 'a-venir' ? dateDe(i) : undefined;
+        return (
+          <li key={e.libelle} className={`steps__item steps__item--${etat}${i === 3 && d.decision === 'REFUSEE' ? ' steps__item--refus' : ''}`} aria-current={etat === 'en-cours' ? 'step' : undefined}>
+            <span className="steps__puce" aria-hidden="true">{etat === 'faite' ? (i === 3 && d.decision === 'REFUSEE' ? '✕' : '✓') : i + 1}</span>
+            <span className="steps__texte">
+              <span className="steps__libelle">{libelle}</span>
+              <span className="steps__meta">
+                {etat === 'faite' && (date ? `Le ${formatDate(date)}` : 'Terminée')}
+                {etat === 'en-cours' && (d.statut === 'COMPLEMENT_DEMANDE' ? 'Complément demandé — action de votre part' : `En cours${date ? ` depuis le ${formatDate(date)}` : ''}`)}
+                {etat === 'a-venir' && 'À venir'}
+              </span>
+              <span className="sr-only">{etat === 'faite' ? ' (étape terminée)' : etat === 'en-cours' ? ' (étape en cours)' : ' (étape à venir)'}</span>
+            </span>
+          </li>
+        );
+      })}
+    </ol>
   );
 }

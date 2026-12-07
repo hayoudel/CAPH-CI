@@ -7,39 +7,33 @@ export const formatDateTime = (v?: string | Date | null) => (v ? dateTime.format
 export const formatDay = (v: string | Date) =>
   new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(v));
 
-export const EVENT_TYPES: Record<string, string> = {
-  MEETING: 'Réunion', TRAINING: 'Formation', GENERAL_ASSEMBLY: 'Assemblée générale', CONFERENCE: 'Conférence',
-  FORUM: 'Forum', CAMPAIGN: 'Campagne', CEREMONY: 'Cérémonie',
-};
-export const EVENT_MODES: Record<string, string> = { ONLINE: 'En ligne', ONSITE: 'Sur place', HYBRID: 'Mixte' };
-export const OPPORTUNITY_TYPES: Record<string, string> = {
-  CALL_FOR_PROJECTS: 'Appel à projets', TRAINING: 'Formation', CONSULTATION: 'Consultation', JOB: 'Emploi',
-  INTERNSHIP: 'Stage', GRANT: 'Subvention', OTHER: 'Autre',
-};
-export const REPORT_STATUSES: Record<string, string> = {
-  RECEIVED: 'Reçus', IN_PROCESS: 'En traitement', PROCESSED: 'Traités', CORRECTION_REQUESTED: 'À corriger',
-};
-export const NEWS_STATUSES: Record<string, string> = {
-  DRAFT: 'Brouillons', SUBMITTED: 'Soumises', IN_REVIEW: 'En cours de validation', CORRECTION: 'À corriger', APPROVED: 'Validées', REJECTED: 'Refusées', PUBLISHED: 'Publiées',
-};
-/** Couleur du badge d'un statut de validation (actualités, projets) : vert = bonne nouvelle, orange = action ou refus, gris = en attente. */
-export const decisionBadge = (s: string) =>
-  ['PUBLISHED', 'APPROVED', 'VALIDATED', 'ONGOING', 'COMPLETED'].includes(s) ? 'badge badge--green'
-  : ['CORRECTION', 'REJECTED', 'TO_COMPLETE'].includes(s) ? 'badge badge--orange' : 'badge badge--grey';
-export const DOCUMENT_CATEGORIES: Record<string, string> = {
-  GUIDE: 'Guide', FORM: 'Formulaire', MEETING_MINUTES: 'Compte rendu', REFERENCE: 'Référence', OTHER: 'Autre',
-};
-
 export const formatSize = (bytes: number) =>
   bytes < 1024 ? `${bytes} octets` : bytes < 1_048_576 ? `${Math.round(bytes / 1024)} Ko` : `${(bytes / 1_048_576).toFixed(1).replace('.', ',')} Mo`;
-export const EVENT_STATUSES: Record<string, string> = {
-  PLANNED: 'Prévu', OPEN: 'Ouvert', REGISTRATION: 'Inscriptions ouvertes', CLOSED: 'Terminé', CANCELLED: 'Annulé',
-};
-export const OPPORTUNITY_STATUSES: Record<string, string> = { OPEN: 'Ouverte', CLOSED: 'Fermée', ENDED: 'Terminée' };
-
-export const REPORT_TYPE_LABELS: Record<string, string> = { ACTIVITY: 'Rapport d’activité', FINANCIAL: 'Rapport financier', OTHER: 'Autre rapport' };
-
-export const PROJECT_FILTERS: Record<string, string> = {
-  ALL: 'Tous les projets', ONGOING: 'Projets en cours', COMPLETED: 'Projets terminés', PENDING: 'En attente de validation', MINE: 'Mes projets',
-};
 export const formatXof = (n: number) => `${new Intl.NumberFormat('fr-FR').format(n)} F CFA`;
+
+/** Validation par la CAPH-CI d'un contenu proposé par l'OPH. */
+export const STATUTS_VALIDATION: Record<string, string> = {
+  BROUILLON: 'Brouillon', EN_ATTENTE: 'En attente de validation', VALIDEE: 'Validée et publiée', REFUSEE: 'Refusée',
+};
+/** Couleur du badge : vert = publié, orange = refus (à corriger), gris = brouillon ou en attente. */
+export const badgeValidation = (s: string) =>
+  s === 'VALIDEE' ? 'badge badge--green' : s === 'REFUSEE' ? 'badge badge--orange' : 'badge badge--grey';
+export const modifiable = (s: string) => s === 'BROUILLON' || s === 'REFUSEE';
+
+export const TYPES_RAPPORT: Record<string, string> = { ACTIVITE: 'Rapport d’activité', FINANCIER: 'Rapport financier' };
+export const STATUTS_RAPPORT: Record<string, string> = { SOUMIS: 'Transmis', EN_LECTURE: 'En lecture', VALIDE: 'Validé', A_COMPLETER: 'À compléter' };
+export const badgeRapport = (s: string) => (s === 'VALIDE' ? 'badge badge--green' : s === 'A_COMPLETER' ? 'badge badge--orange' : 'badge badge--grey');
+
+export const STATUTS_PROJET: Record<string, string> = { EN_PREPARATION: 'En préparation', EN_COURS: 'En cours', TERMINE: 'Terminé', SUSPENDU: 'Suspendu' };
+export const STATUTS_COTISATION: Record<string, string> = { EN_ATTENTE: 'En attente de paiement', PAYEE: 'Payée', ANNULEE: 'Annulée' };
+export const STATUTS_ADHERENT: Record<string, string> = { ACTIF: 'Active', SUSPENDU: 'Suspendue', RADIE: 'Radiée' };
+export const VISIBILITES: Record<string, string> = { PUBLIC: 'Site public et membres', MEMBRES: 'Membres uniquement', INTERNE: 'Interne' };
+
+/** Date ISO → valeur d'un champ « date » ou « datetime-local » (heure locale). */
+export const toDateInput = (iso: string | null | undefined) => (iso ? iso.slice(0, 10) : '');
+export const toLocalInput = (iso: string | null | undefined) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};

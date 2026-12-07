@@ -7,18 +7,22 @@ import { formatDateTime } from '../../lib/format';
 import { useListParams } from '../../lib/useListParams';
 import { usePageTitle } from '../../lib/usePageTitle';
 import { Alert } from '../../ui/Alert';
+import { DownloadButton } from '../../ui/DownloadButton';
 import { SelectField } from '../../ui/Field';
 import { Pager } from '../../ui/Pager';
 import { Spinner } from '../../ui/Spinner';
-import { DemoBadge } from '../../ui/DemoBadge';
+
+const destinataires = (c: Communication) =>
+  c.cible === 'ADHERENT' ? 'Adressée à votre organisation' : c.cible === 'DELEGATION' ? `Délégation ${c.delegation?.nom ?? ''}`.trim() : 'Tous les membres';
+const extrait = (t: string) => (t.length > 220 ? `${t.slice(0, 220)}…` : t);
 
 export function CommunicationsPage() {
   usePageTitle('Communications');
   const f = useListParams();
-  const query = { unread: f.get('filter') === 'unread' ? true : undefined, page: f.page, limit: 10 };
-  const list = useQuery({ queryKey: ['communications', query], queryFn: () => api<Paginated<Communication>>('/communications', { query }), placeholderData: (p) => p });
+  const nonLues = f.get('filtre') === 'nonlues';
+  const query = { nonLues: nonLues || undefined, page: f.page, limit: 10 };
+  const list = useQuery({ queryKey: ['communications', query], queryFn: () => api<Paginated<Communication>>('/member/communications', { query }), placeholderData: (p) => p });
   const total = list.data?.meta.total ?? 0;
-
   return (
     <>
       <header className="page-head">
@@ -26,35 +30,24 @@ export function CommunicationsPage() {
         <p>Les messages que la CAPH-CI adresse aux organisations membres.</p>
       </header>
       <div className="stack">
-        <div className="panel">
-          <div className="filters">
-            <SelectField label="Afficher" value={f.get('filter') || 'all'}
-              options={[{ value: 'all', label: 'Toutes les communications' }, { value: 'unread', label: 'Seulement les non lues' }]}
-              onChange={(e) => f.set('filter', e.target.value === 'all' ? '' : e.target.value)} />
-          </div>
-        </div>
-
+        <div className="panel"><div className="filters">
+          <SelectField label="Afficher" value={nonLues ? 'nonlues' : ''} options={[{ value: '', label: 'Toutes les communications' }, { value: 'nonlues', label: 'Seulement les non lues' }]}
+            onChange={(e) => f.set('filtre', e.target.value)} />
+        </div></div>
         <div aria-live="polite">
           {list.isLoading && <Spinner />}
           {list.isError && <Alert kind="error" title="Chargement impossible">{list.error.message}</Alert>}
           {list.data && <p><strong>{total}</strong> {total > 1 ? 'communications' : 'communication'}</p>}
         </div>
-
-        {list.data && total === 0 && (
-          <p className="empty">{f.get('filter') === 'unread' ? 'Vous avez tout lu. Bravo !' : 'Aucune communication pour le moment.'}</p>
-        )}
+        {list.data && total === 0 && <p className="empty">{nonLues ? 'Vous avez tout lu.' : 'Aucune communication pour le moment.'}</p>}
         {list.data && total > 0 && (
           <ul className="stack-list">
-            {list.data.data.map((c) => (
+            {list.data.items.map((c) => (
               <li key={c.id}>
                 <article className="panel">
-                  <h2 className="panel__title">
-                    <Link to={`/espace/communications/${c.id}`}>{c.title}</Link>
-                    {!c.isRead && <> <span className="badge badge--orange">Non lue</span></>}
-                  </h2>
-                  <DemoBadge show={c.isDemo} />
-                  <p className="item__meta">{formatDateTime(c.publishedAt)} — {c.senderLabel}{c.category ? ` — ${c.category}` : ''}</p>
-                  {c.excerpt && <p style={{ margin: 0 }}>{c.excerpt}</p>}
+                  <h2 className="panel__title"><Link to={`/espace/communications/${c.id}`}>{c.titre}</Link>{!c.lue && <> <span className="badge badge--orange">Non lue</span></>}</h2>
+                  <p className="item__meta">{formatDateTime(c.publieeLe)} — {destinataires(c)}</p>
+                  <p style={{ margin: 0 }}>{extrait(c.contenu)}</p>
                 </article>
               </li>
             ))}
@@ -69,14 +62,11 @@ export function CommunicationsPage() {
 export function CommunicationDetailPage() {
   const { id } = useParams();
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: ['communication', id], queryFn: () => api<Communication>(`/communications/${id}`), retry: false });
-  usePageTitle(q.data?.title ?? 'Communication');
-  // Ouvrir une communication la marque comme lue : on rafraîchit les compteurs du tableau de bord et la liste.
+  const q = useQuery({ queryKey: ['communication', id], queryFn: () => api<Communication>(`/member/communications/${id}`), retry: false });
+  usePageTitle(q.data?.titre ?? 'Communication');
+  // Ouvrir une communication la marque comme lue : on rafraîchit la liste et les compteurs.
   useEffect(() => {
-    if (q.data) {
-      void qc.invalidateQueries({ queryKey: ['communications'] });
-      void qc.invalidateQueries({ queryKey: ['dashboard'] });
-    }
+    if (q.data) { void qc.invalidateQueries({ queryKey: ['communications'] }); void qc.invalidateQueries({ queryKey: ['dashboard'] }); }
   }, [q.data, qc]);
 
   if (q.isLoading) return <Spinner />;
@@ -93,11 +83,16 @@ export function CommunicationDetailPage() {
   return (
     <div className="stack">
       <header className="page-head">
-        <h1>{c.title}</h1>
-        <DemoBadge show={c.isDemo} />
-        <p>{formatDateTime(c.publishedAt)} — {c.senderLabel}{c.category ? ` — ${c.category}` : ''}</p>
+        <h1>{c.titre}</h1>
+        <p>{formatDateTime(c.publieeLe)} — {destinataires(c)}{c.auteur ? ` — ${c.auteur.prenoms} ${c.auteur.nom}` : ''}</p>
       </header>
-      <article className="panel"><p className="prose">{c.body}</p></article>
+      <article className="panel">
+        <p className="prose">{c.contenu}</p>
+        {c.pieceJointe && (c.pieceJointe.protegee
+          ? <DownloadButton path={`/member/communications/${c.id}/attachment`} name={`piece-jointe-${c.id}`} label="Télécharger la pièce jointe" />
+          : <p><a href={c.pieceJointe.url} target="_blank" rel="noopener noreferrer">Ouvrir la pièce jointe (nouvel onglet)</a></p>)}
+      </article>
+      <p><Link to="/espace/communications">Retour aux communications</Link></p>
     </div>
   );
 }

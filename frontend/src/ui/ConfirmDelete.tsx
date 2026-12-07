@@ -22,7 +22,7 @@ export function ItemActions({ title, onEdit, onDelete }: { title: string; onEdit
 /** Accord en genre : article devant le nom et participe passé. */
 const GENDER: Record<string, { det: string; done: string }> = {
   Document: { det: 'ce', done: 'supprimé' }, Opportunité: { det: 'cette', done: 'supprimée' }, Événement: { det: 'cet', done: 'supprimé' },
-  Rapport: { det: 'ce', done: 'supprimé' }, Actualité: { det: 'cette', done: 'supprimée' },
+  Rapport: { det: 'ce', done: 'supprimé' }, Actualité: { det: 'cette', done: 'supprimée' }, Projet: { det: 'ce', done: 'supprimé' },
 };
 
 export function ConfirmDelete({ title, what, path, invalidate, onClose, onDone, note }: {

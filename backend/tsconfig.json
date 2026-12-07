@@ -11,12 +11,14 @@
     "esModuleInterop": true,
     "sourceMap": true,
     "outDir": "./dist",
-    "incremental": false,
-    "skipLibCheck": true,
+    "baseUrl": "./",
+    "incremental": true,
     "strict": true,
     "strictPropertyInitialization": false,
+    "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
-    "resolveJsonModule": true
+    "types": ["node", "multer"]
   },
-  "include": ["src/**/*", "prisma/**/*"]
+  "include": ["src/**/*", "prisma/**/*", "prisma.config.ts"],
+  "exclude": ["node_modules", "dist"]
 }

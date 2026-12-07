@@ -1,117 +1,121 @@
+import { Role } from "@prisma/client";
+import { ROLES_PERSONNEL } from "./roles";
+
 /**
- * Codes de permission et matrice rôles → permissions.
- * Source unique : utilisée par le seed (base de données) et, en B2, par les guards.
- * Voir « Dossier de conception v2 », section 3.
+ * Matrice des droits du back-office : SOURCE UNIQUE.
+ * - Utilisée par les gardes des contrôleurs (@Roles(...LIRE.x) / @Roles(...ECRIRE.x)).
+ * - Envoyée au front dans /auth/me (permissions, validations) pour afficher menus, onglets et boutons.
+ * L'Administrateur général a tous les droits (héritage) et n'apparaît pas dans la matrice.
  */
-export const PERMISSIONS = {
-  USER_MANAGE: 'user.manage',
-  ORGANIZATION_READ: 'organization.read',
-  ORGANIZATION_READ_ALL: 'organization.read.all',
-  ORGANIZATION_UPDATE: 'organization.update',
-  ORGANIZATION_VISIBILITY_UPDATE: 'organization.visibility.update',
-  ORGANIZATION_MEMBERS_MANAGE: 'organization.members.manage',
-  DOCUMENT_READ: 'document.read',
-  DOCUMENT_MANAGE: 'document.manage',
-  DOCUMENT_PROPOSE: 'document.propose',
-  OPPORTUNITY_READ: 'opportunity.read',
-  OPPORTUNITY_MANAGE: 'opportunity.manage',
-  OPPORTUNITY_PROPOSE: 'opportunity.propose',
-  COMMUNICATION_READ: 'communication.read',
-  COMMUNICATION_MANAGE: 'communication.manage',
-  EVENT_READ: 'event.read',
-  EVENT_MANAGE: 'event.manage',
-  EVENT_PROPOSE: 'event.propose',
-  REPORT_CREATE: 'report.create',
-  REPORT_READ: 'report.read',
-  REPORT_REVIEW: 'report.review',
-  NEWS_PROPOSE: 'news.propose',
-  NEWS_REVIEW: 'news.review',
-  PROJECT_READ: 'project.read',
-  PROJECT_PROPOSE: 'project.propose',
-  PROJECT_REVIEW: 'project.review',
-  DIRECTORY_READ: 'directory.read',
-  MEMBERSHIP_READ: 'membership.read',
-  MEMBERSHIP_REVIEW: 'membership.review',
-  MEMBERSHIP_DECIDE: 'membership.decide',
-  MEMBERSHIP_REGISTER: 'membership.register',
-  AUDIT_READ: 'audit.read',
-} as const;
+export const MODULES_ADMIN = [
+    "tableau",
+    "oph",
+    "actualites",
+    "projets",
+    "opportunites",
+    "agenda",
+    "delegations",
+    "annuaire",
+    "partenaires",
+    "documents",
+    "mediatheque",
+    "indicateurs",
+    "adhesions",
+    "partenariats",
+    "inscriptions",
+    "communications",
+    "rapports",
+    "utilisateurs",
+    "journal",
+    "parametres",
+] as const;
+export type ModuleAdmin = (typeof MODULES_ADMIN)[number];
+export type Niveau = "lecture" | "ecriture";
 
-export type PermissionCode = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
-export const ALL_PERMISSIONS = Object.values(PERMISSIONS) as PermissionCode[];
-const P = PERMISSIONS;
+const { DIRECTION, COMMUNICATION, PROJETS, CABINET_DE_CONSEIL, GESTIONNAIRE_DES_ADHESIONS, GESTIONNAIRE_DES_OPPORTUNITES, RESPONSABLE_DE_DELEGATION } = Role;
+const L = "lecture" as const;
+const E = "ecriture" as const;
 
-/** Lectures communes à tout le personnel CAPH-CI. */
-const STAFF_READS: PermissionCode[] = [
-  P.DOCUMENT_READ, P.OPPORTUNITY_READ, P.COMMUNICATION_READ, P.EVENT_READ, P.DIRECTORY_READ,
-];
+const MATRICE: Record<ModuleAdmin, Partial<Record<Role, Niveau>>> = {
+    tableau: Object.fromEntries(ROLES_PERSONNEL.map((r) => [r, L])),
+    // Espace OPH : chaque rôle n'y voit que les onglets des soumissions qu'il valide (VALIDATIONS ci-dessous)
+    oph: {
+        [DIRECTION]: L,
+        [COMMUNICATION]: L,
+        [PROJETS]: L,
+        [GESTIONNAIRE_DES_ADHESIONS]: L,
+        [GESTIONNAIRE_DES_OPPORTUNITES]: L,
+        [RESPONSABLE_DE_DELEGATION]: L,
+    },
 
-export type RoleScopeName = 'GLOBAL' | 'ORGANIZATION';
+    // Espace CAPH-CI
+    actualites: { [DIRECTION]: E, [COMMUNICATION]: E },
+    projets: { [DIRECTION]: E, [PROJETS]: E },
+    opportunites: { [DIRECTION]: E, [GESTIONNAIRE_DES_OPPORTUNITES]: E },
+    agenda: { [DIRECTION]: E, [COMMUNICATION]: E, [PROJETS]: L, [CABINET_DE_CONSEIL]: L, [RESPONSABLE_DE_DELEGATION]: L },
+    // Le Responsable de délégation ne voit et ne modifie que SA délégation (contrôle dans le service)
+    delegations: { [DIRECTION]: E, [GESTIONNAIRE_DES_ADHESIONS]: L, [RESPONSABLE_DE_DELEGATION]: E },
+    annuaire: { [DIRECTION]: L, [GESTIONNAIRE_DES_ADHESIONS]: L, [RESPONSABLE_DE_DELEGATION]: L },
+    partenaires: { [DIRECTION]: E, [COMMUNICATION]: E, [PROJETS]: L },
+    documents: { [DIRECTION]: E, [COMMUNICATION]: E, [PROJETS]: E, [CABINET_DE_CONSEIL]: E },
+    mediatheque: { [DIRECTION]: E, [COMMUNICATION]: E },
+    indicateurs: { [DIRECTION]: E, [COMMUNICATION]: E, [PROJETS]: L },
 
-export const ROLES: {
-  code: string; label: string; scope: RoleScopeName; permissions: PermissionCode[];
-}[] = [
-  // ── Personnel CAPH-CI ──
-  { code: 'ADMIN', label: 'Administrateur général', scope: 'GLOBAL', permissions: ALL_PERMISSIONS },
-  {
-    code: 'MEMBERSHIP_MANAGER', label: 'Gestionnaire des adhésions', scope: 'GLOBAL',
-    permissions: [P.MEMBERSHIP_READ, P.MEMBERSHIP_REVIEW, P.MEMBERSHIP_REGISTER, ...STAFF_READS],
-  },
-  {
-    // Habilitation individuelle à enregistrer la décision officielle (instance : CA).
-    // À ajouter EN PLUS d'un autre rôle (un utilisateur peut cumuler plusieurs rôles).
-    code: 'DECISION_MAKER', label: 'Habilité à enregistrer les décisions', scope: 'GLOBAL',
-    permissions: [P.MEMBERSHIP_READ, P.MEMBERSHIP_DECIDE],
-  },
-  {
-    code: 'DELEGATION_MANAGER', label: 'Responsable de délégation', scope: 'GLOBAL',
-    permissions: [
-      P.ORGANIZATION_READ_ALL, P.MEMBERSHIP_READ, P.REPORT_READ, P.REPORT_REVIEW, ...STAFF_READS,
-    ],
-  },
-  {
-    code: 'COMMUNICATION_MANAGER', label: 'Responsable communication', scope: 'GLOBAL',
-    permissions: [
-      P.DOCUMENT_MANAGE, P.COMMUNICATION_MANAGE, P.EVENT_MANAGE, P.NEWS_REVIEW, P.PROJECT_REVIEW, ...STAFF_READS,
-    ],
-  },
-  {
-    code: 'OPPORTUNITY_MANAGER', label: 'Responsable opportunités', scope: 'GLOBAL',
-    permissions: [P.OPPORTUNITY_MANAGE, ...STAFF_READS],
-  },
-  // ── Rôles au sein d'une OPH ──
-  {
-    code: 'OPH_PRESIDENT', label: "Président de l'OPH", scope: 'ORGANIZATION',
-    permissions: [
-      P.ORGANIZATION_READ, P.ORGANIZATION_UPDATE, P.ORGANIZATION_VISIBILITY_UPDATE,
-      P.ORGANIZATION_MEMBERS_MANAGE, P.DOCUMENT_READ, P.OPPORTUNITY_READ, P.COMMUNICATION_READ,
-      P.EVENT_READ, P.REPORT_CREATE, P.REPORT_READ, P.NEWS_PROPOSE, P.DIRECTORY_READ,
-      P.DOCUMENT_PROPOSE, P.OPPORTUNITY_PROPOSE, P.EVENT_PROPOSE, P.PROJECT_READ, P.PROJECT_PROPOSE,
-    ],
-  },
-  {
-    // Équivalent d'« éditeur » : agit à la place du Président quand il est absent. Mêmes droits que lui,
-    // mais il ne peut ni modifier/retirer le Président, ni nommer ou retirer un autre Suppléant.
-    code: 'OPH_DEPUTY', label: 'Suppléant du Président', scope: 'ORGANIZATION',
-    permissions: [
-      P.ORGANIZATION_READ, P.ORGANIZATION_UPDATE, P.ORGANIZATION_VISIBILITY_UPDATE,
-      P.ORGANIZATION_MEMBERS_MANAGE, P.DOCUMENT_READ, P.OPPORTUNITY_READ, P.COMMUNICATION_READ,
-      P.EVENT_READ, P.REPORT_CREATE, P.REPORT_READ, P.NEWS_PROPOSE, P.DIRECTORY_READ,
-      P.DOCUMENT_PROPOSE, P.OPPORTUNITY_PROPOSE, P.EVENT_PROPOSE, P.PROJECT_READ, P.PROJECT_PROPOSE,
-    ],
-  },
-  {
-    code: 'OPH_CONTRIBUTOR', label: 'Contributeur', scope: 'ORGANIZATION',
-    permissions: [
-      P.ORGANIZATION_READ, P.DOCUMENT_READ, P.OPPORTUNITY_READ, P.COMMUNICATION_READ,
-      P.EVENT_READ, P.REPORT_CREATE, P.REPORT_READ, P.NEWS_PROPOSE, P.DIRECTORY_READ, P.PROJECT_READ,
-    ],
-  },
-  {
-    code: 'OPH_VIEWER', label: 'Consultation', scope: 'ORGANIZATION',
-    permissions: [
-      P.ORGANIZATION_READ, P.DOCUMENT_READ, P.OPPORTUNITY_READ, P.COMMUNICATION_READ,
-      P.EVENT_READ, P.REPORT_READ, P.DIRECTORY_READ, P.PROJECT_READ,
-    ],
-  },
-];
+    // Espace Formulaire
+    adhesions: { [GESTIONNAIRE_DES_ADHESIONS]: E },
+    partenariats: { [DIRECTION]: E, [COMMUNICATION]: E },
+    inscriptions: { [DIRECTION]: E, [COMMUNICATION]: E, [CABINET_DE_CONSEIL]: E },
+
+    // Espace membres
+    communications: { [DIRECTION]: E, [COMMUNICATION]: E },
+    // Le Responsable de délégation ne traite que les rapports des OPH de SA délégation (contrôle dans le service)
+    rapports: { [DIRECTION]: E, [RESPONSABLE_DE_DELEGATION]: E },
+
+    // Administration
+    utilisateurs: {},
+    journal: { [DIRECTION]: L },
+    parametres: {},
+};
+
+/** Soumissions des OPH : qui peut les consulter et les valider, par module. */
+export const MODULES_SOUMISSION = ["news", "projects", "opportunities", "events", "documents"] as const;
+export type ModuleSoumission = (typeof MODULES_SOUMISSION)[number];
+export const VALIDATIONS: Record<ModuleSoumission, Role[]> = {
+    news: [DIRECTION, COMMUNICATION],
+    projects: [DIRECTION, PROJETS],
+    opportunities: [DIRECTION, GESTIONNAIRE_DES_OPPORTUNITES],
+    events: [DIRECTION, COMMUNICATION],
+    documents: [DIRECTION, COMMUNICATION],
+};
+
+const avecAdmin = (roles: Role[]) => [Role.ADMINISTRATEUR_GENERAL, ...roles];
+const roles = (m: ModuleAdmin, niveau?: Niveau) =>
+    avecAdmin((Object.entries(MATRICE[m]) as [Role, Niveau][]).filter(([, n]) => !niveau || n === niveau).map(([r]) => r));
+
+/** Rôles autorisés à consulter un module. */
+export const LIRE = Object.fromEntries(MODULES_ADMIN.map((m) => [m, roles(m)])) as Record<ModuleAdmin, Role[]>;
+/** Rôles autorisés à créer, modifier, publier ou supprimer dans un module. */
+export const ECRIRE = Object.fromEntries(MODULES_ADMIN.map((m) => [m, roles(m, E)])) as Record<ModuleAdmin, Role[]>;
+
+/** Droits d'un rôle, module par module (null = module masqué). */
+export function permissionsDe(role: Role): Record<ModuleAdmin, Niveau | null> {
+    return Object.fromEntries(MODULES_ADMIN.map((m) => [m, role === Role.ADMINISTRATEUR_GENERAL ? E : (MATRICE[m][role] ?? null)])) as Record<
+        ModuleAdmin,
+        Niveau | null
+    >;
+}
+
+/** Modules de soumissions OPH qu'un rôle peut consulter et valider. */
+export function validationsDe(role: Role): ModuleSoumission[] {
+    return MODULES_SOUMISSION.filter((m) => role === Role.ADMINISTRATEUR_GENERAL || VALIDATIONS[m].includes(role));
+}
+
+export const peutLire = (role: Role, m: ModuleAdmin) => permissionsDe(role)[m] !== null;
+export const peutEcrire = (role: Role, m: ModuleAdmin) => permissionsDe(role)[m] === E;
+export const peutValider = (role: Role, m: ModuleSoumission) => validationsDe(role).includes(m);
+
+/** Délégation imposée au Responsable de délégation (undefined pour les autres rôles). */
+export function delegationImposee(user: { role: Role; delegationId: number | null }): number | undefined {
+    if (user.role !== RESPONSABLE_DE_DELEGATION) return undefined;
+    return user.delegationId ?? -1; // sans rattachement : ne voit rien
+}

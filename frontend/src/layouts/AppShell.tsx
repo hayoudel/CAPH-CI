@@ -7,39 +7,33 @@ import { useFocusOnNavigate } from '../lib/useFocusOnNavigate';
 import { BackLink } from '../ui/BackLink';
 import { Button } from '../ui/Button';
 
-interface NavItem { to: string; label: string; end?: boolean; permission?: string; unread?: boolean }
+import type { Droit } from '../lib/droits';
 
-/** Espace connecté. Le menu s'enrichira à chaque lot : ici seules les pages existantes sont listées. */
-function navFor(area: 'member' | 'staff'): NavItem[] {
-  return area === 'member'
-    ? [
-        { to: '/espace', label: 'Tableau de bord', end: true },
-        { to: '/espace/organisation', label: 'Mon organisation' },
-        { to: '/espace/equipe', label: 'Mon équipe' },
-        { to: '/espace/communications', label: 'Communications', permission: 'communication.read', unread: true },
-        { to: '/espace/documents', label: 'Documents', permission: 'document.read' },
-        { to: '/espace/opportunites', label: 'Opportunités', permission: 'opportunity.read' },
-        { to: '/espace/evenements', label: 'Événements', permission: 'event.read' },
-        { to: '/espace/projets', label: 'Projets', permission: 'project.read' },
-        { to: '/espace/rapports', label: 'Rapports', permission: 'report.read' },
-        { to: '/espace/actualites', label: 'Mes actualités', permission: 'news.propose' },
-        { to: '/espace/annuaire', label: 'Annuaire public' },
-      ]
-    : [
-        { to: '/admin', label: 'Tableau de bord', end: true },
-        { to: '/admin/documents', label: 'Documents', permission: 'document.read' },
-        { to: '/admin/opportunites', label: 'Opportunités', permission: 'opportunity.read' },
-        { to: '/admin/evenements', label: 'Événements', permission: 'event.read' },
-      ];
-}
+interface NavItem { to: string; label: string; end?: boolean; droit?: Droit; unread?: boolean }
 
-export function AppShell({ area }: { area: 'member' | 'staff' }) {
+const NAV: NavItem[] = [
+  { to: '/espace', label: 'Tableau de bord', end: true },
+  { to: '/espace/organisation', label: 'Mon organisation', droit: 'oph' },
+  { to: '/espace/equipe', label: 'Mon équipe', droit: 'oph' },
+  { to: '/espace/communications', label: 'Communications', unread: true },
+  { to: '/espace/actualites', label: 'Mes actualités', droit: 'redaction' },
+  { to: '/espace/projets', label: 'Projets', droit: 'propositions' },
+  { to: '/espace/rapports', label: 'Rapports', droit: 'rapports' },
+  { to: '/espace/opportunites', label: 'Opportunités' },
+  { to: '/espace/evenements', label: 'Événements' },
+  { to: '/espace/documents', label: 'Documents' },
+  { to: '/espace/cotisations', label: 'Cotisations', droit: 'cotisations' },
+  { to: '/espace/annuaire', label: 'Annuaire public', droit: 'oph' },
+  { to: '/espace/compte', label: 'Mon compte' },
+];
+
+export function AppShell() {
   const { user, logout, can } = useAuth();
   const unread = useQuery({
-    queryKey: ['dashboard', 'unread'], enabled: area === 'member' && can('communication.read'),
-    queryFn: () => api<{ unread: number }>('/communications/unread-count'), refetchOnWindowFocus: true,
+    queryKey: ['dashboard', 'unread'],
+    queryFn: () => api<{ total: number }>('/member/communications/unread-count'), refetchOnWindowFocus: true,
   });
-  const unreadCount = unread.data?.unread ?? 0;
+  const unreadCount = unread.data?.total ?? 0;
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
@@ -59,8 +53,8 @@ export function AppShell({ area }: { area: 'member' | 'staff' }) {
     navigate('/connexion', { replace: true });
   }
 
-  const who = user ? `${user.firstName} ${user.lastName}` : '';
-  const context = area === 'member' ? (user?.organizationRole?.label ?? 'Membre de l’OPH') : 'Personnel CAPH-CI';
+  const who = user ? `${user.prenoms} ${user.nom}` : '';
+  const context = user?.roleLibelle ?? 'Membre';
 
   return (
     <div className="shell">
@@ -81,7 +75,7 @@ export function AppShell({ area }: { area: 'member' | 'staff' }) {
         <span className="tricolor" aria-hidden="true" />
         <nav aria-label="Navigation principale">
           <ul className="nav">
-            {navFor(area).filter((i) => !i.permission || can(i.permission)).map((i) => (
+            {NAV.filter((i) => !i.droit || can(i.droit)).map((i) => (
               <li key={i.to}>
                 <NavLink to={i.to} end={i.end}>
                   {i.label}
@@ -105,8 +99,13 @@ export function AppShell({ area }: { area: 'member' | 'staff' }) {
       </div>
 
       <main id="contenu" ref={main} tabIndex={-1} className="shell__main">
+        <div className="shell__account" role="region" aria-label="Mon compte">
+          <span className="shell__account-who"><strong>{who}</strong> <span className="shell__account-role">· {context}</span></span>
+          <NavLink to="/espace/compte" className="btn btn--ghost btn--sm">Mon compte</NavLink>
+          <Button variant="secondary" className="btn--sm" onClick={signOut}>Se déconnecter</Button>
+        </div>
         <div className="shell__content">
-          <BackLink fallback={area === 'member' ? '/espace' : '/admin'} />
+          <BackLink fallback="/espace" />
           <Outlet />
         </div>
       </main>

@@ -1,8 +1,17 @@
 import type { SessionResponse } from './types';
 
-const BASE = `${(import.meta.env.VITE_API_URL as string | undefined) ?? ''}/api/v1`;
+const BASE = `${(import.meta.env.VITE_API_URL as string | undefined) ?? ''}/api`;
 
-/** Erreur renvoyée par l'API : { statusCode, code, message, details? }. Le message est déjà rédigé en français. */
+/**
+ * Les routes de session (login, refresh, logout) reçoivent ?espace=membres : l'API utilise alors un cookie de session
+ * propre à l'espace membres, distinct de celui du back-office (les deux applications partagent les cookies de localhost).
+ */
+export const ESPACE = 'espace=membres';
+
+/**
+ * Erreur renvoyée par l'API : { message, erreurs?: [{ champ, messages }] } (validation) ou { statusCode, message, error }.
+ * Le message est déjà rédigé en français.
+ */
 export interface FieldError { field: string; message: string }
 
 export class ApiError extends Error {
@@ -35,16 +44,17 @@ async function request(path: string, init: RequestInit & { auth?: boolean } = {}
 }
 
 async function toError(res: Response): Promise<ApiError> {
-  let body: { code?: string; message?: string; details?: unknown } = {};
+  let body: { message?: string | string[]; error?: string; erreurs?: { champ: string; messages: string[] }[] } = {};
   try { body = await res.json(); } catch { /* corps vide */ }
   const fallback =
     res.status === 429 ? 'Trop de tentatives. Patientez quelques minutes avant de réessayer.'
     : res.status >= 500 ? 'Une erreur est survenue de notre côté. Réessayez dans un instant.'
     : 'La requête n’a pas pu aboutir.';
-  const raw = Array.isArray(body.details) ? body.details : [];
-  const fieldErrors = raw.filter((d): d is FieldError => typeof d === 'object' && d !== null && 'field' in d && 'message' in d);
-  const details = raw.length ? raw.map((d) => (typeof d === 'object' && d !== null && 'message' in d ? String((d as FieldError).message) : String(d))) : undefined;
-  return new ApiError(res.status, body.code ?? `HTTP_${res.status}`, body.message ?? fallback, details, fieldErrors);
+  const erreurs = Array.isArray(body.erreurs) ? body.erreurs : [];
+  const fieldErrors = erreurs.map((e) => ({ field: e.champ, message: e.messages[0] ?? 'Valeur invalide.' }));
+  const details = erreurs.length ? erreurs.flatMap((e) => e.messages) : Array.isArray(body.message) ? body.message : undefined;
+  const message = typeof body.message === 'string' ? body.message : fallback;
+  return new ApiError(res.status, body.error ?? `HTTP_${res.status}`, message, details, fieldErrors);
 }
 
 /** Un seul renouvellement de session à la fois : les appels simultanés partagent la même requête (le jeton est à usage unique). */
@@ -52,7 +62,7 @@ let refreshing: Promise<SessionResponse> | null = null;
 export function refreshSession(): Promise<SessionResponse> {
   refreshing ??= (async () => {
     try {
-      const res = await request('/auth/refresh', { method: 'POST', auth: false });
+      const res = await request(`/auth/refresh?${ESPACE}`, { method: 'POST', auth: false });
       if (!res.ok) throw await toError(res);
       const session = (await res.json()) as SessionResponse;
       setAccessToken(session.accessToken);

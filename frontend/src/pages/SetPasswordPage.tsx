@@ -1,29 +1,35 @@
 import { useState, type FormEvent } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { api, ApiError } from '../api/client';
 import { usePageTitle } from '../lib/usePageTitle';
 import { Alert } from '../ui/Alert';
 import { Button, LinkButton } from '../ui/Button';
 import { PasswordField } from '../ui/Field';
 
+/** Mêmes règles que l'API (au moins 10 caractères, une majuscule, une minuscule et un chiffre). */
 export const PASSWORD_RULES = [
-  { id: 'len', label: 'Au moins 12 caractères', test: (p: string) => p.length >= 12 },
+  { id: 'len', label: 'Au moins 10 caractères', test: (p: string) => p.length >= 10 },
   { id: 'up', label: 'Une lettre majuscule', test: (p: string) => /[A-Z]/.test(p) },
   { id: 'low', label: 'Une lettre minuscule', test: (p: string) => /[a-z]/.test(p) },
   { id: 'num', label: 'Un chiffre', test: (p: string) => /\d/.test(p) },
-  { id: 'sym', label: 'Un caractère spécial (par exemple ! ? # -)', test: (p: string) => /[^A-Za-z0-9]/.test(p) },
 ];
 
 const TEXTS = {
-  reset: { title: 'Choisir un nouveau mot de passe', path: '/auth/reset-password', cta: 'Enregistrer le mot de passe', done: 'Votre mot de passe est enregistré. Vous pouvez maintenant vous connecter.' },
-  invite: { title: 'Activer votre compte', path: '/auth/accept-invitation', cta: 'Activer mon compte', done: 'Votre compte est activé. Vous pouvez maintenant vous connecter.' },
+  reset: { title: 'Choisir un nouveau mot de passe', cta: 'Enregistrer le mot de passe', done: 'Votre mot de passe est enregistré. Vous pouvez maintenant vous connecter.' },
+  invite: { title: 'Activer votre compte', cta: 'Activer mon compte', done: 'Votre compte est activé. Vous pouvez maintenant vous connecter.' },
 } as const;
 
-/** Réinitialisation (lien « mot de passe oublié ») et activation (lien d'invitation) : même formulaire, textes différents. */
-export function SetPasswordPage({ mode }: { mode: keyof typeof TEXTS }) {
-  const t = TEXTS[mode];
+/**
+ * Réinitialisation (lien « mot de passe oublié ») et activation (lien d'invitation, ?invitation=1) :
+ * même formulaire et même route de l'API (POST /auth/reset-password), textes différents.
+ */
+export function SetPasswordPage() {
+  const [params] = useSearchParams();
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const t = TEXTS[params.get('invitation') === '1' || pathname === '/activer-compte' ? 'invite' : 'reset'];
   usePageTitle(t.title);
-  const token = useSearchParams()[0].get('token') ?? '';
+  const token = params.get('token') ?? '';
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [errors, setErrors] = useState<{ password?: string; confirm?: string }>({});
@@ -60,7 +66,9 @@ export function SetPasswordPage({ mode }: { mode: keyof typeof TEXTS }) {
     if (next.password || next.confirm) return;
     setBusy(true);
     try {
-      await api(t.path, { method: 'POST', auth: false, body: { token, newPassword: password } });
+      await api('/auth/reset-password', { method: 'POST', auth: false, body: { token, nouveauMotDePasse: password } });
+      // On reste dans l'espace membres : page de connexion, avec la confirmation.
+      navigate('/connexion', { replace: true, state: { flash: t.done } });
       setDone(true);
     } catch (err) {
       setFormError(err instanceof ApiError ? err.message : 'Enregistrement impossible pour le moment. Réessayez.');
