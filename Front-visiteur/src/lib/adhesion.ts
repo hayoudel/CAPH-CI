@@ -1,5 +1,4 @@
-import type { FieldSpec, FieldSpecs } from '../api/types';
-
+import type { FieldSpec, FieldSpecs } from '../types';
 export interface StepDef { id: string; title: string; short: string }
 export const STEPS: StepDef[] = [
   { id: 'demandeur', title: 'Qui remplit la demande ?', short: 'Vous' },

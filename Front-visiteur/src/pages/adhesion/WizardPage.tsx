@@ -1,8 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { api, ApiError } from '../../api/client';
-import type { MembershipRequirements, MembershipRequestView } from '../../api/types';
+import { api } from '../../api';
+import { ApiError } from '../../api/client';
+
+import type {
+  MembershipRequirements,
+  MembershipRequestView,
+} from '../../types';
 import { checkField, getSpec, STEP_FIELDS, STEPS } from '../../lib/adhesion';
 import { clearDraft, loadDraft, saveDraft, type Draft } from '../../lib/draft';
 import { usePageTitle } from '../../lib/usePageTitle';
@@ -12,18 +17,33 @@ import { Spinner } from '../../ui/Spinner';
 import { DocumentsStep, RecapStep, type Submitted } from './steps2';
 import { ActivitiesStep, ApplicantStep, FormCtx, type Values, FieldsStep } from './steps1';
 
-const codeHeader = (d: Draft) => ({ 'x-tracking-code': d.code });
 
 /** Valeurs de formulaire (à plat) à partir du dossier enregistré. */
 function toValues(v: MembershipRequestView): Values {
   const out: Values = {
-    requestType: v.requestType, existingMemberNumber: v.existingMemberNumber ?? '', applicantName: v.applicant.name,
-    applicantPhone: v.applicant.phone ?? '', applicantEmail: v.applicant.email,
-    delegationId: v.delegationId ?? '', delegationOverrideReason: v.delegationOverrideReason ?? '',
+    requestType: v.requestType,
+    existingMemberNumber: v.existingMemberNumber ?? '',
+    applicantName: v.applicant.name,
+    applicantPhone: v.applicant.phone ?? '',
+    applicantEmail: v.applicant.email,
+    delegationId: v.delegationId ?? '',
+    delegationOverrideReason: v.delegationOverrideReason ?? '',
   };
-  for (const [section, fields] of Object.entries(v.data ?? {})) {
-    for (const [k, val] of Object.entries(fields)) out[`${section}.${k}`] = Array.isArray(val) ? (val as string[]) : String(val ?? '');
+
+  const sections = v.data ?? {};
+
+  for (const [section, fields] of Object.entries(sections)) {
+    if (!fields || typeof fields !== 'object' || Array.isArray(fields)) {
+      continue;
+    }
+
+    for (const [key, value] of Object.entries(fields)) {
+      out[`${section}.${key}`] = Array.isArray(value)
+        ? value as string[]
+        : String(value ?? '');
+    }
   }
+
   return out;
 }
 
@@ -44,11 +64,18 @@ export function WizardPage() {
   const formRef = useRef<HTMLDivElement>(null);
   const loadedFor = useRef<string | null>(null);
 
-  const reqs = useQuery({ queryKey: ['requirements', 'PM_ORGANISATION'], queryFn: () => api<MembershipRequirements>('/adhesions/requirements', { auth: false, query: { category: 'PM_ORGANISATION' } }) });
-  const view = useQuery({
-    queryKey: ['request', draft?.id], enabled: !!draft, retry: false,
-    queryFn: () => api<MembershipRequestView>(`/adhesions/requests/${draft!.id}`, { auth: false, headers: codeHeader(draft!) }),
-  });
+ const reqs = useQuery<MembershipRequirements>({
+  queryKey: ['requirements', 'PM_ORGANISATION'],
+  queryFn: () => api.membershipRequirements('PM_ORGANISATION'),
+});
+
+const view = useQuery<MembershipRequestView>({
+  queryKey: ['request', draft?.id],
+  enabled: !!draft,
+  retry: false,
+  queryFn: () =>
+    api.membershipRequest(draft!.id, draft!.code),
+});
 
   // Les valeurs du formulaire sont initialisées une seule fois par dossier chargé.
   useEffect(() => {
@@ -101,46 +128,96 @@ export function WizardPage() {
   }
 
   const save = useMutation({
-    mutationFn: async (i: number) => {
-      const id = STEPS[i].id;
-      if (id === 'demandeur' && !draft) {
-        const created = await api<{ id: string; trackingCode: string }>('/adhesions/requests', {
-          method: 'POST', auth: false,
-          body: {
-            categoryCode: reqs.data!.category.code, applicantName: String(values.applicantName).trim(), applicantEmail: String(values.applicantEmail).trim(),
-            applicantPhone: String(values.applicantPhone ?? '').trim() || undefined, requestType: values.requestType,
-          },
+  mutationFn: async (i: number) => {
+    const id = STEPS[i].id;
+
+    // Première étape : création du dossier
+    if (id === 'demandeur' && !draft) {
+      const created = await api.createMembershipRequest({
+        categoryCode: reqs.data!.category.code,
+        applicantName: String(values.applicantName).trim(),
+        applicantEmail: String(values.applicantEmail).trim(),
+        applicantPhone:
+          String(values.applicantPhone ?? '').trim() || undefined,
+       requestType: values.requestType as 'FIRST' | 'RENEWAL',
+      });
+
+      const d: Draft = {
+        id: created.id,
+        code: created.trackingCode,
+      };
+
+      saveDraft(d);
+
+      // Cas d'un renouvellement
+      if (values.requestType === 'RENEWAL') {
+        await api.updateMembershipRequest(d.id, d.code, {
+          existingMemberNumber: String(
+            values.existingMemberNumber
+          ).trim(),
         });
-        const d = { id: created.id, code: created.trackingCode };
-        saveDraft(d);
-        if (values.requestType === 'RENEWAL') {
-          await api(`/adhesions/requests/${d.id}`, { method: 'PATCH', auth: false, headers: codeHeader(d), body: { existingMemberNumber: String(values.existingMemberNumber).trim() } });
-        }
-        return { draft: d, created: true as const };
       }
-      const d = draft!;
-      const body: Record<string, unknown> = {};
-      if (id === 'demandeur') {
-        Object.assign(body, {
-          requestType: values.requestType, applicantName: String(values.applicantName).trim(), applicantPhone: String(values.applicantPhone ?? '').trim(),
-          existingMemberNumber: values.requestType === 'RENEWAL' ? String(values.existingMemberNumber).trim() : '',
-        });
-      } else {
-        const data: Record<string, Record<string, unknown>> = {};
-        for (const path of STEP_FIELDS[id] ?? []) {
-          const [section, key] = path.split('.');
-          const v = values[path];
-          const isList = getSpec(specs, path)?.type === 'uuidList';
-          (data[section] ??= {})[key] = isList ? (Array.isArray(v) ? v : []) : String(v ?? '').trim();
-        }
-        body.data = data;
-        if (id === 'activites') { body.delegationId = values.delegationId || null; body.delegationOverrideReason = String(values.delegationOverrideReason ?? '').trim() || null; }
+
+      return {
+        draft: d,
+        created: true as const,
+      };
+    }
+
+    // Modification d'un dossier existant
+    const d = draft!;
+
+    const body: Record<string, unknown> = {};
+
+    if (id === 'demandeur') {
+      Object.assign(body, {
+        requestType: values.requestType,
+        applicantName: String(values.applicantName).trim(),
+        applicantPhone: String(values.applicantPhone ?? '').trim(),
+        existingMemberNumber:
+          values.requestType === 'RENEWAL'
+            ? String(values.existingMemberNumber).trim()
+            : '',
+      });
+    } else {
+      const data: Record<string, Record<string, unknown>> = {};
+
+      for (const path of STEP_FIELDS[id] ?? []) {
+        const [section, key] = path.split('.');
+        const value = values[path];
+
+        const isList = getSpec(specs, path)?.type === 'uuidList';
+
+        (data[section] ??= {})[key] = isList
+          ? Array.isArray(value)
+            ? value
+            : []
+          : String(value ?? '').trim();
       }
-      const updated = await api<MembershipRequestView>(`/adhesions/requests/${d.id}`, { method: 'PATCH', auth: false, headers: codeHeader(d), body });
-      qc.setQueryData(['request', d.id], updated);
-      return { draft: d, created: false as const };
-    },
-  });
+
+      body.data = data;
+
+      if (id === 'activites') {
+        body.delegationId = values.delegationId || null;
+        body.delegationOverrideReason =
+          String(values.delegationOverrideReason ?? '').trim() || null;
+      }
+    }
+
+    const updated = await api.updateMembershipRequest(
+      d.id,
+      d.code,
+      body
+    );
+
+    qc.setQueryData(['request', d.id], updated);
+
+    return {
+      draft: d,
+      created: false as const,
+    };
+  },
+});
 
   /** Enregistre l'étape courante puis, si `then` est fourni, passe à l'étape indiquée. */
   function saveAndGo(then?: number) {
@@ -169,11 +246,26 @@ export function WizardPage() {
     });
   }
 
-  const abandon = useMutation({
-    mutationFn: () => api(`/adhesions/requests/${draft!.id}/withdraw`, { method: 'POST', auth: false, headers: codeHeader(draft!) }),
-    onSuccess: () => { clearDraft(); qc.removeQueries({ queryKey: ['request'] }); navigate('/adhesion', { replace: true }); },
-    onError: (e) => { setConfirmAbandon(false); setBanner({ kind: 'error', title: 'Abandon impossible', text: e.message }); },
-  });
+const abandon = useMutation({
+  mutationFn: () =>
+    api.withdrawMembershipRequest(draft!.id, draft!.code),
+
+  onSuccess: () => {
+    clearDraft();
+    qc.removeQueries({ queryKey: ['request'] });
+    navigate('/adhesion', { replace: true });
+  },
+
+  onError: (e) => {
+    setConfirmAbandon(false);
+
+    setBanner({
+      kind: 'error',
+      title: 'Abandon impossible',
+      text: e instanceof Error ? e.message : 'Une erreur est survenue.',
+    });
+  },
+});
 
   const ctx = useMemo(() => ({ values, errors, set, specs, options: options ?? null }), [values, errors, specs, options]); // eslint-disable-line react-hooks/exhaustive-deps
 

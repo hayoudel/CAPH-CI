@@ -1,11 +1,12 @@
 import { useMutation } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
-import { api, ApiError } from '../../api/client';
-import type { TrackResult } from '../../api/types';
+import { api } from '../../api';
+import { ApiError } from '../../api/client';
+import type { TrackResult } from '../../types';
 import { DOC_STATUS_LABELS, EMAIL } from '../../lib/adhesion';
-import { formatDate, formatDateTime } from '../../lib/format';
+import { formatDate, formatDateTime } from '../../lib/format';          
 import { usePageTitle } from '../../lib/usePageTitle';
-import { Alert } from '../../ui/Alert';
+import { Alert } from '../../ui/Alert';       
 import { Button, LinkButton } from '../../ui/Button';
 import { TextField } from '../../ui/Field';
 import { errorNotice, Flash } from '../../ui/Flash';
@@ -15,10 +16,18 @@ export function TrackPage() {
   const [f, setF] = useState({ reference: '', email: '', code: '' });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [result, setResult] = useState<TrackResult | null>(null);
-  const track = useMutation({
-    mutationFn: () => api<TrackResult>('/adhesions/track', { method: 'POST', auth: false, body: { reference: f.reference.trim(), email: f.email.trim(), code: f.code.trim() } }),
-    onSuccess: setResult,
-  });
+const track = useMutation<TrackResult, Error>({
+  mutationFn: () =>
+    api.trackMembership({
+      reference: f.reference.trim(),
+      email: f.email.trim(),
+      code: f.code.trim(),
+    }),
+
+  onSuccess: (data) => {
+    setResult(data);
+  },
+});
 
   function submit(e: FormEvent) {
     e.preventDefault();

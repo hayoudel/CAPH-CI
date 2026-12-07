@@ -19,8 +19,10 @@ import type {
   SessionResponse,
   MembershipRequirements,
   MembershipCategory,
-  MembershipRequestView
+  MembershipRequestView,
+  TrackResult
 } from '../types/index';
+
 
 import type {
   ContactValues, DonationValues, FundingValues, LoginValues, MembershipValues, PartnershipValues, QuoteValues,
@@ -122,4 +124,57 @@ submitMembershipRequest: (
     headers: { 'x-tracking-code': code },
     body: data,
   }),
+  trackMembership: (data: {
+  reference: string;
+  email: string;
+  code: string;
+}) =>
+  apiFetch<TrackResult>('/adhesions/track', {
+    method: 'POST',
+    auth: false,
+    body: data,
+  }),
+  // Créer une nouvelle demande d'adhésion
+createMembershipRequest: (data: {
+  categoryCode: string;
+  applicantName: string;
+  applicantEmail: string;
+  applicantPhone?: string;
+  requestType: 'FIRST' | 'RENEWAL';
+}) =>
+  apiFetch<{ id: string; trackingCode: string }>(
+    '/adhesions/requests',
+    {
+      method: 'POST',
+      auth: false,
+      body: data,
+    }
+  ),
+
+// Modifier une demande d'adhésion
+updateMembershipRequest: (
+  id: string,
+  code: string,
+  data: Record<string, unknown>
+) =>
+  apiFetch<MembershipRequestView>(
+    `/adhesions/requests/${id}`,
+    {
+      method: 'PATCH',
+      auth: false,
+      headers: { 'x-tracking-code': code },
+      body: data,
+    }
+  ),
+
+// Abandonner une demande d'adhésion
+withdrawMembershipRequest: (id: string, code: string) =>
+  apiFetch<void>(
+    `/adhesions/requests/${id}/withdraw`,
+    {
+      method: 'POST',
+      auth: false,
+      headers: { 'x-tracking-code': code },
+    }
+  ),
 };

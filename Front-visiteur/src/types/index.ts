@@ -352,3 +352,38 @@ export interface MembershipRequestView {
   submittedAt: string | null;
   updatedAt: string;
 }
+// ── Suivi des demandes d'adhésion ──
+
+export interface TrackResult {
+  reference: string;
+  category: string;
+  status: string;
+  statusLabel: string;
+  canEdit: boolean;
+
+  submittedAt: string | null;
+  lastActionAt: string | null;
+
+  timeline: {
+    date: string;
+    label: string;
+  }[];
+
+  messages: {
+    date: string;
+    text: string;
+  }[];
+
+  documents: {
+    label: string;
+    status: 'PENDING' | 'ACCEPTED' | 'REJECTED';
+    note: string | null;
+  }[];
+
+  decision: {
+    outcome: string;
+    outcomeLabel: string;
+    decidedAt: string;
+    motive: string | null;
+  } | null;
+}
