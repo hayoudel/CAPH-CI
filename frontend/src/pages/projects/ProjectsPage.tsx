@@ -2,296 +2,268 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api, ApiError } from '../../api/client';
-import type { Paginated, Project } from '../../api/types';
-import { useAuth } from '../../auth/AuthContext';
-import { decisionBadge, formatDate, formatXof, PROJECT_FILTERS } from '../../lib/format';
+import type { Paginated, Projet, ProjetPublie } from '../../api/types';
+import { formatDate, formatXof, modifiable, STATUTS_PROJET, toDateInput } from '../../lib/format';
 import { useListParams } from '../../lib/useListParams';
 import { usePageTitle } from '../../lib/usePageTitle';
+import { useDomaines, useOptions } from '../../lib/useReferences';
 import { Alert } from '../../ui/Alert';
 import { Attachments } from '../../ui/Attachments';
 import { Button } from '../../ui/Button';
-import { Modal } from '../../ui/Modal';
-import { TextAreaField, TextField } from '../../ui/Field';
+import { ConfirmDelete } from '../../ui/ConfirmDelete';
+import { CoverEditor } from '../../ui/CoverEditor';
+import { SelectField, TextAreaField, TextField } from '../../ui/Field';
 import { errorNotice, Flash, type Notice } from '../../ui/Flash';
-import { History } from '../../ui/History';
+import { Modal } from '../../ui/Modal';
 import { NewFilesPicker, noFiles, uploadNewFiles, type NewFiles } from '../../ui/NewFiles';
 import { Pager } from '../../ui/Pager';
+import { OPTIONS_VALIDATION, ValidationAlert, ValidationBadge } from '../../ui/Review';
 import { Spinner } from '../../ui/Spinner';
-import { DemoBadge } from '../../ui/DemoBadge';
+import { cheminProposition, enregistrerProposition, FLASHES, nettoyer, rafraichir, type Intent } from '../content/propositions';
 
 export interface ProjectValues {
-  title: string; context: string; objectives: string; description: string; beneficiaries: string; zone: string;
-  startDate: string; endDate: string; budget: string; partners: string; expectedResults: string;
+  titre: string; resume: string; presentation: string; objectifs: string; activites: string; resultats: string; beneficiaires: string;
+  zone: string; dateDebut: string; dateFin: string; budget: string; statut: string; domaineId: string; regionId: string; publicCibleId: string;
 }
 export const emptyProject: ProjectValues = {
-  title: '', context: '', objectives: '', description: '', beneficiaries: '', zone: '', startDate: '', endDate: '', budget: '', partners: '', expectedResults: '',
+  titre: '', resume: '', presentation: '', objectifs: '', activites: '', resultats: '', beneficiaires: '', zone: '', dateDebut: '', dateFin: '',
+  budget: '', statut: 'EN_PREPARATION', domaineId: '', regionId: '', publicCibleId: '',
 };
-const LIMITS: Partial<Record<keyof ProjectValues, [number, string]>> = {
-  context: [3000, 'Le contexte'], objectives: [3000, 'Les objectifs'], description: [6000, 'La description'], beneficiaries: [1500, 'Les bénéficiaires'],
-  zone: [300, 'La zone d’intervention'], partners: [1500, 'Les partenaires'], expectedResults: [3000, 'Les résultats attendus'],
-};
+const toValues = (p: Projet): ProjectValues => ({
+  titre: p.titre, resume: p.resume ?? '', presentation: p.presentation ?? '', objectifs: p.objectifs ?? '', activites: p.activites ?? '',
+  resultats: p.resultats ?? '', beneficiaires: p.beneficiaires ?? '', zone: p.zone ?? '', dateDebut: toDateInput(p.dateDebut), dateFin: toDateInput(p.dateFin),
+  budget: p.budget != null ? String(p.budget) : '', statut: p.statut, domaineId: p.domaine ? String(p.domaine.id) : '',
+  regionId: p.region ? String(p.region.id) : '', publicCibleId: p.publicCible ? String(p.publicCible.id) : '',
+});
 
-/** `submitting` = soumission à la validation (champs essentiels exigés) ; sinon brouillon (seul le nom est obligatoire). */
-export function validateProject(v: ProjectValues, submitting = true): Record<string, string> {
+export function validateProject(v: ProjectValues): Record<string, string> {
   const e: Record<string, string> = {};
-  const t = v.title.trim().length;
-  if (t < 5) e.title = 'Le nom du projet doit contenir au moins 5 caractères.';
-  else if (t > 200) e.title = 'Le nom du projet ne peut pas dépasser 200 caractères.';
-  for (const [k, [max, label]] of Object.entries(LIMITS) as [keyof ProjectValues, [number, string]][]) {
-    if (v[k].trim().length > max) e[k] = `${label} ne peut pas dépasser ${max} caractères.`;
-  }
-  if (submitting) {
-    if (v.description.trim().length < 20) e.description = 'La description détaillée doit contenir au moins 20 caractères.';
-    if (!v.objectives.trim()) e.objectives = 'Indiquez les objectifs du projet.';
-    if (!v.zone.trim()) e.zone = 'Indiquez la zone d’intervention.';
-    if (!v.startDate) e.startDate = 'Indiquez la date de début.';
-  }
-  if (v.startDate && v.endDate && v.endDate < v.startDate) e.endDate = 'La date de fin doit être postérieure à la date de début.';
-  if (v.budget.trim() && !/^\d{1,11}$/.test(v.budget.trim())) e.budget = 'Le budget doit être un nombre entier de francs CFA, sans espace ni lettre.';
+  const t = v.titre.trim().length;
+  if (t < 3) e.titre = 'Le nom du projet doit contenir au moins 3 caractères.';
+  else if (t > 200) e.titre = 'Le nom du projet ne peut pas dépasser 200 caractères.';
+  if (v.resume.trim().length > 500) e.resume = 'Le résumé ne peut pas dépasser 500 caractères.';
+  if (v.beneficiaires.trim().length > 300) e.beneficiaires = 'Les bénéficiaires ne peuvent pas dépasser 300 caractères.';
+  if (v.zone.trim().length > 200) e.zone = 'La zone ne peut pas dépasser 200 caractères.';
+  if (v.dateDebut && v.dateFin && v.dateFin < v.dateDebut) e.dateFin = 'La date de fin doit être postérieure à la date de début.';
+  if (v.budget.trim() && !/^\d{1,13}$/.test(v.budget.trim())) e.budget = 'Le budget doit être un nombre entier de francs CFA, sans espace ni lettre.';
   return e;
 }
 
-const payload = (v: ProjectValues) => {
-  const o: Record<string, unknown> = { title: v.title.trim(), description: v.description.trim() };
-  for (const k of ['context', 'objectives', 'beneficiaries', 'zone', 'partners', 'expectedResults'] as const) if (v[k].trim()) o[k] = v[k].trim();
-  if (v.startDate) o.startDate = v.startDate;
-  if (v.endDate) o.endDate = v.endDate;
-  if (v.budget.trim()) o.budgetXof = Number(v.budget.trim());
-  return o;
-};
-const toValues = (p: Project): ProjectValues => ({
-  title: p.title, context: p.context ?? '', objectives: p.objectives ?? '', description: p.description, beneficiaries: p.beneficiaries ?? '', zone: p.zone ?? '',
-  startDate: p.startDate?.slice(0, 10) ?? '', endDate: p.endDate?.slice(0, 10) ?? '', budget: p.budgetXof != null ? String(p.budgetXof) : '', partners: p.partners ?? '', expectedResults: p.expectedResults ?? '',
+const payload = (v: ProjectValues) => ({
+  ...nettoyer({ titre: v.titre, resume: v.resume, presentation: v.presentation, objectifs: v.objectifs, activites: v.activites, resultats: v.resultats, beneficiaires: v.beneficiaires, zone: v.zone, statut: v.statut }),
+  dateDebut: v.dateDebut || null, dateFin: v.dateFin || null, budget: v.budget.trim() ? Number(v.budget.trim()) : null,
+  domaineId: v.domaineId ? Number(v.domaineId) : null, regionId: v.regionId ? Number(v.regionId) : null, publicCibleId: v.publicCibleId ? Number(v.publicCibleId) : null,
 });
-type Intent = 'draft' | 'submit';
 
-function ProjectForm({ initial, creating, toComplete = false, busy, onSave, onCancel }: {
-  initial: ProjectValues; creating: boolean; toComplete?: boolean; busy: Intent | null; onSave: (v: ProjectValues, i: Intent, f: NewFiles) => void; onCancel: () => void;
+function ProjectForm({ initial, creating, busy, onSave, onCancel }: {
+  initial: ProjectValues; creating: boolean; busy: Intent | null; onSave: (v: ProjectValues, i: Intent, f: NewFiles) => void; onCancel: () => void;
 }) {
-  const { user } = useAuth();
+  const domaines = useDomaines();
+  const regions = useOptions('REGION');
+  const publics = useOptions('PUBLIC_CIBLE');
   const [v, setV] = useState(initial);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [files, setFiles] = useState<NewFiles>(noFiles);
   const set = <K extends keyof ProjectValues>(k: K, val: string) => setV((p) => ({ ...p, [k]: val }));
   function go(intent: Intent) {
-    const e = validateProject(v, intent === 'submit');
+    const e = validateProject(v);
     setErrors(e);
     if (Object.keys(e).length) { setTimeout(() => document.getElementById('form-errors')?.focus(), 0); return; }
     onSave(v, intent, files);
   }
-  const area = (k: keyof ProjectValues, label: string, rows = 4, required = false, hint?: string) =>
-    <TextAreaField label={label} rows={rows} required={required} value={v[k]} error={errors[k]} hint={hint} onChange={(e) => set(k, e.target.value)} />;
+  const area = (k: keyof ProjectValues, label: string, rows = 4, hint?: string) =>
+    <TextAreaField label={label} rows={rows} value={v[k]} error={errors[k]} hint={hint} onChange={(e) => set(k, e.target.value)} />;
   return (
     <form onSubmit={(ev: FormEvent) => { ev.preventDefault(); go('submit'); }} noValidate className="stack">
       {Object.keys(errors).length > 0 && (
-        <div id="form-errors" tabIndex={-1}>
-          <Alert kind="error" title="Le formulaire contient des erreurs"><ul>{Object.values(errors).map((m) => <li key={m}>{m}</li>)}</ul></Alert>
-        </div>
+        <div id="form-errors" tabIndex={-1}><Alert kind="error" title="Le formulaire contient des erreurs"><ul>{Object.values(errors).map((m) => <li key={m}>{m}</li>)}</ul></Alert></div>
       )}
-      <TextField label="Nom du projet" required value={v.title} error={errors.title} onChange={(e) => set('title', e.target.value)} />
-      <TextField label="Organisation porteuse" value={user?.organizationName ?? ''} readOnly hint="Renseignée automatiquement." />
-      {area('context', 'Contexte et justification', 4, false, 'Pourquoi ce projet est-il nécessaire ?')}
-      {area('objectives', 'Objectifs du projet', 4, true)}
-      {area('description', 'Description détaillée', 8, true, 'Activités prévues, méthode, calendrier général.')}
-      {area('beneficiaries', 'Bénéficiaires ciblés', 3)}
-      <TextField label="Zone d’intervention" required value={v.zone} error={errors.zone} onChange={(e) => set('zone', e.target.value)} hint="Ville, commune, région…" />
+      <TextField label="Nom du projet" required value={v.titre} error={errors.titre} onChange={(e) => set('titre', e.target.value)} />
+      {area('resume', 'Résumé', 3, 'Affiché dans la liste des projets. 500 caractères au maximum.')}
+      {area('presentation', 'Présentation et contexte', 5)}
+      {area('objectifs', 'Objectifs')}
+      {area('activites', 'Activités prévues')}
+      {area('resultats', 'Résultats attendus')}
+      <TextField label="Bénéficiaires ciblés" value={v.beneficiaires} error={errors.beneficiaires} onChange={(e) => set('beneficiaires', e.target.value)} />
       <div className="grid-2">
-        <TextField label="Date de début" type="date" required value={v.startDate} error={errors.startDate} onChange={(e) => set('startDate', e.target.value)} />
-        <TextField label="Date de fin prévisionnelle" type="date" value={v.endDate} error={errors.endDate} onChange={(e) => set('endDate', e.target.value)} />
+        <SelectField label="Domaine d’intervention" value={v.domaineId} placeholder="Non précisé" options={domaines} onChange={(e) => set('domaineId', e.target.value)} />
+        <SelectField label="Public cible" value={v.publicCibleId} placeholder="Non précisé" options={publics} onChange={(e) => set('publicCibleId', e.target.value)} />
+        <SelectField label="Région" value={v.regionId} placeholder="Non précisée" options={regions} onChange={(e) => set('regionId', e.target.value)} />
+        <TextField label="Zone d’intervention" value={v.zone} error={errors.zone} onChange={(e) => set('zone', e.target.value)} hint="Ville, commune…" />
+        <TextField label="Date de début" type="date" value={v.dateDebut} onChange={(e) => set('dateDebut', e.target.value)} />
+        <TextField label="Date de fin prévisionnelle" type="date" value={v.dateFin} error={errors.dateFin} onChange={(e) => set('dateFin', e.target.value)} />
+        <TextField label="Budget estimatif (F CFA)" inputMode="numeric" value={v.budget} error={errors.budget} onChange={(e) => set('budget', e.target.value)} hint="Facultatif. Un nombre entier, par exemple 3500000." />
+        <SelectField label="État d’avancement" value={v.statut} options={Object.entries(STATUTS_PROJET).map(([value, label]) => ({ value, label }))} onChange={(e) => set('statut', e.target.value)} />
       </div>
-      <TextField label="Budget estimatif (F CFA)" inputMode="numeric" value={v.budget} error={errors.budget} onChange={(e) => set('budget', e.target.value)} hint="Facultatif. Un nombre entier, par exemple 3500000. Non visible par les autres organisations." />
-      {area('partners', 'Partenaires éventuels', 3)}
-      {area('expectedResults', 'Résultats attendus', 4)}
       {creating && <NewFilesPicker files={files} onChange={setFiles} label="Documents complémentaires (facultatif)" />}
       <div className="form-actions">
-        <Button variant="secondary" loading={busy === 'draft'} disabled={busy !== null} onClick={() => go('draft')}>{toComplete ? 'Enregistrer sans envoyer' : 'Enregistrer comme brouillon'}</Button>
-        <Button type="submit" loading={busy === 'submit'} disabled={busy === 'draft'}>{toComplete ? 'Renvoyer à la validation' : 'Soumettre à la validation'}</Button>
+        <Button variant="secondary" loading={busy === 'draft'} disabled={busy !== null} onClick={() => go('draft')}>Enregistrer comme brouillon</Button>
+        <Button type="submit" loading={busy === 'submit'} disabled={busy === 'draft'}>Soumettre à la validation</Button>
         <Button variant="ghost" onClick={onCancel}>Annuler</Button>
       </div>
     </form>
   );
 }
 
-function Period({ p }: { p: Project }) {
-  if (!p.startDate) return <>Dates à préciser</>;
-  return <>{formatDate(p.startDate)}{p.endDate ? ` → ${formatDate(p.endDate)}` : ''}</>;
+function Period({ debut, fin }: { debut: string | null; fin: string | null }) {
+  if (!debut) return <>Dates à préciser</>;
+  return <>{formatDate(debut)}{fin ? ` → ${formatDate(fin)}` : ''}</>;
 }
 
-function ProjectCard({ p, showProgress }: { p: Project; showProgress: boolean }) {
+/** Projets publiés sur le site (toutes organisations). */
+function ProjetsPublies() {
+  const f = useListParams();
+  const statut = f.get('etat') || undefined;
+  const query = { q: f.get('q') || undefined, statut, page: f.page, limit: 12 };
+  const list = useQuery({ queryKey: ['projects', 'publies', query], queryFn: () => api<Paginated<ProjetPublie>>('/public/projects', { auth: false, query }), placeholderData: (p) => p });
+  const total = list.data?.meta.total ?? 0;
   return (
-    <article className="panel project-card">
-      <h2 className="panel__title"><Link to={`/espace/projets/${p.id}`}>{p.title}</Link></h2>
-      <DemoBadge show={p.isDemo} />
-      <p className="project-card__meta">{p.organization.name}{p.isMine && ' (vous)'}</p>
-      <p className="project-card__body">{p.description}</p>
-      <p className="project-card__meta">{p.zone ? `${p.zone} · ` : ''}<Period p={p} /></p>
-      {showProgress && p.progress !== null && (
-        <div>
-          <div className="progress" role="progressbar" aria-valuenow={p.progress} aria-valuemin={0} aria-valuemax={100} aria-label="Avancement"><span style={{ width: `${p.progress}%` }} /></div>
-          <p className="project-card__meta">Avancement : {p.progress} % (renseigné par la CAPH-CI)</p>
-        </div>
-      )}
-      {showProgress && p.results && <p className="project-card__meta"><strong>Réalisations :</strong> {p.results}</p>}
-      <div className="project-card__foot">
-        <span className={decisionBadge(p.status)}>{p.statusLabel}</span>
-        <Link to={`/espace/projets/${p.id}`} className="btn btn--secondary btn--sm">Voir le détail</Link>
+    <>
+      <div className="panel"><div className="filters">
+        <SelectField label="État" value={f.get('etat')} placeholder="Tous" options={Object.entries(STATUTS_PROJET).map(([value, label]) => ({ value, label }))} onChange={(e) => f.set('etat', e.target.value)} />
+      </div></div>
+      <div aria-live="polite">
+        {list.isLoading && <Spinner />}
+        {list.isError && <Alert kind="error" title="Chargement impossible">{list.error.message}</Alert>}
+        {list.data && <p><strong>{total}</strong> {total > 1 ? 'projets publiés' : 'projet publié'}</p>}
       </div>
-    </article>
+      {list.data && total === 0 && <p className="empty">Aucun projet publié pour le moment.</p>}
+      {list.data && total > 0 && (
+        <ul className="card-grid">
+          {list.data.items.map((p) => (
+            <li key={p.id}>
+              <article className="panel project-card">
+                <h2 className="panel__title">{p.titre}</h2>
+                {p.resume && <p className="project-card__body">{p.resume}</p>}
+                <p className="project-card__meta">{p.zone ? `${p.zone} · ` : ''}<Period debut={p.dateDebut} fin={p.dateFin} /></p>
+                <div className="project-card__foot"><span className="badge badge--green">{STATUTS_PROJET[p.statut] ?? p.statut}</span></div>
+              </article>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Pager page={f.page} pages={list.data?.meta.totalPages ?? 1} onPage={(p) => f.set('page', String(p))} />
+    </>
   );
 }
 
-/** Fenêtre « Proposer un projet » : même formulaire que la page dédiée ; après envoi, elle se ferme et la liste se rafraîchit. */
-function ProjectCreateModal({ onClose, onDone }: { onClose: () => void; onDone: (n: Notice) => void }) {
-  const qc = useQueryClient();
-  const [notice, setNotice] = useState<Notice | null>(null);
-  const [busy, setBusy] = useState<Intent | null>(null);
-  async function save(v: ProjectValues, intent: Intent, files: NewFiles) {
-    setNotice(null); setBusy(intent);
-    let created: Project;
-    try { created = await api<Project>('/projets', { method: 'POST', body: { ...payload(v), submit: intent === 'submit' } }); }
-    catch (e) { setNotice(errorNotice(e, 'Envoi impossible')); setBusy(null); return; }
-    const failed = await uploadNewFiles(`/projets/${created.id}`, files);
-    void qc.invalidateQueries({ queryKey: ['projects'] }); void qc.invalidateQueries({ queryKey: ['dashboard'] });
-    const f = FLASHES[intent === 'submit' ? 'submitted' : 'draft'];
-    onDone({ kind: 'success', title: f.title, text: failed.length ? `${f.text} Ces fichiers n’ont pas pu être envoyés : ${failed.join(', ')}. Ajoutez-les depuis la page du projet.` : f.text });
-  }
+function MesProjets() {
+  const f = useListParams();
+  const query = { statutValidation: f.get('statut') || undefined, page: f.page, limit: 12 };
+  const list = useQuery({ queryKey: ['projects', 'miens', query], queryFn: () => api<Paginated<Projet>>(cheminProposition('projects'), { query }), placeholderData: (p) => p });
+  const total = list.data?.meta.total ?? 0;
   return (
-    <Modal title="Proposer un projet" size="lg" onClose={onClose}>
-      <p className="muted">Enregistrez un brouillon pour continuer plus tard, ou soumettez-le à la validation de la CAPH-CI : il n’est jamais validé automatiquement.</p>
-      <Flash notice={notice} />
-      <ProjectForm initial={emptyProject} creating busy={busy} onSave={(v, i, f) => void save(v, i, f)} onCancel={onClose} />
-    </Modal>
+    <>
+      <div className="panel"><div className="filters">
+        <SelectField label="État" value={f.get('statut')} placeholder="Tous les états" options={OPTIONS_VALIDATION} onChange={(e) => f.set('statut', e.target.value)} />
+      </div></div>
+      <div aria-live="polite">
+        {list.isLoading && <Spinner />}
+        {list.isError && <Alert kind="error" title="Chargement impossible">{list.error.message}</Alert>}
+        {list.data && <p><strong>{total}</strong> {total > 1 ? 'projets proposés' : 'projet proposé'}</p>}
+      </div>
+      {list.data && total === 0 && <p className="empty">Votre organisation n’a pas encore proposé de projet.</p>}
+      {list.data && total > 0 && (
+        <ul className="card-grid">
+          {list.data.items.map((p) => (
+            <li key={p.id}>
+              <article className="panel project-card">
+                <h2 className="panel__title"><Link to={`/espace/projets/${p.id}`}>{p.titre}</Link></h2>
+                {p.resume && <p className="project-card__body">{p.resume}</p>}
+                <p className="project-card__meta">{p.zone ? `${p.zone} · ` : ''}<Period debut={p.dateDebut} fin={p.dateFin} /></p>
+                <div className="project-card__foot">
+                  <ValidationBadge statut={p.statutValidation} />
+                  <Link to={`/espace/projets/${p.id}`} className="btn btn--secondary btn--sm">Voir le détail</Link>
+                </div>
+              </article>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Pager page={f.page} pages={list.data?.meta.totalPages ?? 1} onPage={(p) => f.set('page', String(p))} />
+    </>
   );
 }
 
 export function ProjectsPage() {
   usePageTitle('Projets');
-  const { can } = useAuth();
-  const [adding, setAdding] = useState(false);
-  const [notice, setNotice] = useState<Notice | null>(null);
+  const navigate = useNavigate();
+  const qc = useQueryClient();
   const f = useListParams();
-  const filter = f.get('filter') || 'ALL';
-  const [search, setSearch] = useState(f.get('q'));
-  const query = { filter, q: f.get('q') || undefined, page: f.page, limit: 12 };
-  const list = useQuery({ queryKey: ['projects', query], queryFn: () => api<Paginated<Project>>('/projets', { query }), placeholderData: (p) => p });
-  const total = list.data?.meta.total ?? 0;
-  const empty: Record<string, string> = {
-    ALL: 'Aucun projet pour le moment.', ONGOING: 'Aucun projet en cours pour le moment.', COMPLETED: 'Aucun projet terminé pour le moment.',
-    PENDING: 'Vous n’avez aucun projet en attente de validation.', MINE: 'Votre organisation n’a pas encore de projet.',
-  };
+  const vue = f.get('vue') === 'publies' ? 'publies' : 'miens';
+  const [adding, setAdding] = useState(false);
+  const [busy, setBusy] = useState<Intent | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
+
+  async function create(v: ProjectValues, intent: Intent, files: NewFiles) {
+    setNotice(null); setBusy(intent);
+    let created: Projet;
+    try { created = await api<Projet>(cheminProposition('projects'), { method: 'POST', body: payload(v) }); }
+    catch (e) { setNotice(errorNotice(e, 'Enregistrement impossible')); setBusy(null); return; }
+    const failed = await uploadNewFiles(cheminProposition('projects', created.id), files);
+    let flash: keyof typeof FLASHES = 'draft';
+    if (intent === 'submit') { try { await api(`${cheminProposition('projects', created.id)}/submit`, { method: 'POST' }); flash = 'submit'; } catch { /* reste en brouillon */ } }
+    rafraichir(qc, 'projects');
+    setBusy(null); setAdding(false);
+    navigate(`/espace/projets/${created.id}`, { state: { flash, failed } });
+  }
+
   return (
     <>
       <header className="page-head page-head--actions">
         <div>
           <h1>Projets</h1>
-          <p>Consultez les projets des organisations et suivez ceux de la vôtre. Chaque nouveau projet est validé par la CAPH-CI avant d’être partagé.</p>
+          <p>Proposez les projets de votre organisation : ils sont publiés après validation par la CAPH-CI.</p>
         </div>
-        {can('project.propose') && <div className="page-head__actions"><Button onClick={() => setAdding(true)}>+ Proposer un projet</Button></div>}
+        <div className="page-head__actions"><Button onClick={() => { setNotice(null); setAdding(true); }}>+ Proposer un projet</Button></div>
       </header>
-      <Flash notice={notice} />
-      {adding && <ProjectCreateModal onClose={() => setAdding(false)} onDone={(n) => { setAdding(false); setNotice(n); }} />}
+      {adding && (
+        <Modal title="Proposer un projet" size="lg" onClose={() => setAdding(false)}>
+          <p className="muted">Enregistrez un brouillon pour continuer plus tard, ou soumettez-le à la validation de la CAPH-CI.</p>
+          <Flash notice={notice} />
+          <ProjectForm initial={emptyProject} creating busy={busy} onSave={(v, i, fl) => void create(v, i, fl)} onCancel={() => setAdding(false)} />
+        </Modal>
+      )}
       <div className="stack">
-        <ul className="chips" aria-label="Filtrer les projets">
-          {Object.entries(PROJECT_FILTERS).map(([value, label]) => (
-            <li key={value}><button type="button" className="chip" aria-pressed={filter === value} onClick={() => f.set('filter', value === 'ALL' ? '' : value)}>{label}</button></li>
-          ))}
+        <ul className="chips" aria-label="Afficher">
+          <li><button type="button" className="chip" aria-pressed={vue === 'miens'} onClick={() => f.set('vue', '')}>Mes propositions</button></li>
+          <li><button type="button" className="chip" aria-pressed={vue === 'publies'} onClick={() => f.set('vue', 'publies')}>Projets publiés</button></li>
         </ul>
-        <form className="panel" role="search" onSubmit={(e) => { e.preventDefault(); f.set('q', search.trim()); }}>
-          <div className="filters filters--search">
-            <TextField label="Rechercher un projet" type="search" placeholder="Nom, zone ou organisation" value={search} onChange={(e) => setSearch(e.target.value)} />
-            <div><Button type="submit" variant="secondary">Rechercher</Button></div>
-          </div>
-        </form>
-        {filter === 'ONGOING' && <p className="item__meta">Projets validés et actuellement en cours. L’avancement n’est affiché que lorsque la CAPH-CI l’a renseigné.</p>}
-        <div aria-live="polite">
-          {list.isLoading && <Spinner />}
-          {list.isError && <Alert kind="error" title="Chargement impossible">{list.error.message}</Alert>}
-          {list.data && <p><strong>{total}</strong> {total > 1 ? 'projets' : 'projet'}</p>}
-        </div>
-        {list.data && total === 0 && <p className="empty">{f.get('q') ? 'Aucun projet ne correspond à cette recherche.' : empty[filter]}</p>}
-        {list.data && total > 0 && (
-          <ul className="card-grid">
-            {list.data.data.map((p) => <li key={p.id}><ProjectCard p={p} showProgress={filter === 'ONGOING' || p.status === 'ONGOING'} /></li>)}
-          </ul>
-        )}
-        <Pager page={f.page} pages={list.data?.meta.totalPages ?? 1} onPage={(p) => f.set('page', String(p))} />
+        {vue === 'miens' ? <MesProjets /> : <ProjetsPublies />}
       </div>
     </>
   );
 }
 
-export function ProjectNewPage() {
-  usePageTitle('Proposer un projet');
-  const navigate = useNavigate();
-  const qc = useQueryClient();
-  const [notice, setNotice] = useState<Notice | null>(null);
-  const [busy, setBusy] = useState<Intent | null>(null);
-  async function save(v: ProjectValues, intent: Intent, files: NewFiles) {
-    setNotice(null); setBusy(intent);
-    let created: Project;
-    try { created = await api<Project>('/projets', { method: 'POST', body: { ...payload(v), submit: intent === 'submit' } }); }
-    catch (e) { setNotice(errorNotice(e, 'Envoi impossible')); setBusy(null); return; }
-    const failed = await uploadNewFiles(`/projets/${created.id}`, files);
-    void qc.invalidateQueries({ queryKey: ['projects'] }); void qc.invalidateQueries({ queryKey: ['dashboard'] });
-    navigate(`/espace/projets/${created.id}`, { state: { flash: intent === 'submit' ? 'submitted' : 'draft', failed } });
-  }
-  return (
-    <div className="stack">
-      <header className="page-head">
-        <h1>Proposer un projet</h1>
-        <p>Décrivez votre projet. Enregistrez un brouillon pour continuer plus tard, ou soumettez-le à la validation de la CAPH-CI : il n’est jamais validé automatiquement.</p>
-      </header>
-      <Flash notice={notice} />
-      <section className="panel"><ProjectForm initial={emptyProject} creating busy={busy} onSave={(v, i, f) => void save(v, i, f)} onCancel={() => navigate('/espace/projets')} /></section>
-    </div>
-  );
-}
-
-const FLASHES = {
-  submitted: { title: 'Projet soumis à la validation', text: 'La CAPH-CI va l’examiner. Vous verrez sa décision et ses observations sur cette page.' },
-  draft: { title: 'Brouillon enregistré', text: 'Rien n’a été envoyé à la CAPH-CI. Complétez-le puis soumettez-le quand il est prêt.' },
-} as const;
-
-function Fact({ label, children }: { label: string; children: React.ReactNode }) { return <><dt>{label}</dt><dd>{children}</dd></>; }
 function Block({ title, text }: { title: string; text: string | null }) {
   return text ? <><h3>{title}</h3><p className="prose">{text}</p></> : null;
 }
 
 export function ProjectDetailPage() {
   const { id } = useParams();
-  const { can } = useAuth();
-  const location = useLocation();
   const navigate = useNavigate();
   const qc = useQueryClient();
+  const st = useLocation().state as { flash?: keyof typeof FLASHES; failed?: string[] } | null;
   const [editing, setEditing] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const [busy, setBusy] = useState<Intent | 'delete' | null>(null);
-  const st = location.state as { flash?: keyof typeof FLASHES; failed?: string[] } | null;
+  const [deleting, setDeleting] = useState(false);
+  const [busy, setBusy] = useState<Intent | null>(null);
   const [notice, setNotice] = useState<Notice | null>(st?.flash ? { kind: 'success', ...FLASHES[st.flash] } : null);
-  const key = ['project', id];
-  const q = useQuery({ queryKey: key, queryFn: () => api<Project>(`/projets/${id}`), retry: false });
-  usePageTitle(q.data?.title ?? 'Projet');
-  const refresh = (p: Project) => { qc.setQueryData(key, p); void qc.invalidateQueries({ queryKey: ['projects'] }); void qc.invalidateQueries({ queryKey: ['dashboard'] }); };
+  const key = ['projects', 'item', id];
+  const q = useQuery({ queryKey: key, queryFn: () => api<Projet>(cheminProposition('projects', Number(id))), retry: false });
+  usePageTitle(q.data?.titre ?? 'Projet');
 
   async function save(v: ProjectValues, intent: Intent) {
-    const was = q.data?.status;
     setNotice(null); setBusy(intent);
     try {
-      let p = await api<Project>(`/projets/${id}`, { method: 'PATCH', body: payload(v) });
-      if (intent === 'submit') p = await api<Project>(`/projets/${id}/submit`, { method: 'POST' });
-      refresh(p); setEditing(false);
-      setNotice(intent === 'draft' ? { kind: 'success', ...FLASHES.draft } : { kind: 'success', ...FLASHES.submitted, title: was === 'TO_COMPLETE' ? 'Projet complété et renvoyé à la validation' : FLASHES.submitted.title });
+      const p = await enregistrerProposition<Projet>('projects', payload(v), intent, Number(id));
+      qc.setQueryData(key, p); rafraichir(qc, 'projects'); setEditing(false);
+      setNotice({ kind: 'success', ...FLASHES[intent] });
     } catch (e) { setNotice(errorNotice(e, 'Enregistrement impossible')); } finally { setBusy(null); }
   }
   async function submitNow() {
     setNotice(null); setBusy('submit');
-    try { refresh(await api<Project>(`/projets/${id}/submit`, { method: 'POST' })); setNotice({ kind: 'success', ...FLASHES.submitted }); }
+    try { qc.setQueryData(key, await api<Projet>(`${cheminProposition('projects', Number(id))}/submit`, { method: 'POST' })); rafraichir(qc, 'projects'); setNotice({ kind: 'success', ...FLASHES.submit }); }
     catch (e) { setNotice(errorNotice(e, 'Soumission impossible')); } finally { setBusy(null); }
-  }
-  async function deleteDraft() {
-    setBusy('delete');
-    try { await api(`/projets/${id}`, { method: 'DELETE' }); void qc.invalidateQueries({ queryKey: ['projects'] }); navigate('/espace/projets'); }
-    catch (e) { setNotice(errorNotice(e, 'Suppression impossible')); setBusy(null); setConfirmDelete(false); }
   }
 
   if (q.isLoading) return <Spinner />;
@@ -299,70 +271,58 @@ export function ProjectDetailPage() {
     return (
       <div className="stack">
         <h1>Projet introuvable</h1>
-        <p>{q.error instanceof ApiError && q.error.status === 404 ? 'Ce projet n’existe pas ou n’est pas encore partagé.' : 'Le projet n’a pas pu être chargé.'}</p>
+        <p>{q.error instanceof ApiError && q.error.status === 404 ? 'Ce projet n’existe pas ou n’appartient pas à votre organisation.' : 'Le projet n’a pas pu être chargé.'}</p>
         <p><Link to="/espace/projets">Retour aux projets</Link></p>
       </div>
     );
   }
   const p = q.data;
-  const mayEdit = p.canEdit && can('project.propose');
+  const mayEdit = modifiable(p.statutValidation);
   return (
     <div className="stack">
       <header className="page-head">
-        <h1>{p.title}</h1>
-        <DemoBadge show={p.isDemo} />
-        <p><span className={decisionBadge(p.status)}>{p.statusLabel}</span> <span className="item__meta">{p.organization.name}</span></p>
-        <p className="item__meta">Référence {p.reference}{p.submittedAt && <> · Soumis le {formatDate(p.submittedAt)}</>}</p>
+        <h1>{p.titre}</h1>
+        <p><ValidationBadge statut={p.statutValidation} /> <span className="badge badge--grey">{STATUTS_PROJET[p.statut]}</span></p>
+        <p className="item__meta">Créé le {formatDate(p.createdAt)}{p.soumisPar ? ` par ${p.soumisPar.prenoms} ${p.soumisPar.nom}` : ''}</p>
       </header>
       <Flash notice={notice} />
       {st?.failed && st.failed.length > 0 && <Alert kind="error" title="Certains fichiers n’ont pas pu être envoyés">{st.failed.join(', ')}. Ajoutez-les de nouveau depuis cette page.</Alert>}
-      {p.isMine && p.status === 'DRAFT' && <Alert kind="info" title="Brouillon">Ce projet n’a pas été envoyé à la CAPH-CI. Soumettez-le quand il est prêt.</Alert>}
-      {p.isMine && p.status === 'SUBMITTED' && <Alert kind="info" title="Projet reçu">La CAPH-CI n’a pas encore commencé l’examen.</Alert>}
-      {p.isMine && p.status === 'IN_REVIEW' && <Alert kind="info" title="Validation en cours">La CAPH-CI examine votre projet.</Alert>}
-      {p.isMine && p.status === 'TO_COMPLETE' && <Alert kind="error" title="La CAPH-CI demande des compléments">{p.reviewerNote ?? 'Merci de compléter ce projet.'} Modifiez-le puis soumettez-le de nouveau.</Alert>}
-      {p.isMine && p.status === 'REJECTED' && <Alert kind="error" title="Projet refusé">{p.reviewerNote ?? 'La CAPH-CI n’a pas retenu ce projet.'}</Alert>}
-      {p.isMine && ['VALIDATED', 'ONGOING', 'COMPLETED'].includes(p.status) && p.reviewerNote && <Alert kind="success" title={`Projet « ${p.statusLabel.toLowerCase()} »`}>{p.reviewerNote}</Alert>}
+      <ValidationAlert statut={p.statutValidation} motif={p.motifRefus} what="ce projet" />
+      {deleting && <ConfirmDelete what="Projet" title={p.titre} path={cheminProposition('projects', p.id)} invalidate={['projects']} onClose={() => setDeleting(false)} onDone={() => navigate('/espace/projets', { replace: true })} />}
 
       {editing ? (
         <section className="panel" aria-labelledby="edit">
           <h2 id="edit" className="panel__title">Modifier le projet</h2>
-          <ProjectForm initial={toValues(p)} creating={false} toComplete={p.status === 'TO_COMPLETE'} busy={busy === 'draft' || busy === 'submit' ? busy : null} onSave={(v, i) => void save(v, i)} onCancel={() => setEditing(false)} />
+          <ProjectForm initial={toValues(p)} creating={false} busy={busy} onSave={(v, i) => void save(v, i)} onCancel={() => setEditing(false)} />
         </section>
       ) : (
-        <>
-          <section className="panel" aria-labelledby="info">
-            <h2 id="info" className="panel__title">Présentation</h2>
-            <dl className="facts">
-              <Fact label="Zone d’intervention">{p.zone ?? 'À préciser'}</Fact>
-              <Fact label="Période"><Period p={p} /></Fact>
-              {p.budgetXof != null && <Fact label="Budget estimatif">{formatXof(p.budgetXof)}</Fact>}
-              {p.progress !== null && <Fact label="Avancement (renseigné par la CAPH-CI)">{p.progress} %</Fact>}
-            </dl>
-            <p className="prose">{p.description}</p>
-            <Block title="Contexte et justification" text={p.context} />
-            <Block title="Objectifs" text={p.objectives} />
-            <Block title="Bénéficiaires ciblés" text={p.beneficiaries} />
-            <Block title="Partenaires" text={p.partners} />
-            <Block title="Résultats attendus" text={p.expectedResults} />
-            <Block title="Résultats et réalisations constatés" text={p.results} />
-            {mayEdit && (
-              <div className="form-actions" style={{ marginTop: 'var(--space-4)' }}>
-                <Button loading={busy === 'submit'} onClick={() => void submitNow()}>Soumettre à la validation</Button>
-                <Button variant="secondary" onClick={() => { setNotice(null); setEditing(true); }}>Modifier le projet</Button>
-                {p.status === 'DRAFT' && !confirmDelete && <Button variant="ghost" onClick={() => setConfirmDelete(true)}>Supprimer ce brouillon</Button>}
-                {p.status === 'DRAFT' && confirmDelete && (
-                  <>
-                    <Button variant="danger" loading={busy === 'delete'} onClick={() => void deleteDraft()}>Confirmer la suppression</Button>
-                    <Button variant="ghost" onClick={() => setConfirmDelete(false)}>Garder le brouillon</Button>
-                  </>
-                )}
-              </div>
-            )}
-          </section>
-        </>
+        <section className="panel" aria-labelledby="info">
+          <h2 id="info" className="panel__title">Présentation</h2>
+          <dl className="facts">
+            <div><dt>Zone d’intervention</dt><dd>{p.zone ?? 'À préciser'}{p.region ? ` (${p.region.libelle})` : ''}</dd></div>
+            <div><dt>Période</dt><dd><Period debut={p.dateDebut} fin={p.dateFin} /></dd></div>
+            {p.budget != null && <div><dt>Budget estimatif</dt><dd>{formatXof(p.budget)}</dd></div>}
+            {p.domaine && <div><dt>Domaine</dt><dd>{p.domaine.titre}</dd></div>}
+            {p.publicCible && <div><dt>Public cible</dt><dd>{p.publicCible.libelle}</dd></div>}
+          </dl>
+          {p.resume && <p><strong>{p.resume}</strong></p>}
+          <Block title="Présentation et contexte" text={p.presentation} />
+          <Block title="Objectifs" text={p.objectifs} />
+          <Block title="Activités prévues" text={p.activites} />
+          <Block title="Résultats attendus" text={p.resultats} />
+          <Block title="Bénéficiaires ciblés" text={p.beneficiaires} />
+          {mayEdit && (
+            <div className="form-actions" style={{ marginTop: 'var(--space-4)' }}>
+              <Button loading={busy === 'submit'} onClick={() => void submitNow()}>{p.statutValidation === 'REFUSEE' ? 'Soumettre de nouveau' : 'Soumettre à la validation'}</Button>
+              <Button variant="secondary" onClick={() => { setNotice(null); setEditing(true); }}>Modifier le projet</Button>
+              <Button variant="ghost" onClick={() => setDeleting(true)}>Supprimer</Button>
+            </div>
+          )}
+        </section>
       )}
-      {p.isMine && <Attachments basePath={`/projets/${p.id}`} queryKey={key} items={p.attachments} editable={mayEdit} />}
-      {p.isMine && <History entries={p.history} />}
+      <CoverEditor url={p.imageUrl} alt={p.titre} editable={mayEdit}
+        onChange={async (imageUrl) => { qc.setQueryData(key, await api<Projet>(cheminProposition('projects', p.id), { method: 'PATCH', body: { imageUrl } })); }} />
+      <Attachments basePath={cheminProposition('projects', p.id)} queryKey={key} items={p.piecesJointes} editable={mayEdit} />
       <p><Link to="/espace/projets">Retour aux projets</Link></p>
     </div>
   );

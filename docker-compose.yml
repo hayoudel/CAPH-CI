@@ -1,30 +1,79 @@
-# Services de développement : base PostgreSQL + boîte mail de test (Mailpit)
+# CAPH-CI — application complète en local avec Docker
+#
+#   docker compose up -d --build
+#
+#   Back-office ........ http://localhost:5173
+#   Espace OPH ......... http://localhost:5174
+#   API + Swagger ...... http://localhost:4000/api/docs
+#
+# Back-office : dossier « frontend backoffice » ; espace OPH : dossier « frontend ».
+# L'API lit backend/.env (SMTP, secrets, administrateur) : les e-mails partent avec ta configuration habituelle.
+# Seuls la base, les adresses et Swagger sont imposés ci-dessous pour fonctionner dans Docker.
+
+name: caphci
+
 services:
-  db:
+  postgres:
     image: postgres:16-alpine
-    container_name: caphci-db
     restart: unless-stopped
     environment:
       POSTGRES_USER: caphci
-      POSTGRES_PASSWORD: caphci_dev_password
-      POSTGRES_DB: caphci_oph
-    ports:
-      - "5433:5432"   # 5433 côté machine : évite le conflit avec un PostgreSQL local déjà installé
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-caphci_docker}
+      POSTGRES_DB: caphci
     volumes:
-      - caphci_pgdata:/var/lib/postgresql/data
+      - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U caphci -d caphci_oph"]
+      test: ["CMD-SHELL", "pg_isready -U caphci -d caphci"]
       interval: 5s
       timeout: 3s
-      retries: 10
+      retries: 20
 
-  mailpit:
-    image: axllent/mailpit:latest
-    container_name: caphci-mailpit
+  backend:
+    build: ./backend
     restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file: ./backend/.env
+    environment:
+      DATABASE_URL: postgresql://caphci:${POSTGRES_PASSWORD:-caphci_docker}@postgres:5432/caphci?schema=public
+      PORT: 4000
+      # « development » : cookies sans HTTPS (localhost), Swagger actif, données de démonstration autorisées
+      NODE_ENV: development
+      SWAGGER: "true"
+      BACKOFFICE_URL: http://localhost:5173
+      ESPACE_MEMBRES_URL: http://localhost:5174
+      # OPH, comptes membres et contenus d'exemple (mot de passe des comptes de démonstration : Demo2026!x)
+      SEED_DEMO: ${SEED_DEMO:-true}
+    volumes:
+      - uploads:/app/uploads
     ports:
-      - "1025:1025"   # SMTP
-      - "8025:8025"   # Interface web : http://localhost:8025
+      - "${API_PORT:-4000}:4000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:4000/api/public/site').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+
+  espace-oph:
+    build: ./frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "5174:80"
+
+  backoffice:
+    build: "./frontend backoffice"
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "5173:80"
 
 volumes:
-  caphci_pgdata:
+  pgdata:
+  uploads:

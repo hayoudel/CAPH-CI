@@ -1,112 +1,149 @@
-import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState, type FormEvent } from 'react';
 import { api } from '../../api/client';
-import type { Evenement, Paginated } from '../../api/types';
-import { EVENT_MODES, EVENT_STATUSES, EVENT_TYPES, formatDay } from '../../lib/format';
+import type { Evenement, EvenementPropose, Paginated } from '../../api/types';
+import { useAuth } from '../../auth/AuthContext';
+import { formatDay, toLocalInput } from '../../lib/format';
 import { useListParams } from '../../lib/useListParams';
 import { usePageTitle } from '../../lib/usePageTitle';
-import { useAuth } from '../../auth/AuthContext';
-import { useRegions } from '../../lib/useRegions';
-import { mayModify } from '../../lib/ownership';
+import { useOptions } from '../../lib/useReferences';
 import { Alert } from '../../ui/Alert';
 import { Button } from '../../ui/Button';
-import { ConfirmDelete, ItemActions } from '../../ui/ConfirmDelete';
-import { Flash, type Notice } from '../../ui/Flash';
-import { ReviewActions, ReviewInfo, REVIEW_OPTIONS } from '../../ui/Review';
-import { AjoutEvenementModal } from './AddModals';
-import { SelectField } from '../../ui/Field';
+import { Checkbox, SelectField, TextAreaField, TextField } from '../../ui/Field';
+import { errorNotice, Flash, type Notice } from '../../ui/Flash';
+import { Modal } from '../../ui/Modal';
 import { Pager } from '../../ui/Pager';
 import { Spinner } from '../../ui/Spinner';
-import { DemoBadge } from '../../ui/DemoBadge';
+import { BoutonsProposition, MesPropositions, Vues } from './MesPropositions';
+import { enregistrerProposition, FLASHES, nettoyer, rafraichir, type Intent } from './propositions';
 
 const time = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' });
 const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
 
-function when(e: Evenement) {
-  const start = new Date(e.startsAt);
-  const end = e.endsAt ? new Date(e.endsAt) : null;
+export function when(e: { dateDebut: string; dateFin: string | null; journeeEntiere: boolean }) {
+  const start = new Date(e.dateDebut);
+  const end = e.dateFin ? new Date(e.dateFin) : null;
+  if (e.journeeEntiere) return end && !sameDay(start, end) ? `Du ${formatDay(start)} au ${formatDay(end)}` : formatDay(start);
   if (!end) return `${formatDay(start)} à ${time.format(start)}`;
   if (sameDay(start, end)) return `${formatDay(start)}, de ${time.format(start)} à ${time.format(end)}`;
   return `Du ${formatDay(start)} à ${time.format(start)} au ${formatDay(end)} à ${time.format(end)}`;
 }
 
+function EvenementForm({ edit, onClose, onDone }: { edit?: EvenementPropose; onClose: () => void; onDone: (n: Notice) => void }) {
+  const qc = useQueryClient();
+  const types = useOptions('TYPE_EVENEMENT');
+  const [f, setF] = useState({
+    titre: edit?.titre ?? '', typeId: edit ? String(edit.type.id) : '', dateDebut: toLocalInput(edit?.dateDebut), dateFin: toLocalInput(edit?.dateFin),
+    journeeEntiere: edit?.journeeEntiere ?? false, lieu: edit?.lieu ?? '', description: edit?.description ?? '',
+  });
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [busy, setBusy] = useState<Intent | null>(null);
+  const set = (k: keyof typeof f, v: string | boolean) => setF((x) => ({ ...x, [k]: v }));
+
+  async function go(intent: Intent) {
+    const next: Record<string, string> = {};
+    if (f.titre.trim().length < 3) next.titre = 'Le titre doit contenir au moins 3 caractères.';
+    if (!f.typeId) next.typeId = 'Choisissez le type d’événement.';
+    if (!f.dateDebut) next.dateDebut = 'Indiquez la date et l’heure de début.';
+    if (f.dateFin && f.dateDebut && new Date(f.dateFin) < new Date(f.dateDebut)) next.dateFin = 'La fin doit être après le début.';
+    setErrors(next);
+    if (Object.keys(next).length) { setNotice({ kind: 'error', title: 'Le formulaire contient des erreurs', text: 'Corrigez les champs signalés.' }); return; }
+    setNotice(null); setBusy(intent);
+    try {
+      await enregistrerProposition('events', {
+        ...nettoyer({ titre: f.titre, lieu: f.lieu, description: f.description }),
+        typeId: Number(f.typeId), journeeEntiere: f.journeeEntiere,
+        dateDebut: new Date(f.dateDebut).toISOString(), dateFin: f.dateFin ? new Date(f.dateFin).toISOString() : null,
+      }, intent, edit?.id);
+      rafraichir(qc, 'events');
+      onDone({ kind: 'success', ...FLASHES[intent] });
+    } catch (e) { setNotice(errorNotice(e, 'Enregistrement impossible')); setBusy(null); }
+  }
+
+  return (
+    <Modal title={edit ? 'Modifier l’événement' : 'Proposer un événement'} onClose={onClose}>
+      <form onSubmit={(e: FormEvent) => { e.preventDefault(); void go('submit'); }} noValidate>
+        <p className="muted">Il apparaîtra dans l’agenda de la CAPH-CI après validation.</p>
+        <Flash notice={notice} />
+        <TextField label="Titre" required value={f.titre} onChange={(e) => set('titre', e.target.value)} error={errors.titre} />
+        <SelectField label="Type d’événement" required value={f.typeId} placeholder="Choisir…" options={types} error={errors.typeId} onChange={(e) => set('typeId', e.target.value)} />
+        <div className="form-grid">
+          <TextField label="Début" type="datetime-local" required value={f.dateDebut} onChange={(e) => set('dateDebut', e.target.value)} error={errors.dateDebut} />
+          <TextField label="Fin" type="datetime-local" value={f.dateFin} onChange={(e) => set('dateFin', e.target.value)} error={errors.dateFin} hint="Facultatif." />
+        </div>
+        <Checkbox label="Toute la journée" checked={f.journeeEntiere} onChange={(e) => set('journeeEntiere', e.target.checked)} />
+        <TextField label="Lieu" value={f.lieu} onChange={(e) => set('lieu', e.target.value)} hint="Salle, adresse ou lien de connexion. Facultatif." />
+        <TextAreaField label="Description" rows={4} value={f.description} onChange={(e) => set('description', e.target.value)} hint="Facultatif." />
+        <BoutonsProposition busy={busy} onDraft={() => void go('draft')} onCancel={onClose} />
+      </form>
+    </Modal>
+  );
+}
+
+function Agenda() {
+  const f = useListParams();
+  const types = useOptions('TYPE_EVENEMENT');
+  const passes = f.get('periode') === 'passes';
+  const query = { passes: passes || undefined, typeId: f.get('typeId') || undefined, page: f.page, limit: 10 };
+  const list = useQuery({ queryKey: ['events', query], queryFn: () => api<Paginated<Evenement>>('/member/events', { query }), placeholderData: (p) => p });
+  const total = list.data?.meta.total ?? 0;
+  return (
+    <>
+      <div className="panel"><div className="filters">
+        <SelectField label="Période" value={passes ? 'passes' : ''} options={[{ value: '', label: 'À venir' }, { value: 'passes', label: 'Passés' }]} onChange={(e) => f.set('periode', e.target.value)} />
+        <SelectField label="Type d’événement" value={f.get('typeId')} placeholder="Tous les types" options={types} onChange={(e) => f.set('typeId', e.target.value)} />
+      </div></div>
+      <div aria-live="polite">
+        {list.isLoading && <Spinner />}
+        {list.isError && <Alert kind="error" title="Chargement impossible">{list.error.message}</Alert>}
+        {list.data && <p><strong>{total}</strong> {total > 1 ? 'événements' : 'événement'}</p>}
+      </div>
+      {list.data && total === 0 && <p className="empty">{passes ? 'Aucun événement passé.' : 'Aucun événement à venir pour le moment.'}</p>}
+      {list.data && total > 0 && (
+        <ul className="stack-list">
+          {list.data.items.map((e) => (
+            <li key={e.id}>
+              <article className="panel">
+                <h2 className="panel__title">{e.titre}</h2>
+                <p className="item__meta"><span className="badge badge--grey">{e.type.libelle}</span>{e.adherent ? ` Proposé par ${e.adherent.sigle ?? e.adherent.denomination}` : ''}</p>
+                <p style={{ margin: '0 0 var(--space-2)' }}><strong>{when(e)}</strong></p>
+                {(e.lieu || e.delegation) && <p className="item__meta" style={{ margin: 0 }}>{e.lieu ?? ''}{e.delegation ? `${e.lieu ? ' · ' : ''}Délégation : ${e.delegation.nom}` : ''}</p>}
+                {e.description && <p style={{ marginBottom: 0 }}>{e.description}</p>}
+              </article>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Pager page={f.page} pages={list.data?.meta.totalPages ?? 1} onPage={(p) => f.set('page', String(p))} />
+    </>
+  );
+}
+
 export function EvenementsPage() {
   usePageTitle('Événements');
+  const { can } = useAuth();
+  const proposer = can('redaction');
   const f = useListParams();
-  const { can, user } = useAuth();
-  const manage = can('event.manage');
-  const canAdd = manage || can('event.propose');
-  const [adding, setAdding] = useState(false);
-  const [editing, setEditing] = useState<Evenement | null>(null);
-  const [deleting, setDeleting] = useState<Evenement | null>(null);
-  /** Le personnel gère tout ; une OPH ne gère que ce que son organisation a ajouté. */
-  const mine = (e: Evenement) => canAdd && (manage || (!!user?.organizationId && e.organization?.id === user.organizationId && mayModify(user, e.createdById)));
+  const vue = proposer && f.get('vue') === 'propositions' ? 'propositions' : 'publies';
+  const [form, setForm] = useState<{ edit?: EvenementPropose } | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
-  const regions = useRegions();
-  const past = f.get('when') === 'past';
-  const query = { past: past || undefined, type: f.get('type') || undefined, regionId: f.get('regionId') || undefined, review: f.get('review') || undefined, page: f.page, limit: 10 };
-  const list = useQuery({ queryKey: ['events', query], queryFn: () => api<Paginated<Evenement>>('/evenements', { query }), placeholderData: (p) => p });
-  const total = list.data?.meta.total ?? 0;
-
   return (
     <>
       <header className="page-head page-head--actions">
         <div>
           <h1>Événements</h1>
-          <p>Réunions, formations, assemblées et autres rendez-vous de la CAPH-CI.</p>
+          <p>Réunions, formations, assemblées et autres rendez-vous de la CAPH-CI et de ses organisations membres.</p>
         </div>
-        {canAdd && <div className="page-head__actions"><Button onClick={() => setAdding(true)}>+ Ajouter un événement</Button></div>}
+        {proposer && <div className="page-head__actions"><Button onClick={() => { setNotice(null); setForm({}); }}>+ Proposer un événement</Button></div>}
       </header>
-      <Flash notice={notice} />
-      {adding && <AjoutEvenementModal proposer={!manage} onClose={() => setAdding(false)} onDone={(n) => { setAdding(false); setNotice(n); }} />}
-      {editing && <AjoutEvenementModal proposer={!manage} edit={editing} onClose={() => setEditing(null)} onDone={(n) => { setEditing(null); setNotice(n); }} />}
-      {deleting && <ConfirmDelete what="Événement" title={deleting.title} path={`/evenements/${deleting.id}`} invalidate={['events']} onClose={() => setDeleting(null)} onDone={(n) => { setDeleting(null); setNotice(n); }} />}
+      {form && <EvenementForm edit={form.edit} onClose={() => setForm(null)} onDone={(n) => { setForm(null); setNotice(n); f.set('vue', 'propositions'); }} />}
       <div className="stack">
-        <div className="panel">
-          <div className="filters">
-            <SelectField label="Période" value={past ? 'past' : 'upcoming'}
-              options={[{ value: 'upcoming', label: 'À venir' }, { value: 'past', label: 'Passés' }]}
-              onChange={(e) => f.set('when', e.target.value === 'past' ? 'past' : '')} />
-            <SelectField label="Type d’événement" value={f.get('type')} placeholder="Tous les types"
-              options={Object.entries(EVENT_TYPES).map(([value, label]) => ({ value, label }))} onChange={(e) => f.set('type', e.target.value)} />
-            <SelectField label="Région" value={f.get('regionId')} placeholder="Toutes les régions"
-              options={(regions.data ?? []).map((r) => ({ value: r.id, label: r.name }))} onChange={(e) => f.set('regionId', e.target.value)} />
-            {manage && <SelectField label="Validation" value={f.get('review')} placeholder="Tous" options={REVIEW_OPTIONS} onChange={(e) => f.set('review', e.target.value)} />}
-          </div>
-        </div>
-
-        <div aria-live="polite">
-          {list.isLoading && <Spinner />}
-          {list.isError && <Alert kind="error" title="Chargement impossible">{list.error.message}</Alert>}
-          {list.data && <p><strong>{total}</strong> {total > 1 ? 'événements' : 'événement'}</p>}
-        </div>
-
-        {list.data && total === 0 && <p className="empty">{past ? 'Aucun événement passé.' : 'Aucun événement à venir pour le moment.'}</p>}
-        {list.data && total > 0 && (
-          <ul className="stack-list">
-            {list.data.data.map((e) => (
-              <li key={e.id}>
-                <article className="panel">
-                  <h2 className="panel__title">{e.title}</h2>
-                  <DemoBadge show={e.isDemo} />
-                  <p className="item__meta">
-                    <span className="badge badge--grey">{EVENT_TYPES[e.type] ?? e.type}</span>{' '}
-                    <span className={e.status === 'CANCELLED' ? 'badge badge--orange' : 'badge badge--green'}>{EVENT_STATUSES[e.status] ?? e.status}</span>
-                  </p>
-                  <p style={{ margin: '0 0 var(--space-2)' }}><strong>{when(e)}</strong></p>
-                  <p className="item__meta" style={{ margin: 0 }}>
-                    {EVENT_MODES[e.mode] ?? e.mode}{e.location ? ` — ${e.location}` : ''}{e.region ? ` · Région : ${e.region.name}` : ''}
-                  </p>
-                  {e.description && <p style={{ marginBottom: 0 }}>{e.description}</p>}
-                  <ReviewInfo item={e} />
-                  <ReviewActions item={e} path="/evenements" canReview={manage} onNotice={setNotice} />
-                  {mine(e) && <ItemActions title={e.title} onEdit={() => { setNotice(null); setEditing(e); }} onDelete={() => { setNotice(null); setDeleting(e); }} />}
-                </article>
-              </li>
-            ))}
-          </ul>
+        {proposer && <Vues vue={vue} publies="Agenda" onChange={(v) => f.set('vue', v === 'publies' ? '' : v)} />}
+        {vue === 'publies' ? <Agenda /> : (
+          <MesPropositions<EvenementPropose> type="events" what="Événement" notice={notice} setNotice={setNotice} onEdit={(p) => setForm({ edit: p })}
+            details={(p) => <p className="item__meta" style={{ margin: 0 }}>{p.type.libelle} · {when(p)}</p>} />
         )}
-        <Pager page={f.page} pages={list.data?.meta.totalPages ?? 1} onPage={(p) => f.set('page', String(p))} />
       </div>
     </>
   );

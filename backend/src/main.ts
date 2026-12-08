@@ -1,31 +1,67 @@
-import 'reflect-metadata';
-import { Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { NestFactory } from '@nestjs/core';
-import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
-import { AppModule } from './app.module';
-import { configureApp } from './app.setup';
+import { BadRequestException, Logger, ValidationPipe } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
+import { NestFactory } from "@nestjs/core";
+import type { NestExpressApplication } from "@nestjs/platform-express";
+import cookieParser from "cookie-parser";
+import helmet from "helmet";
+import "reflect-metadata";
+import { AppModule } from "./app.module";
+import { configurerSwagger } from "./config/swagger";
+import { PrismaExceptionFilter } from "./common/filters/prisma-exception.filter";
+import { DOSSIER_PUBLIC } from "./modules/uploads/uploads.constants";
+
+// Les montants BigInt (budgets) sont renvoyés en nombre dans le JSON.
+(BigInt.prototype as unknown as { toJSON: () => number }).toJSON = function (this: bigint) {
+    return Number(this);
+};
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
-  const config = app.get(ConfigService);
-  const isProd = config.get('NODE_ENV') === 'production';
+    const app = await NestFactory.create<NestExpressApplication>(AppModule);
+    const config = app.get(ConfigService);
 
-  configureApp(app);
-  app.enableShutdownHooks();
+    app.setGlobalPrefix("api");
+    app.set("trust proxy", 1);
+    // cross-origin : le site public et le back-office affichent les images servies par l'API
+    app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
+    app.use(cookieParser());
+    // Fichiers publics uniquement (images, logos, médias). Les documents privés passent par des routes protégées.
+    app.useStaticAssets(DOSSIER_PUBLIC, {
+        prefix: "/uploads",
+        index: false,
+        dotfiles: "deny",
+        setHeaders: (res) => {
+            res.setHeader("X-Content-Type-Options", "nosniff");
+            // Un SVG ouvert directement ne peut exécuter aucun script
+            res.setHeader("Content-Security-Policy", "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox");
+        },
+    });
+    app.useGlobalFilters(new PrismaExceptionFilter());
 
-  if (!isProd || config.get('SWAGGER_ENABLED') === 'true') {
-    const doc = new DocumentBuilder()
-      .setTitle('CAPH-CI — API du module OPH')
-      .setDescription('Espace membres, adhésion et gestion des adhésions des OPH.')
-      .setVersion('0.1.0')
-      .addBearerAuth()
-      .build();
-    SwaggerModule.setup('api/docs', app, SwaggerModule.createDocument(app, doc));
-  }
+    const origines = [config.get<string>("BACKOFFICE_URL"), config.get<string>("SITE_URL"), config.get<string>("ESPACE_MEMBRES_URL")].filter((o): o is string => Boolean(o));
+    app.enableCors({ origin: origines, credentials: true });
 
-  const port = Number(config.get('PORT') ?? 3000);
-  await app.listen(port);
-  Logger.log(`API prête : http://localhost:${port}/api/v1  |  Docs : http://localhost:${port}/api/docs`, 'Bootstrap');
+    app.useGlobalPipes(
+        new ValidationPipe({
+            whitelist: true,
+            forbidNonWhitelisted: true,
+            transform: true,
+            exceptionFactory: (erreurs) =>
+                new BadRequestException({
+                    message: "Certaines informations sont invalides.",
+                    erreurs: erreurs.map((e) => ({
+                        champ: e.property,
+                        messages: Object.values(e.constraints ?? {}),
+                    })),
+                }),
+        }),
+    );
+
+    const docs = configurerSwagger(app);
+
+    const port = Number(config.get("PORT") ?? 4000);
+    await app.listen(port);
+    Logger.log(`API CAPH-CI démarrée sur http://localhost:${port}/api`, "Bootstrap");
+    if (docs) Logger.log(`Documentation Swagger : http://localhost:${port}/api/docs`, "Bootstrap");
 }
-bootstrap();
+
+void bootstrap();

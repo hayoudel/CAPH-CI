@@ -1,274 +1,153 @@
-/**
- * Données de départ — idempotent (peut être relancé sans créer de doublons).
- *
- *  1. Toujours : permissions, rôles, catégories de demande, barème RI 2026,
- *     compte administrateur.
- *  2. Si SEED_DEMO=true : référentiels d'exemple + une OPH fictive avec ses 3 membres
- *     + 2 comptes du personnel. NE JAMAIS activer en production.
- *
- * Lancer : npm run prisma:seed
- */
-import 'dotenv/config';
-import { PrismaClient, Prisma } from '@prisma/client';
-import { PrismaPg } from '@prisma/adapter-pg';
-import { ALL_PERMISSIONS, ROLES } from '../src/common/constants/permissions';
-import { PASSWORD_REGEX, hashPassword } from '../src/common/utils/password';
+// Données de départ : référentiels, domaines, expertises du Cabinet, chiffres clés, paramètres, administrateur.
+// Idempotent : peut être relancé sans créer de doublons.
+import "dotenv/config";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { ListeReferentiel, PrismaClient, Role } from "@prisma/client";
+import bcrypt from "bcrypt";
 
-const prisma = new PrismaClient({
-  adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
-});
+const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }) });
 
-const DEMO = process.env.SEED_DEMO === 'true';
-const DEMO_PASSWORD = 'Demo-Passw0rd!2026';
+const REFERENTIELS: Record<ListeReferentiel, string[]> = {
+    REGION: [
+        "District autonome d'Abidjan", "District autonome de Yamoussoukro", "Agnéby-Tiassa", "Bafing", "Bagoué",
+        "Bélier", "Béré", "Bounkani", "Cavally", "Folon", "Gbêkê", "Gbôklè", "Gôh", "Gontougo", "Grands-Ponts",
+        "Guémon", "Hambol", "Haut-Sassandra", "Iffou", "Indénié-Djuablin", "Kabadougou", "La Mé", "Lôh-Djiboua",
+        "Marahoué", "Moronou", "Nawa", "N'Zi", "Poro", "San-Pédro", "Sud-Comoé", "Tchologo", "Tonkpi", "Worodougou",
+    ],
+    CATEGORIE_ACTUALITE: [
+        "Communiqués", "Activités institutionnelles", "Missions", "Formations", "Partenariats", "Campagnes",
+        "Actions des délégations",
+    ],
+    TYPE_OPPORTUNITE: [
+        "Emplois", "Stages", "Formations", "Bourses", "Appels à projets", "Financements", "Appels à candidatures",
+        "Entrepreneuriat", "Opportunités de partenariat",
+    ],
+    SECTEUR: [
+        "Administration publique", "Agriculture", "Commerce", "Éducation", "Santé", "Numérique / TIC", "Industrie",
+        "Services", "ONG / Associatif", "Banque / Finance",
+    ],
+    TYPE_EVENEMENT: [
+        "Réunion", "Formation", "Assemblée générale", "Conférence", "Forum", "Campagne", "Cérémonie",
+        "Journée nationale ou internationale",
+    ],
+    TYPE_HANDICAP: [
+        "Handicap moteur", "Handicap visuel", "Handicap auditif", "Handicap intellectuel", "Handicap psychique",
+        "Polyhandicap", "Troubles du spectre de l'autisme", "Albinisme",
+    ],
+    TYPE_PARTENAIRE: [
+        "Entreprise", "Administration publique", "Collectivité territoriale", "ONG", "Fondation",
+        "Organisation internationale", "Partenaire technique et financier",
+    ],
+    CATEGORIE_DOCUMENT: [
+        "Publications CAPH-CI", "Rapports", "Études", "Guides pratiques", "Textes juridiques et réglementaires",
+        "Conventions internationales", "Catalogues et brochures", "Supports de formation", "Formulaires",
+        "Outils pratiques", "Statuts et règlement intérieur", "Documents internes",
+    ],
+    PUBLIC_CIBLE: [
+        "Personnes handicapées", "Femmes handicapées", "Jeunes handicapés", "Enfants handicapés", "OPH",
+        "Entreprises", "Administrations", "Grand public",
+    ],
+};
 
-// ───────────────────────────── Catégories de demande ──────────────────────────
-
-type Req = 'REQUIRED' | 'RECOMMENDED' | 'OPTIONAL' | 'AFTER_ADMISSION';
-const doc = (type: string, label: string, requirement: Req) => ({ type, label, requirement });
-
-const CATEGORIES = [
-  {
-    code: 'PM_ORGANISATION',
-    label: 'Organisation (personne morale)',
-    description: "Association ou structure non lucrative intervenant dans le champ du handicap.",
-    isActive: true, // seule catégorie ouverte (décision D1)
-    sortOrder: 1,
-    requiredDocuments: [
-      doc('LEGAL_REGISTRATION', 'Récépissé ou document de régularité juridique', 'REQUIRED'),
-      doc('STATUTES', 'Statuts ou document équivalent', 'REQUIRED'),
-      doc('REPRESENTATIVE_ID', 'Pièce d’identité du représentant', 'REQUIRED'),
-      doc('HABILITATION_PROOF', 'Document établissant l’habilitation à représenter la structure', 'RECOMMENDED'),
-      doc('SIGNED_FORM', 'Bulletin d’adhésion signé', 'OPTIONAL'),
-      doc('PAYMENT_PROOF', 'Justificatif de paiement', 'AFTER_ADMISSION'),
-    ],
-  },
-  {
-    code: 'PP_DISABLED_PERSON',
-    label: 'Personne physique — personne handicapée',
-    isActive: false, // en attente de la décision A-02
-    sortOrder: 2,
-    requiredDocuments: [
-      doc('SIGNED_FORM', 'Bulletin signé', 'REQUIRED'),
-      doc('IDENTITY', 'Copie d’une pièce d’identité', 'RECOMMENDED'),
-      doc('PARENTAL_AUTHORIZATION', 'Autorisation parentale (mineur)', 'REQUIRED'),
-      doc('PAYMENT_PROOF', 'Justificatif de paiement', 'AFTER_ADMISSION'),
-    ],
-  },
-  {
-    code: 'PP_GUARDIAN',
-    label: 'Personne physique — parent, tuteur ou représentant',
-    isActive: false,
-    sortOrder: 3,
-    requiredDocuments: [
-      doc('SIGNED_FORM', 'Bulletin signé', 'REQUIRED'),
-      doc('IDENTITY', 'Copie d’une pièce d’identité', 'RECOMMENDED'),
-      doc('REPRESENTATION_PROOF', 'Justificatif de représentation ou de tutelle', 'RECOMMENDED'),
-      doc('PAYMENT_PROOF', 'Justificatif de paiement', 'AFTER_ADMISSION'),
-    ],
-  },
-  {
-    code: 'PP_RECOGNIZED_COMMITMENT',
-    label: 'Personne physique — engagement reconnu',
-    isActive: false,
-    sortOrder: 4,
-    requiredDocuments: [
-      doc('SIGNED_FORM', 'Bulletin signé', 'REQUIRED'),
-      doc('IDENTITY', 'Copie d’une pièce d’identité', 'RECOMMENDED'),
-      doc('PAYMENT_PROOF', 'Justificatif de paiement', 'AFTER_ADMISSION'),
-    ],
-  },
-  {
-    code: 'HONORARY',
-    label: 'Membre honoraire',
-    description: "Désigné par l'Assemblée Générale sur proposition du Conseil d'Administration.",
-    isActive: false,
-    sortOrder: 5,
-    requiredDocuments: [
-      doc('SUPPORTER_IDENTIFICATION', 'Coordonnées et identification du soutien', 'REQUIRED'),
-      doc('CONTRIBUTION_PRESENTATION', 'Présentation de la contribution désintéressée', 'RECOMMENDED'),
-    ],
-  },
+const DOMAINES = [
+    { slug: "droits-inclusion", titre: "Droits & Inclusion", icone: "scale" },
+    { slug: "emploi-entrepreneuriat", titre: "Emploi & Entrepreneuriat", icone: "briefcase" },
+    { slug: "education-formation", titre: "Éducation & Formation", icone: "graduation-cap" },
+    { slug: "sante-protection-sociale", titre: "Santé & Protection sociale", icone: "heart-pulse" },
+    { slug: "accessibilite", titre: "Accessibilité", icone: "accessibility" },
+    { slug: "numerique-innovation", titre: "Numérique & Innovation", icone: "laptop" },
+    { slug: "paix-cohesion-sociale", titre: "Paix & Cohésion sociale", icone: "handshake" },
+    { slug: "developpement-inclusif", titre: "Développement inclusif", icone: "sprout" },
 ];
 
-// Barème des droits et cotisations — Règlement intérieur 2026 (transitoire).
-const FEES = [
-  { code: 'ADHESION_PP', label: 'Adhésion personne physique', amountFcfa: 10000, periodicity: 'ONE_TIME' },
-  { code: 'ADHESION_PM', label: 'Adhésion personne morale', amountFcfa: 25000, periodicity: 'ONE_TIME' },
-  { code: 'CARD_ANNUAL', label: 'Carte annuelle', amountFcfa: 2000, periodicity: 'YEARLY' },
-  { code: 'DUES_UNEMPLOYED', label: 'Cotisation : sans emploi', amountFcfa: 1000, periodicity: 'MONTHLY' },
-  { code: 'DUES_LIBERAL', label: 'Cotisation : activité libérale', amountFcfa: 1500, periodicity: 'MONTHLY' },
-  { code: 'DUES_PUBLIC_ADMIN', label: 'Cotisation : administration publique ou assimilée', amountFcfa: 3000, periodicity: 'MONTHLY' },
-  { code: 'DUES_BOARD', label: 'Cotisation : CA ou Conseil de Surveillance', amountFcfa: 3000, periodicity: 'MONTHLY' },
-  { code: 'DUES_AFFILIATED_ORG', label: 'Cotisation : association / organisation affiliée', amountFcfa: 5000, periodicity: 'MONTHLY' },
-] as const;
+const EXPERTISES = [
+    { slug: "emploi-inclusif-rse-esg", titre: "Emploi Inclusif & RSE/ESG", icone: "briefcase" },
+    { slug: "accessibilite-audit", titre: "Accessibilité & Audit", icone: "accessibility" },
+    { slug: "accessibilite-numerique-innovation", titre: "Accessibilité numérique & Innovation", icone: "monitor-smartphone" },
+    { slug: "formation-certification", titre: "Formation & Certification", icone: "award" },
+    { slug: "gouvernance-projets", titre: "Gouvernance, projets & développement organisationnel", icone: "network" },
+    { slug: "sante-mentale-bien-etre", titre: "Santé mentale & bien-être", icone: "brain" },
+    { slug: "communication-accessible-langues", titre: "Communication accessible & langues", icone: "languages" },
+];
 
-// ──────────────────────────────── Fonctions ───────────────────────────────────
+const INDICATEURS = [
+    { code: "MEMBRES", libelle: "Membres", valeur: 50000, prefixe: "+", icone: "users", ordre: 1 },
+    { code: "DELEGATIONS", libelle: "Délégations statutaires", valeur: 45, icone: "map-pin", ordre: 2 },
+    { code: "ORGANISATIONS", libelle: "Organisations affiliées", valeur: 37, icone: "building-2", ordre: 3 },
+    { code: "ANNEE_CREATION", libelle: "Au service de l'inclusion depuis", valeur: 2011, icone: "calendar", ordre: 4 },
+];
 
-async function seedAccessControl() {
-  for (const code of ALL_PERMISSIONS) {
-    await prisma.permission.upsert({ where: { code }, update: {}, create: { code } });
-  }
-  const perms = await prisma.permission.findMany();
-  const permId = new Map(perms.map((p) => [p.code, p.id]));
-
-  for (const r of ROLES) {
-    const role = await prisma.role.upsert({
-      where: { code: r.code },
-      update: { label: r.label, scope: r.scope },
-      create: { code: r.code, label: r.label, scope: r.scope },
-    });
-    // Resynchronise les permissions du rôle avec la matrice du code source.
-    await prisma.rolePermission.deleteMany({ where: { roleId: role.id } });
-    await prisma.rolePermission.createMany({
-      data: r.permissions.map((c) => ({ roleId: role.id, permissionId: permId.get(c)! })),
-    });
-  }
-  console.log(`✔ ${ALL_PERMISSIONS.length} permissions, ${ROLES.length} rôles`);
-}
-
-async function seedMembershipConfig() {
-  for (const c of CATEGORIES) {
-    const data = {
-      label: c.label,
-      description: c.description ?? null,
-      isActive: c.isActive,
-      sortOrder: c.sortOrder,
-      requiredDocuments: c.requiredDocuments as unknown as Prisma.InputJsonValue,
-    };
-    await prisma.membershipCategory.upsert({ where: { code: c.code }, update: data, create: { code: c.code, ...data } });
-  }
-  for (const f of FEES) {
-    await prisma.feeSchedule.upsert({
-      where: { code: f.code },
-      update: { label: f.label, amountFcfa: f.amountFcfa, periodicity: f.periodicity },
-      create: { ...f },
-    });
-  }
-  console.log(`✔ ${CATEGORIES.length} catégories de demande (1 active), ${FEES.length} lignes de barème`);
-}
-
-async function upsertUser(email: string, firstName: string, lastName: string, password: string, jobTitle?: string) {
-  const passwordHash = await hashPassword(password);
-  return prisma.user.upsert({
-    where: { email: email.toLowerCase() },
-    update: {},
-    create: {
-      email: email.toLowerCase(), firstName, lastName, jobTitle, passwordHash,
-      status: 'ACTIVE', passwordChangedAt: new Date(),
+const PARAMETRES: Record<string, unknown> = {
+    organisation: {
+        nom: "CAPH-CI — Coordination des Associations de Personnes Handicapées de Côte d'Ivoire",
+        sigle: "CAPH-CI",
+        slogan: "Promouvoir les droits et l'inclusion des personnes handicapées en Côte d'Ivoire",
+        email: "contact@caphci.org",
+        adresse: "Abobo Sogefiha – Abidjan, Côte d'Ivoire",
     },
-  });
-}
-
-async function grantStaffRole(userId: string, roleCode: string) {
-  const role = await prisma.role.findUniqueOrThrow({ where: { code: roleCode } });
-  const exists = await prisma.userRole.findFirst({ where: { userId, roleId: role.id, delegationId: null } });
-  if (!exists) await prisma.userRole.create({ data: { userId, roleId: role.id } });
-}
-
-async function seedAdmin() {
-  const email = process.env.SEED_ADMIN_EMAIL || 'admin@caphci.local';
-  const password = process.env.SEED_ADMIN_PASSWORD || (DEMO ? DEMO_PASSWORD : '');
-  if (!password) {
-    throw new Error('SEED_ADMIN_PASSWORD est obligatoire (sauf en mode SEED_DEMO=true).');
-  }
-  if (!PASSWORD_REGEX.test(password)) {
-    throw new Error('SEED_ADMIN_PASSWORD ne respecte pas la politique (12 car., Maj, min, chiffre, spécial).');
-  }
-  const admin = await upsertUser(email, 'Administrateur', 'CAPH-CI', password, 'Administrateur général');
-  await grantStaffRole(admin.id, 'ADMIN');
-  console.log(`✔ Administrateur : ${email}`);
-}
-
-async function seedDemo() {
-  const regions = [
-    ['ABJ', "District autonome d'Abidjan"], ['AGT', 'Agnéby-Tiassa'], ['PRO', 'Poro'],
-    ['BEL', 'Bélier'], ['GBE', 'Gbêkê'], ['TON', 'Tonkpi'],
-  ];
-  const regionIds: Record<string, string> = {};
-  for (const [code, name] of regions) {
-    const r = await prisma.region.upsert({ where: { code }, update: {}, create: { code, name } });
-    regionIds[code] = r.id;
-    await prisma.delegation.upsert({
-      where: { name: `Délégation de ${name}` }, update: {},
-      create: { name: `Délégation de ${name}`, regionId: r.id },
-    });
-  }
-
-  const domains = [
-    ['INCLUSION_PLAIDOYER', 'Inclusion sociale et plaidoyer'],
-    ['AUTONOMIE_CITOYENNETE', 'Autonomie et participation citoyenne'],
-    ['EDUCATION', 'Éducation inclusive'],
-    ['EMPLOI', 'Emploi et employabilité'],
-    ['SANTE', 'Santé et réadaptation'],
-  ];
-  for (const [i, [code, label]] of domains.entries()) {
-    await prisma.domaineIntervention.upsert({ where: { code }, update: {}, create: { code, label, sortOrder: i } });
-  }
-  const disabilities = [
-    ['VISUAL', 'Handicap visuel'], ['HEARING', 'Handicap auditif'], ['MOTOR', 'Handicap moteur'],
-    ['INTELLECTUAL', 'Handicap intellectuel'], ['PSYCHOSOCIAL', 'Handicap psychosocial'], ['ALL', 'Tous types de handicap'],
-  ];
-  for (const [i, [code, label]] of disabilities.entries()) {
-    await prisma.typeHandicap.upsert({ where: { code }, update: {}, create: { code, label, sortOrder: i } });
-  }
-  const news = [['ACTIVITIES', 'Activités des OPH'], ['EVENTS', 'Événements'], ['RESOURCES', 'Ressources utiles']];
-  for (const [i, [code, label]] of news.entries()) {
-    await prisma.newsCategory.upsert({ where: { code }, update: {}, create: { code, label, sortOrder: i } });
-  }
-
-  // OPH fictive (domaine .example : jamais de vrais e-mails)
-  const delegation = await prisma.delegation.findUniqueOrThrow({ where: { name: 'Délégation de Agnéby-Tiassa' } });
-  const domain = await prisma.domaineIntervention.findUniqueOrThrow({ where: { code: 'INCLUSION_PLAIDOYER' } });
-  const disability = await prisma.typeHandicap.findUniqueOrThrow({ where: { code: 'ALL' } });
-  const org = await prisma.organization.upsert({
-    where: { name: 'Association Horizon Inclusif' },
-    update: {},
-    create: {
-      name: 'Association Horizon Inclusif', acronym: 'AHI', status: 'ACTIVE',
-      memberNumber: 'DEMO-0001', registeredAt: new Date(),
-      delegationId: delegation.id, regionId: regionIds['AGT'], commune: 'Plateau',
-      address: 'Plateau Indénié', postalAddress: 'Abidjan, Côte d’Ivoire',
-      email: 'horizoninclusif@horizon-inclusif.example',
-      publicEmail: 'contact@horizon-inclusif.example', publicPhone: '+225 27 00 00 00 00',
-      website: 'https://www.horizon-inclusif.example',
-      isListed: true, publicationConsentAt: new Date(),
-      fieldVisibility: { publicEmail: true, publicPhone: true, postalAddress: false, website: true },
-      domains: { connect: [{ id: domain.id }] },
-      typesHandicap: { connect: [{ id: disability.id }] },
+    // Section 20 du cahier : chaque formulaire est dirigé vers le service concerné.
+    routage_formulaires: {
+        contact: "contact@caphci.org",
+        adhesion: "adhesion@caphci.org",
+        espace_oph: "membres@caphci.org",
+        partenariat: "partenariat@caphci.org",
+        don: "dons@caphci.org",
+        formation: "formation@caphci.org",
+        devis: "devis@caphci.org",
+        support: "support@caphci.org",
     },
-  });
-
-  const members: [string, string, string, string, string][] = [
-    ['amari.lattro@horizon-inclusif.example', 'Amari', 'Lattro', 'OPH_PRESIDENT', 'Présidente'],
-    ['koffi.yao@horizon-inclusif.example', 'Koffi', 'Yao', 'OPH_CONTRIBUTOR', 'Chargé de communication'],
-    ['fatou.diallo@horizon-inclusif.example', 'Fatou', 'Diallo', 'OPH_VIEWER', 'Membre'],
-  ];
-  for (const [email, first, last, roleCode, job] of members) {
-    const u = await upsertUser(email, first, last, DEMO_PASSWORD, job);
-    const role = await prisma.role.findUniqueOrThrow({ where: { code: roleCode } });
-    await prisma.organizationMember.upsert({
-      where: { userId: u.id }, update: {},
-      create: { userId: u.id, organizationId: org.id, roleId: role.id },
-    });
-  }
-
-  const gest = await upsertUser('gestionnaire@caphci.local', 'Gestionnaire', 'Adhésions', DEMO_PASSWORD, 'Secrétariat permanent');
-  await grantStaffRole(gest.id, 'MEMBERSHIP_MANAGER');
-  await grantStaffRole(gest.id, 'DECISION_MAKER');
-  const com = await upsertUser('communication@caphci.local', 'Responsable', 'Communication', DEMO_PASSWORD, 'Responsable communication');
-  await grantStaffRole(com.id, 'COMMUNICATION_MANAGER');
-
-  console.log('✔ Données de démonstration (mot de passe de tous les comptes démo : ' + DEMO_PASSWORD + ')');
-}
+};
 
 async function main() {
-  await seedAccessControl();
-  await seedMembershipConfig();
-  await seedAdmin();
-  if (DEMO) await seedDemo();
-  else console.log('ℹ Mode production : aucune donnée de démonstration ajoutée.');
+    for (const [liste, libelles] of Object.entries(REFERENTIELS) as [ListeReferentiel, string[]][]) {
+        for (const [ordre, libelle] of libelles.entries()) {
+            await prisma.referentiel.upsert({
+                where: { liste_libelle: { liste, libelle } },
+                update: {},
+                create: { liste, libelle, ordre },
+            });
+        }
+    }
+
+    for (const [ordre, d] of DOMAINES.entries()) {
+        await prisma.domaineIntervention.upsert({ where: { slug: d.slug }, update: {}, create: { ...d, ordre } });
+    }
+
+    for (const [ordre, e] of EXPERTISES.entries()) {
+        await prisma.cabinetExpertise.upsert({ where: { slug: e.slug }, update: {}, create: { ...e, ordre } });
+    }
+
+    for (const i of INDICATEURS) {
+        await prisma.indicateur.upsert({ where: { code: i.code }, update: {}, create: i });
+    }
+
+    for (const [cle, valeur] of Object.entries(PARAMETRES)) {
+        await prisma.parametre.upsert({ where: { cle }, update: {}, create: { cle, valeur: valeur as object } });
+    }
+
+    const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+    const motDePasse = process.env.ADMIN_PASSWORD;
+    if (!email || !motDePasse) throw new Error("ADMIN_EMAIL et ADMIN_PASSWORD doivent être définis dans .env");
+
+    await prisma.user.upsert({
+        where: { email },
+        update: {},
+        create: {
+            email,
+            nom: "CAPH-CI",
+            prenoms: "Administrateur",
+            fonction: "Administrateur général",
+            role: Role.ADMINISTRATEUR_GENERAL,
+            motDePasse: await bcrypt.hash(motDePasse, 12),
+        },
+    });
+
+    console.log("Seed terminé.");
 }
 
 main()
-  .catch((e) => { console.error('✖ Échec du seed :', e.message); process.exit(1); })
-  .finally(() => prisma.$disconnect());
+    .catch((e) => {
+        console.error(e);
+        process.exit(1);
+    })
+    .finally(() => prisma.$disconnect());

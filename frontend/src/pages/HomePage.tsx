@@ -5,9 +5,9 @@ import { LinkButton } from '../ui/Button';
 
 export function HomePage() {
   usePageTitle('Accueil');
-  const { user, status, can } = useAuth();
+  const { user, status } = useAuth();
   const connected = !!user;
-  const base = user && !user.organizationId ? '/admin' : '/espace';
+  const base = '/espace';
 
   return (
     <>
@@ -17,7 +17,7 @@ export function HomePage() {
             <h1 id="titre-accueil">Les associations de personnes handicapées, réunies au même endroit</h1>
             <p className="hero__lead">
               {connected
-                ? `Bonjour ${user.firstName}. Retrouvez votre espace ${site.fullName} : communications, documents, opportunités et événements.`
+                ? `Bonjour ${user.prenoms}. Retrouvez votre espace ${site.fullName} : communications, documents, opportunités et événements.`
                 : `La ${site.fullName} accompagne ses organisations membres. Retrouvez ici votre espace, ou déposez votre demande d’adhésion.`}
             </p>
             {/* Pendant la vérification de la session, aucun bouton : on évite d'afficher « Se connecter » à quelqu'un déjà connecté. */}
@@ -50,9 +50,9 @@ export function HomePage() {
                 <h3 id="c-contenus">Les contenus de la CAPH-CI</h3>
                 <p>Documents, opportunités et rendez-vous mis à disposition des organisations.</p>
                 <div className="row">
-                  {can('document.read') && <LinkButton to={`${base}/documents`} variant="secondary">Documents</LinkButton>}
-                  {can('opportunity.read') && <LinkButton to={`${base}/opportunites`} variant="secondary">Opportunités</LinkButton>}
-                  {can('event.read') && <LinkButton to={`${base}/evenements`} variant="secondary">Événements</LinkButton>}
+                  {<LinkButton to={`${base}/documents`} variant="secondary">Documents</LinkButton>}
+                  {<LinkButton to={`${base}/opportunites`} variant="secondary">Opportunités</LinkButton>}
+                  {<LinkButton to={`${base}/evenements`} variant="secondary">Événements</LinkButton>}
                 </div>
               </section>
             </>
