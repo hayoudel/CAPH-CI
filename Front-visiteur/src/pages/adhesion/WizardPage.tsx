@@ -16,7 +16,7 @@ import { Button, LinkButton } from '../../ui/Button';
 import { Spinner } from '../../ui/Spinner';
 import { DocumentsStep, RecapStep, type Submitted } from './steps2';
 import { ActivitiesStep, ApplicantStep, FormCtx, type Values, FieldsStep } from './steps1';
-
+import PageHero from '../../components/PageHero';
 
 /** Valeurs de formulaire (à plat) à partir du dossier enregistré. */
 function toValues(v: MembershipRequestView): Values {
@@ -298,25 +298,61 @@ const abandon = useMutation({
   const rejected = view.data?.documents.filter((d) => d.status === 'REJECTED') ?? [];
   const toComplete = view.data?.status === 'TO_COMPLETE';
 
-  return (
-    <FormCtx.Provider value={ctx}>
-      <div className="container container--wide stack">
-        <div className="page-head">
-          <h1>Demande d’adhésion</h1>
-          <p>{reqs.data.category.label}. Les champs marqués d’une étoile (*) sont obligatoires.</p>
+  
+
+ return (
+  <FormCtx.Provider value={ctx}>
+    <>
+     <PageHero
+  title="Demande d’adhésion"
+  subtitle="Complétez les différentes étapes pour soumettre votre demande d’adhésion à la CAPH-CI."
+  breadcrumbs={[
+    { label: 'Adhérer' },
+    { label: 'Demande d’adhésion' },
+  ]}
+/>
+
+      <div className="wizard-page min-h-full bg-[#f3f5f4] px-4 py-8 sm:px-6 sm:py-10">
+        <div className="mx-auto w-full max-w-[1040px] space-y-6">
+        {/* Information sur la demande */}
+        <div className="rounded-md border border-slate-200 border-l-4 border-l-[#008b50] bg-white px-5 py-4 shadow-sm">
+          <p className="text-sm text-slate-700">
+            {reqs.data.category.label}. Les champs marqués d’une étoile (*)
+            sont obligatoires.
+          </p>
         </div>
 
+        {/* Progression des étapes */}
         <nav aria-label="Progression de la demande">
-          <p className="stepper__summary">Étape {step + 1} sur {STEPS.length} : {cur.short}</p>
-          <ol className="stepper">
+          <ol className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
             {STEPS.map((s, i) => {
-              const state = i < step ? 'done' : i === step ? 'current' : 'todo';
+              const state =
+                i < step ? 'done' : i === step ? 'current' : 'todo';
+
               return (
                 <li key={s.id}>
-                  <button type="button" className="stepper__btn" data-state={state} aria-current={i === step ? 'step' : undefined}
-                    disabled={state === 'todo' || save.isPending} onClick={() => state === 'done' && goTo(i)}>
-                    <span>Étape {i + 1}{state === 'done' && <span className="sr-only"> (terminée)</span>}</span>
-                    <span>{s.short}</span>
+                  <button
+                    type="button"
+                    className={`w-full border-t-[3px] pt-2 text-left transition-colors ${
+                      state === 'current'
+                        ? 'border-[#008b50] font-bold text-slate-900'
+                        : state === 'done'
+                          ? 'border-[#008b50] text-slate-700'
+                          : 'border-slate-200 text-slate-500'
+                    }`}
+                    aria-current={i === step ? 'step' : undefined}
+                    disabled={state === 'todo' || save.isPending}
+                    onClick={() => state === 'done' && goTo(i)}
+                  >
+                    <span className="block text-xs">
+                      Étape {i + 1}
+                      {state === 'done' && (
+                        <span className="sr-only"> (terminée)</span>
+                      )}
+                    </span>
+                    <span className="mt-1 block text-sm">
+                      {s.short}
+                    </span>
                   </button>
                 </li>
               );
@@ -324,64 +360,236 @@ const abandon = useMutation({
           </ol>
         </nav>
 
+        {/* Code de suivi */}
         {newCode && (
-          <section className="panel panel--soft" aria-labelledby="code-titre">
-            <h2 id="code-titre" className="panel__title">Conservez votre code de suivi</h2>
-            <p>Votre demande est commencée. Ce code personnel est aussi envoyé par e-mail : il permet de reprendre et de suivre votre dossier.</p>
-            <p className="code-box" tabIndex={0}>{newCode}</p>
-            <Button variant="secondary" onClick={() => setNewCode(null)}>J’ai noté mon code</Button>
+          <section
+            className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm"
+            aria-labelledby="code-titre"
+          >
+            <h2 id="code-titre" className="font-bold text-[#005b36]">
+              Conservez votre code de suivi
+            </h2>
+            <p className="mt-2 text-sm text-slate-600">
+              Votre demande est commencée. Ce code personnel est aussi envoyé
+              par e-mail : il permet de reprendre et de suivre votre dossier.
+            </p>
+            <p className="code-box mt-3" tabIndex={0}>{newCode}</p>
+            <Button variant="secondary" onClick={() => setNewCode(null)}>
+              J’ai noté mon code
+            </Button>
           </section>
         )}
-        {toComplete && <Alert kind="info" title="Des compléments sont demandés">Corrigez ou ajoutez ce que la CAPH-CI a demandé, puis déposez de nouveau votre dossier à la dernière étape.</Alert>}
-        {rejected.length > 0 && <Alert kind="error" title="Des pièces sont à remplacer">{rejected.map((d) => `${d.label}${d.reviewNote ? ` : ${d.reviewNote}` : ''}`).join(' — ')}</Alert>}
 
-        <section className="panel" aria-labelledby="titre-etape" ref={formRef as never}>
-          <h2 id="titre-etape" className="panel__title" tabIndex={-1} ref={heading}>Étape {step + 1} sur {STEPS.length} : {cur.title}</h2>
-          {banner && <Alert ref={bannerRef} kind={banner.kind} title={banner.title}>{banner.text}</Alert>}
+        {toComplete && (
+          <Alert kind="info" title="Des compléments sont demandés">
+            Corrigez ou ajoutez ce que la CAPH-CI a demandé, puis déposez de
+            nouveau votre dossier à la dernière étape.
+          </Alert>
+        )}
 
-          {cur.id === 'demandeur' && <ApplicantStep locked={!!draft} />}
-          {cur.id === 'organisation' && <FieldsStep paths={STEP_FIELDS.organisation} hints={{ 'organization.legalReference': 'Le numéro figurant sur votre récépissé de déclaration.', 'organization.name': 'Exactement comme sur vos statuts.' }} />}
-          {cur.id === 'activites' && <ActivitiesStep />}
-          {cur.id === 'representant' && <FieldsStep paths={STEP_FIELDS.representant} intro="La personne habilitée à engager votre organisation auprès de la CAPH-CI." />}
-          {cur.id === 'responsables' && <FieldsStep paths={STEP_FIELDS.responsables} sections={{ secretaryGeneral: 'Secrétaire général', treasurer: 'Trésorier ou responsable financier' }} />}
-          {cur.id === 'pieces' && draft && view.data && <DocumentsStep draft={draft} view={view.data} onChanged={(v) => qc.setQueryData(['request', draft.id], v)} />}
-          {cur.id === 'recapitulatif' && draft && view.data && reqs.data && (
-            <RecapStep draft={draft} view={view.data} reqs={reqs.data} onGoTo={goTo} onSubmitted={(s) => { clearDraft(); setSubmitted(s); window.scrollTo?.({ top: 0 }); }} />
+        {rejected.length > 0 && (
+          <Alert kind="error" title="Des pièces sont à remplacer">
+            {rejected.map((d) =>
+              `${d.label}${d.reviewNote ? ` : ${d.reviewNote}` : ''}`
+            ).join(' — ')}
+          </Alert>
+        )}
+
+        {/* Formulaire de l'étape actuelle */}
+        <section
+          className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm sm:p-7 lg:p-8"
+          aria-labelledby="titre-etape"
+          ref={formRef as never}
+        >
+          <h2
+            id="titre-etape"
+            className="mb-2 border-l-[4px] border-[#f56600] pl-3 text-xl font-bold text-[#005b36] sm:text-2xl"
+            tabIndex={-1}
+            ref={heading}
+          >
+            Étape {step + 1} sur {STEPS.length} : {cur.title}
+          </h2>
+
+          
+
+          {banner && (
+            <Alert
+              ref={bannerRef}
+              kind={banner.kind}
+              title={banner.title}
+            >
+              {banner.text}
+            </Alert>
           )}
 
+          {cur.id === 'demandeur' && <ApplicantStep locked={!!draft} />}
+
+          {cur.id === 'organisation' && (
+            <FieldsStep
+              paths={STEP_FIELDS.organisation}
+              hints={{
+                'organization.legalReference':
+                  'Le numéro figurant sur votre récépissé de déclaration.',
+                'organization.name':
+                  'Exactement comme sur vos statuts.',
+              }}
+            />
+          )}
+
+          {cur.id === 'activites' && <ActivitiesStep />}
+
+          {cur.id === 'representant' && (
+            <FieldsStep
+              paths={STEP_FIELDS.representant}
+              intro="La personne habilitée à engager votre organisation auprès de la CAPH-CI."
+            />
+          )}
+
+          {cur.id === 'responsables' && (
+            <FieldsStep
+              paths={STEP_FIELDS.responsables}
+              sections={{
+                secretaryGeneral: 'Secrétaire général',
+                treasurer: 'Trésorier ou responsable financier',
+              }}
+            />
+          )}
+
+          {cur.id === 'pieces' && draft && view.data && (
+            <DocumentsStep
+              draft={draft}
+              view={view.data}
+              onChanged={(v) => qc.setQueryData(['request', draft.id], v)}
+            />
+          )}
+
+          {cur.id === 'recapitulatif' && draft && view.data && reqs.data && (
+            <RecapStep
+              draft={draft}
+              view={view.data}
+              reqs={reqs.data}
+              onGoTo={goTo}
+              onSubmitted={(s) => {
+                clearDraft();
+                setSubmitted(s);
+                window.scrollTo?.({ top: 0 });
+              }}
+            />
+          )}
+
+          {/* Navigation */}
           {!isLast && (
-            <div className="wizard-nav">
-              <div className="wizard-nav__main">
-                {step > 0 && <Button variant="secondary" onClick={() => goTo(step - 1)} disabled={save.isPending}>Retour</Button>}
-                {cur.id !== 'pieces' && <Button variant="ghost" onClick={() => saveAndGo()} loading={save.isPending && save.variables === step}>Enregistrer sans continuer</Button>}
+            <div className="mt-8 flex flex-col-reverse gap-4 border-t border-slate-100 pt-5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-wrap items-center gap-3">
+                {step > 0 && (
+                  <Button
+                    variant="secondary"
+                    onClick={() => goTo(step - 1)}
+                    disabled={save.isPending}
+                  >
+                    Retour
+                  </Button>
+                )}
+
+                {cur.id !== 'pieces' && (
+                  <Button
+                    variant="ghost"
+                    onClick={() => saveAndGo()}
+                    loading={save.isPending && save.variables === step}
+                  >
+                    Enregistrer sans continuer
+                  </Button>
+                )}
               </div>
-              <Button onClick={() => (cur.id === 'pieces' ? goTo(step + 1) : saveAndGo(step + 1))} loading={save.isPending}>
-                {cur.id === 'pieces' ? 'Continuer' : cur.id === 'demandeur' && !draft ? 'Commencer ma demande' : 'Enregistrer et continuer'}
+
+              <Button
+                onClick={() =>
+                  cur.id === 'pieces'
+                    ? goTo(step + 1)
+                    : saveAndGo(step + 1)
+                }
+                loading={save.isPending}
+              >
+                {cur.id === 'pieces'
+                  ? 'Continuer'
+                  : cur.id === 'demandeur' && !draft
+                    ? 'Commencer ma demande'
+                    : 'Enregistrer et continuer'}
               </Button>
             </div>
           )}
-          {isLast && step > 0 && <div className="wizard-nav"><Button variant="secondary" onClick={() => goTo(step - 1)}>Retour</Button></div>}
+
+          {isLast && step > 0 && (
+            <div className="mt-8 border-t border-slate-100 pt-5">
+              <Button
+                variant="secondary"
+                onClick={() => goTo(step - 1)}
+              >
+                Retour
+              </Button>
+            </div>
+          )}
         </section>
 
+        {/* Retour à l'adhésion */}
+        <div className="pb-2">
+          <Link
+            to="/adherer"
+            className="inline-flex font-semibold text-sm text-[#d94f00] hover:text-[#a63d00] hover:underline"
+          >
+            Retour à la page d’adhésion
+          </Link>
+        </div>
+
+        {/* Abandon du dossier */}
         {draft && (
           <section aria-label="Abandonner la demande">
-            {!confirmAbandon
-              ? <Button variant="ghost" onClick={() => setConfirmAbandon(true)}>Abandonner cette demande</Button>
-              : (
-                <div className="confirm" role="group" aria-label="Confirmer l’abandon">
-                  <p><strong>Abandonner cette demande ?</strong> Ce que vous avez saisi sera effacé.</p>
-                  <div className="row">
-                    <Button variant="danger" loading={abandon.isPending} onClick={() => abandon.mutate()}>Oui, abandonner</Button>
-                    <Button variant="secondary" onClick={() => setConfirmAbandon(false)}>Non, continuer</Button>
-                  </div>
+            {!confirmAbandon ? (
+              <Button
+                variant="ghost"
+                onClick={() => setConfirmAbandon(true)}
+              >
+                Abandonner cette demande
+              </Button>
+            ) : (
+              <div
+                className="rounded-lg border border-red-200 bg-white p-5"
+                role="group"
+                aria-label="Confirmer l’abandon"
+              >
+                <p>
+                  <strong>Abandonner cette demande ?</strong> Ce que vous avez
+                  saisi sera effacé.
+                </p>
+                <div className="mt-4 flex flex-wrap gap-3">
+                  <Button
+                    variant="danger"
+                    loading={abandon.isPending}
+                    onClick={() => abandon.mutate()}
+                  >
+                    Oui, abandonner
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    onClick={() => setConfirmAbandon(false)}
+                  >
+                    Non, continuer
+                  </Button>
                 </div>
-              )}
+              </div>
+            )}
           </section>
         )}
-        <p><Link to="/adherer">Retour à la page d’adhésion</Link></p>
+           </div>
       </div>
-    </FormCtx.Provider>
-  );
+    </>
+  </FormCtx.Provider>
+);
+
+
+
+
+
 }
 
 function SubmittedView({ done }: { done: Submitted }) {

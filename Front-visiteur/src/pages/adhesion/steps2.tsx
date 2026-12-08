@@ -97,7 +97,8 @@ export function DocumentsStep({ draft, view, onChanged }: { draft: Draft; view: 
       <p className="muted">Ajoutez vos justificatifs au format PDF, JPG ou PNG (10 Mo au maximum par fichier, 3 fichiers par pièce). Une photo prise avec un téléphone convient si elle est lisible.</p>
       {msg && <Alert kind={msg.kind} title={msg.kind === 'error' ? 'Ajout impossible' : 'Fait'}>{msg.text}</Alert>}
       <div>
-        {asked.map((s) => {
+      <div className="documents-grid">
+  {asked.map((s) => {
           const files = view.documents.filter((d) => d.type === s.type);
           const id = `file-${s.type}`;
           return (
@@ -127,6 +128,7 @@ export function DocumentsStep({ draft, view, onChanged }: { draft: Draft; view: 
       {view.completeness.missingDocuments.length > 0 && (
         <p className="item__meta">Pièces obligatoires encore manquantes : {view.completeness.missingDocuments.map((d) => d.label).join(' ; ')}. Vous pourrez continuer et les ajouter avant de déposer.</p>
       )}
+      </div>
     </>
   );
 }
@@ -255,17 +257,35 @@ const submit = useMutation<{ reference: string }, Error>({
         </Alert>
       )}
 
-      {blocks.map((b) => (
-        <section key={b.title} className="recap" aria-labelledby={`r-${b.step}`} style={{ marginBottom: 'var(--space-5)' }}>
-          <div className="row" style={{ justifyContent: 'space-between' }}>
-            <h3 id={`r-${b.step}`} style={{ margin: 0 }}>{b.title}</h3>
-            <Button variant="secondary" onClick={() => onGoTo(b.step)} aria-label={`Modifier : ${b.title}`}>Modifier</Button>
+    <div className="recap-grid">
+  {blocks.map((b) => (
+    <section
+      key={b.title}
+      className="recap"
+      aria-labelledby={`r-${b.step}`}
+    >
+      <div className="row" style={{ justifyContent: 'space-between' }}>
+        <h3 id={`r-${b.step}`} style={{ margin: 0 }}>{b.title}</h3>
+        <Button
+          variant="secondary"
+          onClick={() => onGoTo(b.step)}
+          aria-label={`Modifier : ${b.title}`}
+        >
+          Modifier
+        </Button>
+      </div>
+
+      <dl className="dl" style={{ marginTop: 'var(--space-3)' }}>
+        {b.rows.map(([k, v]) => (
+          <div key={k} style={{ display: 'contents' }}>
+            <dt>{k}</dt>
+            <dd>{v || <span className="item__meta">Non renseigné</span>}</dd>
           </div>
-          <dl className="dl" style={{ marginTop: 'var(--space-3)' }}>
-            {b.rows.map(([k, v]) => <div key={k} style={{ display: 'contents' }}><dt>{k}</dt><dd>{v || <span className="item__meta">Non renseigné</span>}</dd></div>)}
-          </dl>
-        </section>
-      ))}
+        ))}
+      </dl>
+    </section>
+  ))}
+</div>
 
       <section aria-labelledby="decl" className="panel panel--soft">
         <h3 id="decl">Déclarations</h3>

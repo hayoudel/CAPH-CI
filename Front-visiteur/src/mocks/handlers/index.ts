@@ -146,13 +146,4 @@ http.get(`${BASE}/forms/partnership/status/:reference`, async ({ params }) => {
   formHandler('funding-interest', 'funding-interest', fundingSchema),
   formHandler('donation-interest', 'donation-interest', donationSchema),
 
-  http.post(`${BASE}/auth/login`, async ({ request }) => {
-    await delay(LATENCY);
-    const body = await request.json().catch(() => null);
-    const parsed = loginSchema.safeParse(body);
-    if (!parsed.success) return HttpResponse.json({ message: 'Identifiants invalides.' }, { status: 422 });
-    // Prototype : aucun compte réel. Session fictive, sans jeton ni donnée conservée.
-    return HttpResponse.json({ authenticated: true, prototype: true, displayName: 'Membre (prototype)' });
-  }),
-  http.post(`${BASE}/auth/logout`, async () => { await delay(LATENCY); return HttpResponse.json({ ok: true }); }),
 ];

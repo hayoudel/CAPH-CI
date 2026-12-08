@@ -55,11 +55,15 @@ export function ApplicantStep({ locked }: { locked: boolean }) {
   return (
     <>
       <p className="muted">La personne qui remplit cette demande. Elle recevra le code de suivi et les messages de la CAPH-CI.</p>
-      <RadioGroup legend="Type de demande" value={str(values.requestType) || 'FIRST'} onChange={(v) => set('requestType', v)}
-        options={[
-          { value: 'FIRST', label: 'Première adhésion', hint: 'Votre organisation n’est pas encore membre de la CAPH-CI.' },
-          { value: 'RENEWAL', label: 'Renouvellement', hint: 'Votre organisation est déjà membre.' },
-        ]} />
+      <RadioGroup legend="Type de demande"
+  value={str(values.requestType) || 'FIRST'}
+  onChange={(v) => set('requestType', v)}
+  options={[
+    { value: 'FIRST', label: 'Première adhésion', hint: 'Votre organisation n’est pas encore membre de la CAPH-CI.' },
+    { value: 'RENEWAL', label: 'Renouvellement', hint: 'Votre organisation est déjà membre.' },
+  ]} />
+
+        
       {renewal && <TextField label="Numéro de membre actuel" required value={str(values.existingMemberNumber)} error={errors.existingMemberNumber} hint="Exemple : OPH-0042" onChange={(e) => set('existingMemberNumber', e.target.value)} />}
       <div className="form-grid">
         <TextField label="Nom et prénom" required autoComplete="name" value={str(values.applicantName)} error={errors.applicantName} onChange={(e) => set('applicantName', e.target.value)} />

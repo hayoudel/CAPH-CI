@@ -123,58 +123,60 @@ export default function LoginPage() {
     return <Navigate to={from ?? homePathFor(user)} replace />;
   }
 
-  async function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
 
-    const next: typeof errors = {};
+async function submit(e: FormEvent<HTMLFormElement>) {
+  e.preventDefault();
+  console.log('1. Formulaire soumis');
 
-    if (!email.trim()) {
-      next.email = 'Saisissez votre adresse e-mail.';
-    } else if (!EMAIL.test(email.trim())) {
-      next.email = 'Cette adresse e-mail n’est pas valide.';
-    }
+  const next: typeof errors = {};
 
-    if (!password) {
-      next.password = 'Saisissez votre mot de passe.';
-    }
+  if (!email.trim()) next.email = 'Saisissez votre adresse e-mail.';
+  else if (!EMAIL.test(email.trim())) next.email = 'Adresse e-mail invalide.';
 
-    setErrors(next);
-    setFormError(null);
+  if (!password) next.password = 'Saisissez votre mot de passe.';
 
-    if (next.email) {
-      emailRef.current?.focus();
-      return;
-    }
+  setErrors(next);
+  setFormError(null);
 
-    if (next.password) {
-      passwordRef.current?.focus();
-      return;
-    }
-
-    setBusy(true);
-
-    try {
-      const connectedUser = await login(
-        {
-          email: email.trim(),
-          password,
-        },
-        remember,
-      );
-
-      navigate(from ?? homePathFor(connectedUser), {
-        replace: true,
-      });
-    } catch (err) {
-      setFormError(
-        err instanceof ApiError
-          ? err.message
-          : 'Connexion impossible pour le moment. Réessayez.',
-      );
-
-      setBusy(false);
-    }
+  if (next.email) {
+    emailRef.current?.focus();
+    return;
   }
+
+  if (next.password) {
+    passwordRef.current?.focus();
+    return;
+  }
+
+  setBusy(true);
+
+  try {
+    console.log('2. Appel de login()');
+
+    const connectedUser = await login(
+      { email: email.trim(), password },
+      remember,
+    );
+
+    console.log('3. Authentification réussie :', connectedUser);
+
+    console.log('4. Redirection vers A');
+
+    window.location.href = 'http://localhost:5173/admin';
+
+  } catch (err) {
+    console.error('Échec de connexion :', err);
+
+    setFormError(
+      err instanceof ApiError
+        ? err.message
+        : 'Connexion impossible pour le moment. Réessayez.',
+    );
+
+    setBusy(false);
+  }
+}
+
 
   return (
     <>
@@ -194,7 +196,7 @@ export default function LoginPage() {
         </Alert>
       )}
 
-      <form onSubmit={submit} noValidate>
+     <form onSubmit={submit} noValidate>
         <TextField
           ref={emailRef}
           label="Adresse e-mail"
@@ -237,6 +239,7 @@ export default function LoginPage() {
           Pas encore membre ?
         </Link>
       </div>
+     
     </>
   );
 }

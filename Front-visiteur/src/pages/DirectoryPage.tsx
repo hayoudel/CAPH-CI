@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api';
-
+import PageHero from '../components/PageHero';
 
 import { usePageTitle } from '../lib/usePageTitle';
 import { Alert } from '../ui/Alert';
@@ -41,48 +41,129 @@ export function DirectoryPage() {
   const pages = list.data?.meta.totalPages ?? 1;
   const hasFilter = ['q', 'regionId', 'domainId', 'typeHandicapId'].some((k) => params.get(k));
 
-  return (
-    <div className="container stack">
-      <div className="page-head">
-        <h1>Annuaire des organisations</h1>
-        <p>Les organisations de personnes handicapées membres de la CAPH-CI qui ont choisi d’apparaître ici.</p>
+return (
+  <div className="directory-page">
+    <PageHero
+      title="Annuaire des organisations"
+      subtitle="Découvrez les organisations membres de la CAPH-CI présentes sur le territoire."
+      breadcrumbs={[
+        { label: 'Adhérer', page: 'adhesion' },
+        { label: 'Annuaire' },
+      ]}
+    />
+
+    <div className="directory-content">
+      <div className="directory-notice">
+        Les organisations de personnes handicapées membres de la CAPH-CI
+        qui ont choisi d’apparaître ici.
       </div>
 
-      <form className="panel" role="search" aria-label="Rechercher une organisation" onSubmit={submit}>
-        <div className="filters">
-          <TextField label="Nom ou sigle" type="search" value={text} onChange={(e) => setText(e.target.value)} />
-          <SelectField label="Région" value={params.get('regionId') ?? ''} placeholder="Toutes les régions"
-            options={(filters.data?.regions ?? []).map((r) => ({ value: r.id, label: r.name }))} onChange={(e) => setParam('regionId', e.target.value)} />
-          <SelectField label="Domaine d’intervention" value={params.get('domainId') ?? ''} placeholder="Tous les domaines"
-            options={(filters.data?.domains ?? []).map((r) => ({ value: r.id, label: r.label }))} onChange={(e) => setParam('domainId', e.target.value)} />
-          <SelectField label="Type de handicap" value={params.get('typeHandicapId') ?? ''} placeholder="Tous les types"
-            options={(filters.data?.typesHandicap ?? []).map((r) => ({ value: r.id, label: r.label }))} onChange={(e) => setParam('typeHandicapId', e.target.value)} />
+      <form
+        className="directory-filters"
+        role="search"
+        aria-label="Rechercher une organisation"
+        onSubmit={submit}
+      >
+        <div className="directory-filter-grid">
+          <TextField
+            label="Nom ou sigle"
+            type="search"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+
+          <SelectField
+            label="Région"
+            value={params.get('regionId') ?? ''}
+            placeholder="Toutes les régions"
+            options={(filters.data?.regions ?? []).map((r) => ({
+              value: r.id,
+              label: r.name,
+            }))}
+            onChange={(e) => setParam('regionId', e.target.value)}
+          />
+
+          <SelectField
+            label="Domaine d’intervention"
+            value={params.get('domainId') ?? ''}
+            placeholder="Tous les domaines"
+            options={(filters.data?.domains ?? []).map((r) => ({
+              value: r.id,
+              label: r.label,
+            }))}
+            onChange={(e) => setParam('domainId', e.target.value)}
+          />
+
+          <SelectField
+            label="Type de handicap"
+            value={params.get('typeHandicapId') ?? ''}
+            placeholder="Tous les types"
+            options={(filters.data?.typesHandicap ?? []).map((r) => ({
+              value: r.id,
+              label: r.label,
+            }))}
+            onChange={(e) => setParam('typeHandicapId', e.target.value)}
+          />
         </div>
-        <div className="row row--end">
-          {hasFilter && <Button variant="secondary" onClick={reset}>Effacer la recherche</Button>}
+
+        <div className="directory-filter-actions">
+          {hasFilter && (
+            <Button variant="secondary" onClick={reset}>
+              Effacer la recherche
+            </Button>
+          )}
           <Button type="submit">Rechercher</Button>
         </div>
       </form>
 
-      <div aria-live="polite">
+      <div className="directory-status" aria-live="polite">
         {list.isLoading && <Spinner />}
-        {list.isError && <Alert kind="error" title="Chargement impossible">{list.error.message}</Alert>}
-        {list.data && <p><strong>{total}</strong> {total > 1 ? 'organisations trouvées' : 'organisation trouvée'}</p>}
+
+        {list.isError && (
+          <Alert kind="error" title="Chargement impossible">
+            {list.error.message}
+          </Alert>
+        )}
+
+        {list.data && (
+          <p>
+            <strong>{total}</strong>{' '}
+            {total > 1 ? 'organisations trouvées' : 'organisation trouvée'}
+          </p>
+        )}
       </div>
 
       {list.data && total === 0 && (
-        <p className="empty">{hasFilter ? 'Aucune organisation ne correspond à votre recherche. Essayez avec moins de critères.' : 'Aucune organisation n’est encore publiée dans l’annuaire.'}</p>
+        <div className="directory-empty">
+          {hasFilter
+            ? 'Aucune organisation ne correspond à votre recherche. Essayez avec moins de critères.'
+            : 'Aucune organisation n’est encore publiée dans l’annuaire.'}
+        </div>
       )}
+
       {list.data && total > 0 && (
-        <ul className="card-grid">
+        <ul className="directory-card-grid">
           {list.data.data.map((o) => (
             <li key={o.id}>
-              <Link className="card-link" to={`/annuaire/${o.id}`}>
-                <article className="panel">
-                  <h2 className="panel__title">{o.name}</h2>
-                  {o.acronym && <p className="item__meta">{o.acronym}</p>}
-                  <p style={{ margin: 0 }}>{[o.commune, o.region?.name].filter(Boolean).join(', ') || 'Lieu non précisé'}</p>
-                  {o.domains.length > 0 && <p className="item__meta" style={{ marginTop: 'var(--space-2)' }}>{o.domains.map((d) => d.label).join(' · ')}</p>}
+              <Link className="directory-card-link" to={`/annuaire/${o.id}`}>
+                <article className="directory-card">
+                  <h2>{o.name}</h2>
+
+                  {o.acronym && (
+                    <p className="directory-card-acronym">{o.acronym}</p>
+                  )}
+
+                  <p>
+                    {[o.commune, o.region?.name]
+                      .filter(Boolean)
+                      .join(', ') || 'Lieu non précisé'}
+                  </p>
+
+                  {o.domains.length > 0 && (
+                    <p className="directory-card-domains">
+                      {o.domains.map((d) => d.label).join(' · ')}
+                    </p>
+                  )}
                 </article>
               </Link>
             </li>
@@ -91,14 +172,36 @@ export function DirectoryPage() {
       )}
 
       {pages > 1 && (
-        <nav className="pager" aria-label="Pagination">
-          <Button variant="secondary" disabled={page <= 1} onClick={() => setParam('page', String(page - 1))}>Page précédente</Button>
+        <nav className="directory-pager" aria-label="Pagination">
+          <Button
+            variant="secondary"
+            disabled={page <= 1}
+            onClick={() => setParam('page', String(page - 1))}
+          >
+            Page précédente
+          </Button>
+
           <span>Page {page} sur {pages}</span>
-          <Button variant="secondary" disabled={page >= pages} onClick={() => setParam('page', String(page + 1))}>Page suivante</Button>
+
+          <Button
+            variant="secondary"
+            disabled={page >= pages}
+            onClick={() => setParam('page', String(page + 1))}
+          >
+            Page suivante
+          </Button>
         </nav>
       )}
+
+      <div className="directory-back">
+        <LinkButton to="/adherer" variant="secondary">
+          Retour à la page d’adhésion
+        </LinkButton>
+      </div>
     </div>
-  );
+  </div>
+);
+
 }
 
 export function DirectoryDetailPage() {

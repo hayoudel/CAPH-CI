@@ -54,7 +54,7 @@ const navGroups: NavGroup[] = [
 const navGroupsSecondary: NavGroup[] = [];
 
 const ophMenuItems = [
-  { icon: '🔐', label: 'Se connecter', page: 'members' as PageName },
+  { icon: '🔐', label: 'Se connecter', page: 'connexion' as PageName },
   { icon: '📋', label: 'Accéder à mon espace', page: 'members' as PageName },
 ];
 
@@ -90,6 +90,7 @@ partner: 'partenaire',
   adhesion: 'home',
   'adhesion-form': 'home',
   'adhesion-confirm': 'home',
+  connexion:'connexion'
 };
 
 function activeGroup(current: PageName): string {
@@ -196,7 +197,6 @@ function OphDropdown({ isOpen, onOpen, onClose }: { isOpen: boolean; onOpen: () 
         aria-expanded={isOpen}
         className="flex items-center gap-1.5 px-3 py-2 rounded-full text-sm font-bold min-h-11 bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors border border-slate-200 whitespace-nowrap cursor-pointer"
       >
-        <span aria-hidden="true">🔑</span>
         Espace membres
         <svg className={`w-3 h-3 transition-transform ${isOpen ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M19 9l-7 7-7-7" />

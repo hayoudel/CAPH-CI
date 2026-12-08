@@ -2,7 +2,7 @@
 import type { SessionResponse } from '../types';
 
 export const API_BASE_URL: string = (
-  import.meta.env.VITE_API_BASE_URLS ?? '/api/v1'
+  import.meta.env.VITE_API_BASE_URL ?? '/api/v1'
 ).replace(/\/$/, '');
 
 export interface FieldError {

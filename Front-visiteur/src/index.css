@@ -1202,3 +1202,898 @@ main [aria-invalid='true'] {
   border-color: #D94F00;
   color: #A63D00;
 }
+
+/* =========================================
+   ANNUAIRE DES ORGANISATIONS - CAPH-CI
+========================================= */
+
+.directory-page {
+  width: 100%;
+  background: #f3f5f4;
+  min-height: 100%;
+}
+
+.directory-content {
+  width: min(100% - 40px, 1120px);
+  margin: 0 auto;
+  padding: 28px 0 48px;
+}
+
+/* Message d'information */
+.directory-notice {
+  background: #fff;
+  border: 1px solid #e1e7e3;
+  border-left: 3px solid #00834b;
+  border-radius: 6px;
+  padding: 17px 20px;
+  margin-bottom: 18px;
+  color: #414a44;
+  font-size: 0.85rem;
+  line-height: 1.6;
+}
+
+/* Formulaire des filtres */
+.directory-filters {
+  background: #fff;
+  border: 1px solid #e0e6e2;
+  border-radius: 7px;
+  padding: 22px;
+  box-shadow: 0 2px 6px rgba(20, 50, 35, 0.04);
+}
+
+.directory-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  align-items: end;
+}
+
+/* Champs */
+.directory-filter-grid input,
+.directory-filter-grid select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  border: 1px solid #c6cec9;
+  border-radius: 5px;
+  padding: 9px 11px;
+  background: #fff;
+  font-size: 0.85rem;
+}
+
+.directory-filter-grid input:focus,
+.directory-filter-grid select:focus {
+  outline: 2px solid #f56600;
+  outline-offset: 1px;
+  border-color: #f56600;
+}
+
+/* Actions */
+.directory-filter-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.directory-filter-actions button:not(:disabled) {
+  min-height: 42px;
+}
+
+.directory-filter-actions button[type="submit"] {
+  background: #f56600;
+  color: #fff;
+  border: 1px solid #f56600;
+  border-radius: 6px;
+  padding: 9px 20px;
+  font-weight: 700;
+}
+
+.directory-filter-actions button[type="submit"]:hover {
+  background: #d94f00;
+  border-color: #d94f00;
+}
+
+/* Nombre de résultats */
+.directory-status {
+  margin: 18px 0 12px;
+  color: #333a36;
+  font-size: 0.85rem;
+}
+
+.directory-status p {
+  margin: 0;
+}
+
+.directory-status strong {
+  color: #1a1a1a;
+}
+
+/* Aucun résultat */
+.directory-empty {
+  color: #66716b;
+  font-size: 0.88rem;
+  padding: 12px 0;
+}
+
+/* Cartes des organisations */
+.directory-card-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  list-style: none;
+  padding: 0;
+  margin: 18px 0;
+}
+
+.directory-card-link {
+  display: block;
+  height: 100%;
+}
+
+.directory-card {
+  height: 100%;
+  background: #fff;
+  border: 1px solid #e0e6e2;
+  border-radius: 7px;
+  padding: 22px;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.directory-card-link:hover .directory-card {
+  border-color: #f56600;
+  box-shadow: 0 4px 12px rgba(20, 50, 35, 0.08);
+}
+
+.directory-card h2 {
+  color: #005b36;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+.directory-card p {
+  color: #414a44;
+  font-size: 0.88rem;
+  margin: 0;
+}
+
+.directory-card .directory-card-acronym {
+  color: #66716b;
+  margin-bottom: 8px;
+}
+
+.directory-card .directory-card-domains {
+  color: #66716b;
+  font-size: 0.8rem;
+  margin-top: 12px;
+}
+
+/* Pagination */
+.directory-pager {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin: 28px 0;
+  font-size: 0.85rem;
+}
+
+/* Retour */
+.directory-back {
+  margin-top: 22px;
+}
+
+.directory-back a.btn--secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 18px;
+  min-height: 42px;
+  background: #fff;
+  color: #d94f00;
+  border: 1px solid #f56600;
+  border-radius: 6px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.directory-back a.btn--secondary:hover {
+  background: #fff4e8;
+  border-color: #d94f00;
+}
+
+/* Tablette */
+@media (max-width: 900px) {
+  .directory-filter-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .directory-card-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Mobile */
+@media (max-width: 600px) {
+  .directory-content {
+    width: calc(100% - 28px);
+    padding: 20px 0 36px;
+  }
+
+  .directory-filters {
+    padding: 16px;
+  }
+
+  .directory-filter-grid,
+  .directory-card-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .directory-filter-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .directory-filter-actions button {
+    width: 100%;
+  }
+
+  .directory-pager {
+    gap: 10px;
+  }
+}
+
+/* ==========================================
+   WIZARD - CONTENEUR PRINCIPAL
+========================================== */
+
+.wizard-page {
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding-top: 28px;
+  padding-bottom: 48px;
+  gap: 24px;
+}
+
+/* ==========================================
+   EN-TÊTE / INFORMATIONS
+========================================== */
+
+.wizard-page .page-head {
+  background: #fff;
+  border: 1px solid #e1e7e3;
+  border-left: 4px solid #00834b;
+  border-radius: 6px;
+  padding: 18px 20px;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.04);
+}
+
+.wizard-page .page-head h1 {
+  color: #005b37;
+  font-size: 1.25rem;
+  margin-bottom: 8px;
+}
+
+.wizard-page .page-head p {
+  color: #4b5563;
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+/* ==========================================
+   BARRE DE PROGRESSION
+========================================== */
+
+.wizard-page .stepper__summary {
+  display: none;
+}
+
+.wizard-page .stepper {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.wizard-page .stepper li {
+  min-width: 0;
+}
+
+.wizard-page .stepper__btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  width: 100%;
+  padding: 10px 2px;
+  border: none;
+  border-top: 3px solid #dfe4e1;
+  background: transparent;
+  color: #68716c;
+  text-align: left;
+  font-size: 0.85rem;
+  cursor: default;
+}
+
+.wizard-page .stepper__btn[data-state="current"] {
+  border-top-color: #00834b;
+  color: #111827;
+  font-weight: 700;
+}
+
+.wizard-page .stepper__btn[data-state="done"] {
+  border-top-color: #00834b;
+  color: #005b37;
+  cursor: pointer;
+}
+
+.wizard-page .stepper__btn span:first-child {
+  font-size: 0.8rem;
+}
+
+.wizard-page .stepper__btn span:last-child {
+  font-size: 0.95rem;
+}
+
+/* ==========================================
+   CARTE DU FORMULAIRE
+========================================== */
+
+.wizard-page > .panel {
+  background: #fff;
+  border: 1px solid #e0e6e2;
+  border-radius: 7px;
+  padding: 28px 24px;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.04);
+}
+
+.wizard-page > .panel .panel__title {
+  color: #005b37;
+  font-size: 1.45rem;
+  font-weight: 700;
+  border-left: 4px solid #f36b00;
+  padding-left: 12px;
+  margin-bottom: 10px;
+}
+
+.wizard-page > .panel > .muted {
+  color: #555e59;
+  font-size: 0.9rem;
+  margin-bottom: 22px;
+  line-height: 1.6;
+}
+
+/* ==========================================
+   TYPE DE DEMANDE
+========================================== */
+
+.wizard-page .panel fieldset {
+  border: 0;
+  padding: 0;
+  margin: 22px 0;
+}
+
+.wizard-page .panel legend {
+  font-weight: 700;
+  margin-bottom: 12px;
+  color: #222;
+}
+
+.wizard-page .panel fieldset label {
+  margin-bottom: 12px;
+}
+
+/* ==========================================
+   GRILLE DES CHAMPS
+========================================== */
+
+.wizard-page .form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 18px;
+  row-gap: 20px;
+  align-items: start;
+  margin-top: 20px;
+}
+
+.wizard-page .form-grid > * {
+  min-width: 0;
+}
+
+/* Champs de saisie */
+.wizard-page .form-grid input,
+.wizard-page .form-grid select,
+.wizard-page .form-grid textarea {
+  width: 100%;
+  min-height: 42px;
+  border: 1px solid #cfd6d1;
+  border-radius: 6px;
+  padding: 9px 12px;
+  background: #fff;
+  font-size: 0.95rem;
+}
+
+.wizard-page .form-grid input:focus,
+.wizard-page .form-grid select:focus,
+.wizard-page .form-grid textarea:focus {
+  outline: none;
+  border-color: #00834b;
+  box-shadow: 0 0 0 3px rgba(0, 131, 75, 0.12);
+}
+
+/* ==========================================
+   NAVIGATION DES BOUTONS
+========================================== */
+
+.wizard-page .wizard-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 32px;
+  padding-top: 22px;
+  border-top: 1px solid #edf0ee;
+}
+
+.wizard-page .wizard-nav__main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* ==========================================
+   RETOUR À L'ADHÉSION
+========================================== */
+
+.wizard-page > p a {
+  display: inline-block;
+  color: #c95600;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.wizard-page > p a:hover {
+  text-decoration: underline;
+}
+
+/* ==========================================
+   RESPONSIVE
+========================================== */
+
+@media (max-width: 768px) {
+  .wizard-page {
+    padding: 20px 14px 36px;
+  }
+
+  .wizard-page .stepper {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    row-gap: 12px;
+  }
+
+  .wizard-page > .panel {
+    padding: 22px 16px;
+  }
+
+  .wizard-page .form-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 480px) {
+  .wizard-page .stepper {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .wizard-page .wizard-nav {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .wizard-page .wizard-nav__main {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .wizard-page .wizard-nav button {
+    width: 100%;
+  }
+}
+/* Radios - uniquement sur la page Wizard */
+.wizard-page .radio-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 10px;
+}
+
+.wizard-page .radio-list .check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  cursor: pointer;
+  line-height: 1.5;
+}
+
+.wizard-page .radio-list input[type="radio"] {
+  flex: 0 0 auto;
+  margin: 4px 0 0;
+  accent-color: #008b50;
+}
+
+.wizard-page .radio-list .field__hint {
+  margin-top: 3px;
+  line-height: 1.5;
+}/* Bouton principal */
+.wizard-page .btn.btn--primary {
+  background-color: #f56600;
+  color: #ffffff;
+  border: 1px solid #f56600;
+  border-radius: 6px;
+  padding: 11px 20px;
+  font-weight: 600;
+  transition: background-color 0.2s ease;
+}
+
+.wizard-page .btn.btn--primary:hover {
+  background-color: #d94f00;
+  border-color: #d94f00;
+}
+
+/* Bouton secondaire */
+.wizard-page .btn.btn--secondary {
+  background-color: #ffffff;
+  color: #005b36;
+  border: 1px solid #005b36;
+  border-radius: 6px;
+  padding: 11px 20px;
+  font-weight: 600;
+}
+
+.wizard-page .btn.btn--secondary:hover {
+  background-color: #f0f7f3;
+}
+
+/* Bouton discret */
+.wizard-page .btn.btn--ghost {
+  background-color: transparent;
+  color: #005b36;
+  border: 1px solid transparent;
+  padding: 11px 16px;
+  font-weight: 600;
+}
+
+.wizard-page .btn.btn--ghost:hover {
+  background-color: #edf5f0;
+}
+
+/* Espacement des choix radio */
+.wizard-page .radio-list {
+  gap: 48px;
+}
+
+.wizard-page .radio-list .check {
+  gap: 16px;
+}
+
+/* Espace avant le numéro de membre */
+.wizard-page .fieldset + .field {
+  margin-top: 48px;
+}
+
+/* Champ numéro de membre en pleine largeur */
+.wizard-page .fieldset + .field {
+  width: 100%;
+}
+
+.wizard-page .fieldset + .field .input {
+  width: 100%;
+}
+/* Champs de saisie - WizardPage */
+.wizard-page .input {
+  background-color: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  color: #1f2937;
+  min-height: 44px;
+  padding: 10px 12px;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+/* Au survol */
+.wizard-page .input:hover {
+  border-color: #94a3b8;
+}
+
+/* Quand on clique dans le champ */
+.wizard-page .input:focus {
+  border-color: #008b50;
+  box-shadow: 0 0 0 3px rgba(0, 139, 80, 0.12);
+}
+
+/* Texte indicatif */
+.wizard-page .input::placeholder {
+  color: #9ca3af;
+}
+/* Récapitulatif : bloc des déclarations */
+.wizard-page .panel--soft {
+  padding: 28px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+}
+
+/* Espacement entre les cases à cocher */
+.wizard-page .panel--soft > .check {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 20px 0;
+  line-height: 1.6;
+  cursor: pointer;
+}
+
+/* Apparence des cases */
+.wizard-page .panel--soft .check input[type="checkbox"] {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  margin-top: 3px;
+  accent-color: #008b50;
+  cursor: pointer;
+}
+
+/* Espace entre les messages d'erreur */
+.wizard-page .panel--soft .field__error {
+  margin: -10px 0 16px 30px;
+}
+
+/* Séparateur */
+.wizard-page .panel--soft hr {
+  margin: 28px 0;
+  border: 0;
+  border-top: 1px solid #e5e7eb;
+}
+
+/* Champ de signature */
+.wizard-page .panel--soft .field {
+  margin: 24px 0;
+}
+/* Espacement entre les documents */
+.wizard-page .doc-row {
+  padding: 22px;
+  margin: 20px 0;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 9px;
+}
+
+/* Titre du document */
+.wizard-page .doc-row h3 {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 18px;
+  color: #005b36;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+/* Liste des fichiers */
+.wizard-page .doc-row ul {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 16px 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Fichier ajouté */
+.wizard-page .doc-file {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px;
+  background: #f8faf9;
+  border: 1px solid #e5e7eb;
+  border-radius: 7px;
+}
+
+/* Sélecteur de fichier */
+.wizard-page .doc-row .file-input {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+}
+/* Étape Activités : espacement des groupes de cases */
+.wizard-page .fieldset {
+  margin-bottom: 28px;
+}
+
+.wizard-page .fieldset .field__label {
+  display: block;
+  margin-bottom: 12px;
+}
+
+/* Disposition des cases en grille */
+.wizard-page .check-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 18px;
+  margin-top: 14px;
+}
+
+/* Chaque option */
+.wizard-page .check-grid .check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  margin: 0;
+  border: 1px solid #e2e8f0;
+  border-radius: 7px;
+  background-color: #ffffff;
+  line-height: 1.5;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+/* Cases à cocher */
+.wizard-page .check-grid .check input[type="checkbox"] {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  accent-color: #008b50;
+  cursor: pointer;
+}
+
+/* Survol */
+.wizard-page .check-grid .check:hover {
+  border-color: #008b50;
+  background-color: #f5faf7;
+}
+
+/* Espace avant les champs de zone et délégation */
+.wizard-page .check-grid + .form-grid {
+  margin-top: 24px;
+}
+
+/* Mobile */
+@media (max-width: 640px) {
+  .wizard-page .check-grid {
+    grid-template-columns: 1fr;
+  }
+}/* Étape 6 : grille des pièces justificatives */
+.wizard-page .documents-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
+  margin-top: 24px;
+}
+
+/* Cartes des documents */
+.wizard-page .documents-grid .doc-row {
+  min-width: 0;
+  margin: 0;
+  padding: 22px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 9px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+}
+
+/* Titres */
+.wizard-page .documents-grid .doc-row h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 18px;
+  color: #005b36;
+}
+
+/* Adaptation mobile */
+@media (max-width: 768px) {
+  .wizard-page .documents-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+}
+/* Étape 7 : grille du récapitulatif */
+.wizard-page .recap-grid {
+  columns: 3;
+  column-gap: 22px;
+  margin: 24px 0;
+}
+
+
+/* Cartes du récapitulatif */
+.wizard-page .recap-grid .recap {
+  display: inline-block;
+  width: 100%;
+  box-sizing: border-box;
+  break-inside: avoid;
+  margin: 0 0 22px;
+  padding: 22px;
+}
+
+/* En-têtes des cartes */
+.wizard-page .recap-grid .recap .row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.wizard-page .recap-grid .recap h3 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  line-height: 1.3;
+}
+
+.wizard-page .recap-grid .recap .btn {
+  flex-shrink: 0;
+  padding: 9px 14px;
+}
+
+/* Informations du récapitulatif */
+.wizard-page .recap-grid .dl {
+  display: grid;
+  grid-template-columns: 1fr;
+  row-gap: 6px;
+  margin-top: var(--space-3);
+  align-items: start;
+}
+
+/* Intitulés */
+.wizard-page .recap-grid .dl dt {
+  color: #005b36;
+  font-weight: 700;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+/* Réponses */
+.wizard-page .recap-grid .dl dd {
+  margin: 0 0 12px;
+  color: #374151;
+  font-size: 0.9rem;
+  font-weight: 400;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+
+/* Tablettes */
+@media (max-width: 1024px) {
+  .wizard-page .recap-grid {
+    columns: 2;
+  }
+}
+
+/* Mobiles */
+@media (max-width: 640px) {
+  .wizard-page .recap-grid {
+    columns: 1;
+  }
+}
+/* Couleur du cadre des cartes du récapitulatif */
+.wizard-page .recap-grid .recap {
+  border: 1px solid #d1e5da;
+  border-radius: 10px;
+  background-color: #ffffff;
+}
