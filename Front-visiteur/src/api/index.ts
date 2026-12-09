@@ -8,6 +8,8 @@ import type {
   HomeData,
   MediaItem,
   NewsItem,
+  NewsApiResponse,
+  ApiNewsItem,
   OPH,
   Opportunity,
   Paginated,
@@ -31,6 +33,15 @@ import type {
 } from '../schemas/forms';
 
 export type ListParams = { page?: number; pageSize?: number; q?: string };
+const mapNewsItem = (item: ApiNewsItem): NewsItem => ({
+  id: String(item.id),
+  title: item.titre,
+  category: item.categorie?.libelle ?? 'Actualités',
+  date: item.datePublication,
+  summary: item.resume,
+  image: item.imageUrl ?? '',
+  content: '',
+});
 
 export const api = {
   settings: () => apiGet<SiteSettings>('/settings'),
@@ -39,7 +50,21 @@ export const api = {
   domain: (id: string) => apiGet<Domain>(`/domains/${id}`),
   projects: (params?: ListParams) => apiGet<Paginated<Project>>('/projects', params),
   project: (id: string) => apiGet<Project>(`/projects/${id}`),
-  news: (params?: ListParams) => apiGet<Paginated<NewsItem>>('/news', params),
+news: async (params?: ListParams) => {
+  const response = await apiGet<NewsApiResponse>('/public/news', {
+    page: params?.page,
+    limit: params?.pageSize,
+    q: params?.q,
+  });
+
+  return {
+    items: response.items.map(mapNewsItem),
+    total: response.meta.total,
+    page: response.meta.page,
+    pageSize: response.meta.limit,
+    totalPages: response.meta.totalPages,
+  } satisfies Paginated<NewsItem>;
+},
   newsItem: (id: string) => apiGet<NewsItem>(`/news/${id}`),
   agenda: () => apiGet<AgendaEvent[]>('/agenda'),
   agendaEvent: (id: string) => apiGet<AgendaEvent>(`/agenda/${id}`),

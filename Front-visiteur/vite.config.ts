@@ -7,15 +7,19 @@ import path from 'node:path';
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: { alias: { '@': path.resolve(__dirname, './src') } },
-  server: {
-    port: 5174,
-    proxy: {
-      '/api': {
-        target: 'http://localhost:3000',
-        changeOrigin: false,
-      },
+server: {
+  port: 5175,
+  proxy: {
+    '/api': {
+      target: 'http://localhost:4000',
+      changeOrigin: false,
+    },
+    '/uploads': {
+      target: 'http://localhost:4000',
+      changeOrigin: false,
     },
   },
+},
   test: {
     environment: 'jsdom',
     globals: true,

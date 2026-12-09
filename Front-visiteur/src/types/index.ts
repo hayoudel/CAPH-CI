@@ -69,6 +69,51 @@ export type NewsItem = {
   image: string;
   content: string;
 };
+export interface ApiNewsItem {
+  id: number;
+  slug: string;
+  titre: string;
+  resume: string;
+  imageUrl: string | null;
+  texteAlternatif: string | null;
+  datePublication: string;
+  datePlanifiee: string | null;
+  misEnAvant: boolean;
+
+  categorie: {
+    id: number;
+    libelle: string;
+  } | null;
+
+  domaine: {
+    id: number;
+    slug: string;
+    titre: string;
+    icone: string;
+  } | null;
+
+  adherent: {
+    id: number;
+    denomination: string;
+    sigle: string;
+    logoUrl: string | null;
+  } | null;
+
+  delegation: {
+    id: number;
+    nom: string;
+  } | null;
+}
+
+export interface NewsApiResponse {
+  items: ApiNewsItem[];
+  meta: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+}
 
 export type Delegation = {
   /** Donnée provisoire : affichée avec le bandeau « Prototype — à valider ». */

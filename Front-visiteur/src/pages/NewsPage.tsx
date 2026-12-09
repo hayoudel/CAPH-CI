@@ -36,23 +36,10 @@ function NewsPageContent({ detail, newsItems }: Props & { newsItems: NewsItem[] 
             </div>
             <div className="prose max-w-none">
               <p className="text-lg text-slate-700 leading-relaxed mb-6 font-medium">{article.summary}</p>
-              <p className="text-slate-600 leading-relaxed mb-4">
-                La CAPH-CI poursuit ses engagements en faveur de l'inclusion des personnes handicapées en Côte d'Ivoire. Cette initiative s'inscrit dans le cadre du Plan stratégique 2025-2030 et vise à renforcer la présence et l'impact de l'organisation à l'échelle nationale.
-              </p>
-              <p className="text-slate-600 leading-relaxed mb-4">
-                Les parties prenantes impliquées ont salué la qualité du travail accompli et se sont engagées à poursuivre la collaboration dans les mois à venir. Des résultats concrets sont attendus d'ici la fin de l'exercice 2026.
-              </p>
+             
               <p className="text-slate-600 leading-relaxed">
                 Pour plus d'informations, n'hésitez pas à contacter le service communication de la CAPH-CI à l'adresse <a href="mailto:caphci2011@gmail.com" className="text-blue-600 hover:underline">caphci2011@gmail.com</a> ou par téléphone au 07 08 24 95 30.
               </p>
-            </div>
-            <div className="mt-10 pt-8 border-t border-slate-200">
-              <h3 className="font-bold text-slate-900 font-display mb-4">Partager cet article</h3>
-              <div className="flex gap-3">
-                {['Facebook', 'Twitter', 'LinkedIn', 'WhatsApp'].map(s => (
-                  <button key={s} className="px-4 py-2 rounded-lg border border-slate-200 text-sm text-slate-600 hover:bg-slate-50 transition-colors">{s}</button>
-                ))}
-              </div>
             </div>
           </div>
         </section>
