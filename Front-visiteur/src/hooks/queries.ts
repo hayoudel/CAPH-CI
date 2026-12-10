@@ -23,6 +23,12 @@ export const useProjects = (params?: ListParams) =>
   useQuery({ queryKey: queryKeys.projects(params), queryFn: () => api.projects(params), select: d => d.items });
 export const useNews = (params?: ListParams) =>
   useQuery({ queryKey: queryKeys.news(params), queryFn: () => api.news(params), select: d => d.items });
+export const useNewsItem = (slug?: string) =>
+  useQuery({
+    queryKey: ['news', 'detail', slug],
+    queryFn: () => api.newsItem(slug!),
+    enabled: Boolean(slug),
+  });
 export const useAgenda = () => useQuery({ queryKey: queryKeys.agenda, queryFn: api.agenda });
 export const useDelegations = () => useQuery({ queryKey: queryKeys.delegations, queryFn: api.delegations });
 export const useOpportunities = () => useQuery({ queryKey: queryKeys.opportunities, queryFn: api.opportunities });

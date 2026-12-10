@@ -2,6 +2,7 @@ import { apiGet, apiPost, apiFetch } from './client';
 
 import type {
   AgendaEvent,
+  ApiAgendaEvent,
   Delegation,
   Domain,
   FormReceipt,
@@ -35,14 +36,35 @@ import type {
 export type ListParams = { page?: number; pageSize?: number; q?: string };
 const mapNewsItem = (item: ApiNewsItem): NewsItem => ({
   id: String(item.id),
+  slug: item.slug,
   title: item.titre,
   category: item.categorie?.libelle ?? 'Actualités',
   date: item.datePublication,
   summary: item.resume,
   image: item.imageUrl ?? '',
-  content: '',
+  content: item.contenu ?? '',
 });
-
+const mapAgendaEvent = (event: ApiAgendaEvent): AgendaEvent => ({
+  id: String(event.id),
+  title: event.titre,
+  type: event.type?.libelle ?? 'Événement',
+date: new Date(event.dateDebut).toLocaleDateString('fr-FR', {
+  day: '2-digit',
+  month: 'long',
+  year: 'numeric',
+}),  time: event.journeeEntiere
+    ? 'Toute la journée'
+    : `${new Date(event.dateDebut).toLocaleTimeString('fr-FR', {
+      hour: '2-digit',
+      minute: '2-digit',
+    })} - ${new Date(event.dateFin).toLocaleTimeString('fr-FR', {
+      hour: '2-digit',
+      minute: '2-digit',
+    })}`,
+  location: event.lieu ?? 'Lieu à préciser',
+  description: event.description ?? '',
+  image: '',
+});
 export const api = {
   settings: () => apiGet<SiteSettings>('/settings'),
   home: () => apiGet<HomeData>('/home'),
@@ -50,23 +72,36 @@ export const api = {
   domain: (id: string) => apiGet<Domain>(`/domains/${id}`),
   projects: (params?: ListParams) => apiGet<Paginated<Project>>('/projects', params),
   project: (id: string) => apiGet<Project>(`/projects/${id}`),
-news: async (params?: ListParams) => {
-  const response = await apiGet<NewsApiResponse>('/public/news', {
-    page: params?.page,
-    limit: params?.pageSize,
-    q: params?.q,
-  });
+  news: async (params?: ListParams) => {
+    const response = await apiGet<NewsApiResponse>('/public/news', {
+      page: params?.page,
+      limit: params?.pageSize,
+      q: params?.q,
+    });
 
-  return {
-    items: response.items.map(mapNewsItem),
-    total: response.meta.total,
-    page: response.meta.page,
-    pageSize: response.meta.limit,
-    totalPages: response.meta.totalPages,
-  } satisfies Paginated<NewsItem>;
-},
-  newsItem: (id: string) => apiGet<NewsItem>(`/news/${id}`),
-  agenda: () => apiGet<AgendaEvent[]>('/agenda'),
+    return {
+      items: response.items.map(mapNewsItem),
+      total: response.meta.total,
+      page: response.meta.page,
+      pageSize: response.meta.limit,
+      totalPages: response.meta.totalPages,
+    } satisfies Paginated<NewsItem>;
+  },
+  newsItem: async (slug: string) => {
+    const item = await apiGet<ApiNewsItem>(
+      `/public/news/${encodeURIComponent(slug)}`
+    );
+
+    return mapNewsItem(item);
+  },
+  agenda: async () => {
+    const events = await apiFetch<ApiAgendaEvent[]>('/public/events', {
+      method: 'GET',
+      auth: false,
+    });
+
+    return events.map(mapAgendaEvent);
+  }, 
   agendaEvent: (id: string) => apiGet<AgendaEvent>(`/agenda/${id}`),
   delegations: () => apiGet<Delegation[]>('/delegations'),
   delegation: (id: string) => apiGet<Delegation>(`/delegations/${id}`),

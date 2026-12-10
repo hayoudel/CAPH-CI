@@ -2,19 +2,24 @@ import { useState } from 'react';
 import PageHero from '../components/PageHero';
 import { useNavigation } from '../context/NavigationContext';
 import QueryState from '../components/QueryState';
-import { useNews } from '../hooks/queries';
+import { useNews,useNewsItem  } from '../hooks/queries';
 import type { NewsItem } from '../types';
 
 const categories = ['Tous', 'Communiqués', 'Activités institutionnelles', 'Missions', 'Formations', 'Partenariats', 'Campagnes', 'Actions des délégations'];
 
 type Props = { detail?: boolean };
 
-function NewsPageContent({ detail, newsItems }: Props & { newsItems: NewsItem[] }) {
-  const { navigate, selectedId } = useNavigation();
+function NewsPageContent({
+  detail,
+  newsItems,
+  article,
+}: Props & {
+  newsItems: NewsItem[];
+  article?: NewsItem;
+}) {  const { navigate, selectedId } = useNavigation();
   const [activeCategory, setActiveCategory] = useState('Tous');
   const [search, setSearch] = useState('');
 
-  const article = newsItems.find(n => n.id === selectedId);
 
   if (detail && article) {
     return (
@@ -34,13 +39,22 @@ function NewsPageContent({ detail, newsItems }: Props & { newsItems: NewsItem[] 
             <div className="rounded-2xl overflow-hidden mb-8">
               <img src={article.image} alt={article.title} className="w-full h-72 object-cover" />
             </div>
-            <div className="prose max-w-none">
-              <p className="text-lg text-slate-700 leading-relaxed mb-6 font-medium">{article.summary}</p>
-             
-              <p className="text-slate-600 leading-relaxed">
-                Pour plus d'informations, n'hésitez pas à contacter le service communication de la CAPH-CI à l'adresse <a href="mailto:caphci2011@gmail.com" className="text-blue-600 hover:underline">caphci2011@gmail.com</a> ou par téléphone au 07 08 24 95 30.
-              </p>
-            </div>
+         <div className="prose max-w-none">
+  <p className="text-lg text-slate-700 leading-relaxed mb-6 font-medium">
+    {article.summary}
+  </p>
+
+  {article.content ? (
+    <div
+      className="text-slate-600 leading-relaxed"
+      dangerouslySetInnerHTML={{ __html: article.content }}
+    />
+  ) : (
+    <p className="text-slate-400">
+      Aucun contenu disponible pour cet article.
+    </p>
+  )}
+</div>
           </div>
         </section>
 
@@ -183,11 +197,29 @@ function NewsPageContent({ detail, newsItems }: Props & { newsItems: NewsItem[] 
   );
 }
 
-export default function NewsPage(props: Omit<Parameters<typeof NewsPageContent>[0], 'newsItems'>) {
+export default function NewsPage(
+  props: Omit<Parameters<typeof NewsPageContent>[0], 'newsItems' | 'article'>
+) {
+  const { selectedId } = useNavigation();
   const q_newsItems = useNews();
+
+  const selectedArticle = q_newsItems.data?.find(
+    item => item.id === selectedId
+  );
+
+  const q_newsItem = useNewsItem(
+    props.detail ? selectedArticle?.slug : undefined
+  );
+
   return (
-    <QueryState queries={[q_newsItems]}>
-      {() => <NewsPageContent {...props} newsItems={q_newsItems.data!} />}
+    <QueryState queries={[q_newsItems, ...(props.detail ? [q_newsItem] : [])]}>
+      {() => (
+        <NewsPageContent
+          {...props}
+          newsItems={q_newsItems.data!}
+          article={props.detail ? q_newsItem.data : undefined}
+        />
+      )}
     </QueryState>
   );
 }

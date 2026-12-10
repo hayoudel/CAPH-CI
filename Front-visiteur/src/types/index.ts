@@ -62,6 +62,7 @@ export type NewsItem = {
   /** Donnée provisoire : affichée avec le bandeau « Prototype — à valider ». */
   isProvisional?: boolean;
   id: string;
+  slug: string;
   title: string;
   category: string;
   date: string;
@@ -79,29 +80,23 @@ export interface ApiNewsItem {
   datePublication: string;
   datePlanifiee: string | null;
   misEnAvant: boolean;
-
   categorie: {
     id: number;
     libelle: string;
   } | null;
-
   domaine: {
     id: number;
     slug: string;
     titre: string;
     icone: string;
   } | null;
-
-  adherent: {
+  adherent: unknown | null;
+  delegation: unknown | null;
+  contenu?: string;
+  projet?: {
     id: number;
-    denomination: string;
-    sigle: string;
-    logoUrl: string | null;
-  } | null;
-
-  delegation: {
-    id: number;
-    nom: string;
+    slug: string;
+    titre: string;
   } | null;
 }
 
@@ -203,6 +198,27 @@ export type AgendaEvent = {
   contact?: string;
   practicalInfo?: string;
 };
+export interface ApiAgendaEvent {
+  id: number;
+  slug: string;
+  titre: string;
+  dateDebut: string;
+  dateFin: string;
+  journeeEntiere: boolean;
+  lieu: string | null;
+  description: string | null;
+  inscriptionOuverte: boolean;
+  placesMax: number | null;
+  type: {
+    id: number;
+    libelle: string;
+  } | null;
+  delegation: unknown | null;
+  adherent: unknown | null;
+  _count: {
+    inscriptions: number;
+  };
+}
 
 export type Stat = { label: string; value: string; icon: string };
 
