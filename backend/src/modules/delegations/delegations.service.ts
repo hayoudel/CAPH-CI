@@ -1,4 +1,4 @@
-import { ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { delegationImposee } from "../../common/constants/permissions";
 import { UtilisateurConnecte } from "../../common/decorators/auth.decorators";
@@ -23,6 +23,7 @@ export class DelegationsService {
             id: delegationImposee(user),
             regionId: q.regionId,
             statut: q.statut,
+            ophId: q.ophId,
             OR: recherche(q.q, ["nom", "commune", "responsableNom"]),
         };
         const [items, total] = await this.prisma.$transaction([
@@ -43,11 +44,6 @@ export class DelegationsService {
             where: { id },
             include: {
                 ...INCLUDE,
-                adherents: {
-                    where: { type: "PERSONNE_MORALE" },
-                    select: { id: true, denomination: true, sigle: true, ville: true },
-                    orderBy: { denomination: "asc" },
-                },
                 users: { where: { role: "RESPONSABLE_DE_DELEGATION" }, select: { id: true, nom: true, prenoms: true, email: true, telephone: true } },
             },
         });
@@ -55,6 +51,7 @@ export class DelegationsService {
 
     async creer(dto: DelegationDto, user: UtilisateurConnecte) {
         await this.referentiels.verifier(dto.regionId, "REGION");
+        await this.verifierOph(dto.ophId);
         const d = await this.prisma.delegation.create({ data: dto, include: INCLUDE });
         await this.journal.enregistrer({
             userId: user.id,
@@ -73,10 +70,11 @@ export class DelegationsService {
         if (imposee !== undefined) {
             // Le Responsable de délégation met à jour sa fiche (responsable, contacts, adresse, description, GPS),
             // pas le nom, la région ni le statut, qui restent à la Direction.
-            const change = (["nom", "regionId", "statut"] as const).some((k) => dto[k] !== undefined && dto[k] !== actuel[k]);
-            if (change) throw new ForbiddenException("Le nom, la région et le statut de la délégation sont gérés par la Direction.");
+            const change = (["nom", "regionId", "statut", "ophId"] as const).some((k) => dto[k] !== undefined && dto[k] !== actuel[k]);
+            if (change) throw new ForbiddenException("Le nom, la région, le statut et l'OPH de la délégation sont gérés par la Direction.");
         }
         await this.referentiels.verifier(dto.regionId, "REGION", actuel.regionId);
+        await this.verifierOph(dto.ophId);
         const d = await this.prisma.delegation.update({ where: { id }, data: dto, include: INCLUDE });
         await this.journal.enregistrer({
             userId: user.id,
@@ -86,5 +84,12 @@ export class DelegationsService {
             elementId: id,
         });
         return d;
+    }
+
+    /** L'OPH choisie doit exister et être une organisation (personne morale). */
+    private async verifierOph(ophId?: number | null) {
+        if (!ophId) return;
+        const oph = await this.prisma.adherent.findUnique({ where: { id: ophId }, select: { type: true } });
+        if (!oph || oph.type !== "PERSONNE_MORALE") throw new BadRequestException({ message: "OPH introuvable.", erreurs: [{ champ: "ophId", messages: ["Choisissez une OPH existante."] }] });
     }
 }

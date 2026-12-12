@@ -18,9 +18,14 @@ export function rafraichir(qc: QueryClient, ...cles: string[]) {
   for (const k of [...cles, 'dashboard']) void qc.invalidateQueries({ queryKey: [k] });
 }
 
+/** Message après enregistrement ; une publication validée enregistrée en brouillon est retirée du site. */
+export const flashEnregistrement = (intent: 'draft' | 'submit', etaitPubliee: boolean) =>
+  intent === 'draft' && etaitPubliee ? FLASHES.republication : FLASHES[intent];
+
 export const FLASHES = {
   submit: { title: 'Proposition envoyée à la CAPH-CI', text: 'Elle sera publiée après validation. Vous verrez la décision ici.' },
   draft: { title: 'Brouillon enregistré', text: 'Rien n’a été envoyé à la CAPH-CI. Complétez-le puis soumettez-le quand il est prêt.' },
+  republication: { title: 'Publication modifiée', text: 'Elle est retirée du site le temps que la CAPH-CI valide la nouvelle version. Soumettez-la quand elle est prête.' },
 } as const;
 
 /** Retire les champs vides (l'API refuse une chaîne vide pour un identifiant ou une date). */

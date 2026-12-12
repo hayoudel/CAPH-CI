@@ -12,7 +12,8 @@ import { InfoRow } from "@/components/ui/Card";
 import { DataTable } from "@/components/ui/DataTable";
 import { Alert, EmptyState } from "@/components/ui/Feedback";
 import { Select } from "@/components/ui/Field";
-import { Drawer, useConfirm } from "@/components/ui/Modal";
+import { useConfirm } from "@/components/ui/Modal";
+import { VueDetail } from "./VueDetail";
 import { Pagination } from "@/components/ui/Pagination";
 import { Barre, Erreur } from "@/components/shared";
 import type { Rapport } from "@/types";
@@ -21,10 +22,11 @@ import type { Rapport } from "@/types";
 export function RapportsOph({ adherentId }: { adherentId: number }) {
     const [filtres, setFiltres] = useState({ statut: "", type: "" });
     const [page, setPage] = useState(1);
-    const [detail, setDetail] = useState<Rapport | null>(null);
+    const [detail, setDetail] = useState<number | null>(null);
     const { data, isLoading, error, refetch } = useListe<Rapport>("/admin/reports", { adherentId, ...filtres, page, limit: 10 });
     const filtre = (cle: keyof typeof filtres) => (e: React.ChangeEvent<HTMLSelectElement>) => (setFiltres((f) => ({ ...f, [cle]: e.target.value })), setPage(1));
 
+    if (detail) return <DetailRapport id={detail} onClose={() => setDetail(null)} />;
     return (
         <>
             <Barre>
@@ -38,7 +40,7 @@ export function RapportsOph({ adherentId }: { adherentId: number }) {
                     caption="Rapports de l'OPH"
                     loading={isLoading}
                     rows={data?.items ?? []}
-                    onRowClick={setDetail}
+                    onRowClick={(r) => setDetail(r.id)}
                     empty={<EmptyState title="Aucun rapport" description="Cette OPH n'a transmis aucun rapport pour ces critères." />}
                     columns={[
                         { key: "titre", header: "Rapport", render: (r) => <span><span className="font-medium">{r.titre}</span><span className="block text-xs text-muted">Période : {r.periode}</span></span> },
@@ -50,19 +52,19 @@ export function RapportsOph({ adherentId }: { adherentId: number }) {
                 />
             )}
             <Pagination meta={data?.meta} onPage={setPage} />
-            <DetailRapport id={detail?.id ?? null} onClose={() => setDetail(null)} />
+
         </>
     );
 }
 
-function DetailRapport({ id, onClose }: { id: number | null; onClose: () => void }) {
+function DetailRapport({ id, onClose }: { id: number; onClose: () => void }) {
     const { user } = useAuth();
     const toast = useToast();
     const gestion = peutModifier(user, "rapports");
-    const { data: r } = useDonnee<Rapport>(id ? `/admin/reports/${id}` : null);
+    const { data: r } = useDonnee<Rapport>(`/admin/reports/${id}`);
     const action = useAction(["/admin/reports", "/admin/oph"]);
     const { confirm, dialog } = useConfirm();
-    if (!id || !r) return null;
+    if (!r) return null;
     const telecharger = (chemin: string, nom: string) => downloadFile(chemin, undefined, nom).catch((e) => toast.error("Téléchargement impossible", apiError(e).message));
     const traiter = (statut: "EN_LECTURE" | "VALIDE" | "A_COMPLETER", commentaire?: string, succes?: string) =>
         action.mutateAsync({ method: "post", path: `/admin/reports/${r.id}/review`, data: { statut, ...(commentaire ? { commentaire } : {}) }, succes });
@@ -86,12 +88,11 @@ function DetailRapport({ id, onClose }: { id: number | null; onClose: () => void
     const modifiable = gestion && r.statut !== "VALIDE";
     return (
         <>
-            <Drawer
-                open
-                onClose={onClose}
-                title={r.titre}
-                subtitle={<StatusBadge options={STATUTS.rapport} value={r.statut} />}
-                footer={
+            <VueDetail
+                onRetour={onClose}
+                titre={r.titre}
+                statut={<StatusBadge options={STATUTS.rapport} value={r.statut} />}
+                actions={
                     modifiable ? (
                         <>
                             {r.statut === "SOUMIS" && <Button variant="secondary" icon={<BookOpenCheck className="size-4" />} onClick={() => traiter("EN_LECTURE", undefined, "Rapport pris en lecture")}>Prendre en lecture</Button>}
@@ -101,13 +102,13 @@ function DetailRapport({ id, onClose }: { id: number | null; onClose: () => void
                     ) : undefined
                 }
             >
-                <div className="space-y-4 p-5">
+                <>
                     {!gestion && <Alert kind="info">Votre rôle permet de consulter ce rapport, pas de le traiter.</Alert>}
                     {r.statut === "A_COMPLETER" && r.commentaire && <Alert kind="warning" title="Complément demandé">{r.commentaire}</Alert>}
                     {r.statut === "VALIDE" && <Alert kind="success" title="Rapport validé">{`Le ${formatDateTime(r.traiteLe)}${r.traitePar ? ` par ${r.traitePar.prenoms} ${r.traitePar.nom}` : ""}.`}</Alert>}
                     <dl className="divide-y divide-line">
                         <InfoRow label="OPH">{r.adherent.denomination}{r.adherent.sigle ? ` (${r.adherent.sigle})` : ""}</InfoRow>
-                        <InfoRow label="Délégation">{r.adherent.delegation?.nom ?? "—"}</InfoRow>
+                        <InfoRow label="Délégations de l'OPH">{r.adherent.delegationsOph.map((d) => d.nom).join(", ") || "—"}</InfoRow>
                         <InfoRow label="Type">{TYPES.rapport.find((t) => t.value === r.type)?.label}</InfoRow>
                         <InfoRow label="Période">{r.periode}</InfoRow>
                         <InfoRow label="Transmis par">{r.soumisPar ? `${r.soumisPar.prenoms} ${r.soumisPar.nom}` : "—"}</InfoRow>
@@ -127,8 +128,8 @@ function DetailRapport({ id, onClose }: { id: number | null; onClose: () => void
                             ))}
                         </ul>
                     </div>
-                </div>
-            </Drawer>
+                </>
+            </VueDetail>
             {dialog}
         </>
     );

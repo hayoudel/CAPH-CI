@@ -16,7 +16,7 @@ import { Modal } from '../../ui/Modal';
 import { Pager } from '../../ui/Pager';
 import { Spinner } from '../../ui/Spinner';
 import { BoutonsProposition, MesPropositions, Vues } from './MesPropositions';
-import { enregistrerProposition, FLASHES, nettoyer, rafraichir, type Intent } from './propositions';
+import { enregistrerProposition, flashEnregistrement, nettoyer, rafraichir, type Intent } from './propositions';
 
 const ouverte = (o: { dateLimite: string | null }) => !o.dateLimite || new Date(o.dateLimite) >= new Date(new Date().toDateString());
 
@@ -50,7 +50,7 @@ function OpportuniteForm({ edit, onClose, onDone }: { edit?: OpportuniteProposee
         dateLimite: f.dateLimite || null, lienCandidature: f.lienCandidature.trim() || null, contactEmail: f.contactEmail.trim() || null,
       }, intent, edit?.id);
       rafraichir(qc, 'opportunities');
-      onDone({ kind: 'success', ...FLASHES[intent] });
+      onDone({ kind: 'success', ...flashEnregistrement(intent, edit?.statutValidation === 'VALIDEE') });
     } catch (e) { setNotice(errorNotice(e, 'Enregistrement impossible')); setBusy(null); }
   }
 

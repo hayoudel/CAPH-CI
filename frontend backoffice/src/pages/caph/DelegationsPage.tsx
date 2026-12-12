@@ -5,7 +5,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useAction, useDonnee, useListe } from "@/hooks/useApi";
 import { useDebounce } from "@/hooks/useDebounce";
 import { useFormulaire } from "@/hooks/useFormulaire";
-import { useReferentiels } from "@/hooks/useReferentiels";
+import { nomOrganisation, useOrganisations, useReferentiels } from "@/hooks/useReferentiels";
 import { StatusBadge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, InfoRow } from "@/components/ui/Card";
@@ -52,10 +52,10 @@ export default function DelegationsPage() {
                         empty={<EmptyState title="Aucune délégation" />}
                         columns={[
                             { key: "nom", header: "Délégation", render: (d) => <span className="font-medium">{d.nom}</span> },
+                            { key: "proprietaire", header: "Appartient à", render: (d) => (d.oph ? nomOrganisation(d.oph) : <span className="text-muted">—</span>) },
                             { key: "region", header: "Région / commune", render: (d) => [d.region?.libelle, d.commune].filter(Boolean).join(" · ") || "—" },
                             { key: "resp", header: "Responsable", hideOnMobile: true, render: (d) => d.responsableNom ?? "—" },
                             { key: "contact", header: "Coordonnées", hideOnMobile: true, render: (d) => [d.telephone, d.email].filter(Boolean).join(" · ") || "—" },
-                            { key: "oph", header: "OPH", align: "right", hideOnMobile: true, render: (d) => d._count.adherents },
                             { key: "statut", header: "Statut", render: (d) => <StatusBadge options={STATUTS.delegation} value={d.statut} /> },
                         ]}
                     />
@@ -75,6 +75,7 @@ export default function DelegationsPage() {
                     ) : (
                         <div className="space-y-5 p-5">
                             <dl className="divide-y divide-line">
+                                <InfoRow label="Appartient à">{detail.oph ? `${detail.oph.denomination ?? ""}${detail.oph.sigle ? ` (${detail.oph.sigle})` : ""}` : "—"}</InfoRow>
                                 <InfoRow label="Région">{detail.region?.libelle}</InfoRow>
                                 <InfoRow label="Commune">{detail.commune}</InfoRow>
                                 <InfoRow label="Responsable">{detail.responsableNom}</InfoRow>
@@ -83,14 +84,6 @@ export default function DelegationsPage() {
                                 <InfoRow label="Adresse">{detail.adresse}</InfoRow>
                             </dl>
                             {detail.description && <p className="whitespace-pre-line text-sm">{detail.description}</p>}
-                            <div>
-                                <h3 className="mb-2 font-semibold">Organisations membres ({detail.adherents?.length ?? 0})</h3>
-                                {detail.adherents?.length ? (
-                                    <ul className="divide-y divide-line rounded-lg border border-line">
-                                        {detail.adherents.map((a) => <li key={a.id} className="px-3 py-2 text-sm">{a.denomination}{a.sigle && <span className="text-muted"> ({a.sigle})</span>}{a.ville && <span className="block text-xs text-muted">{a.ville}</span>}</li>)}
-                                    </ul>
-                                ) : <p className="text-sm text-muted">Aucune OPH rattachée.</p>}
-                            </div>
                             {!!detail.users?.length && (
                                 <div>
                                     <h3 className="mb-2 font-semibold">Comptes responsables</h3>
@@ -110,15 +103,17 @@ export default function DelegationsPage() {
 function FormulaireDelegation({ d, restreint, onClose }: { d: Delegation | null; restreint: boolean; onClose: () => void }) {
     const refs = useReferentiels();
     const action = useAction(["/admin/delegations"]);
+    const organisations = useOrganisations();
     const f = useFormulaire({
         nom: d?.nom ?? "", regionId: versChaine(d?.regionId), commune: d?.commune ?? "", responsableNom: d?.responsableNom ?? "", telephone: d?.telephone ?? "",
-        email: d?.email ?? "", adresse: d?.adresse ?? "", latitude: d?.latitude ?? "", longitude: d?.longitude ?? "", description: d?.description ?? "", statut: d?.statut ?? "ACTIVE",
+        email: d?.email ?? "", adresse: d?.adresse ?? "", ophId: versChaine(d?.ophId), description: d?.description ?? "", statut: d?.statut ?? "ACTIVE",
     });
     const v = f.valeurs;
     const enregistrer = async () => {
         const ok = await f.soumettre(
             () => {
-                const corps = { ...v, regionId: versId(v.regionId), email: v.email || null, latitude: v.latitude === "" ? null : Number(v.latitude), longitude: v.longitude === "" ? null : Number(v.longitude) };
+                // Latitude et longitude ne sont plus saisies : les coordonnées déjà enregistrées restent inchangées
+                const corps = { ...v, regionId: versId(v.regionId), ophId: versId(v.ophId), email: v.email || null };
                 return d
                     ? action.mutateAsync({ method: "patch", path: `/admin/delegations/${d.id}`, data: corps, succes: "Délégation enregistrée", silencieux: true })
                     : action.mutateAsync({ method: "post", path: "/admin/delegations", data: corps, succes: "Délégation créée", silencieux: true });
@@ -134,14 +129,13 @@ function FormulaireDelegation({ d, restreint, onClose }: { d: Delegation | null;
                 <Grille>
                     <Input label="Nom" required value={v.nom} onChange={(e) => f.set("nom", e.target.value)} error={f.erreurs.nom} disabled={restreint} data-autofocus={!restreint || undefined} />
                     <Select label="Statut" options={STATUTS.delegation} value={v.statut} onChange={(e) => f.set("statut", e.target.value as Delegation["statut"])} disabled={restreint} />
+                    <Select label="OPH" help="Organisation à laquelle appartient la délégation" options={organisations.options.filter((o) => o.value)} placeholder="Aucune" value={v.ophId} onChange={(e) => f.set("ophId", e.target.value)} error={f.erreurs.ophId} disabled={restreint} />
                     <Select label="Région" options={refs.pourSaisie("REGION", d?.regionId)} placeholder="Choisir…" value={v.regionId} onChange={(e) => f.set("regionId", e.target.value)} disabled={restreint} />
                     <Input label="Commune" value={v.commune} onChange={(e) => f.set("commune", e.target.value)} />
                     <Input label="Responsable" value={v.responsableNom} onChange={(e) => f.set("responsableNom", e.target.value)} />
                     <Input label="Téléphone" type="tel" value={v.telephone} onChange={(e) => f.set("telephone", e.target.value)} />
                     <Input label="E-mail" type="email" value={v.email} onChange={(e) => f.set("email", e.target.value)} error={f.erreurs.email} />
                     <Input label="Adresse" value={v.adresse} onChange={(e) => f.set("adresse", e.target.value)} />
-                    <Input label="Latitude" inputMode="decimal" value={v.latitude} onChange={(e) => f.set("latitude", e.target.value)} error={f.erreurs.latitude} help="Pour la carte du site (ex. 5.3600)" />
-                    <Input label="Longitude" inputMode="decimal" value={v.longitude} onChange={(e) => f.set("longitude", e.target.value)} error={f.erreurs.longitude} help="Ex. -4.0083" />
                 </Grille>
                 <Textarea label="Présentation" rows={3} value={v.description} onChange={(e) => f.set("description", e.target.value)} />
             </div>

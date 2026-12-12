@@ -1,4 +1,4 @@
-import { Role } from "@prisma/client";
+import { Prisma, Role } from "@prisma/client";
 import { ROLES_PERSONNEL } from "./roles";
 
 /**
@@ -113,6 +113,12 @@ export function validationsDe(role: Role): ModuleSoumission[] {
 export const peutLire = (role: Role, m: ModuleAdmin) => permissionsDe(role)[m] !== null;
 export const peutEcrire = (role: Role, m: ModuleAdmin) => permissionsDe(role)[m] === E;
 export const peutValider = (role: Role, m: ModuleSoumission) => validationsDe(role).includes(m);
+
+/** OPH visibles par le Responsable de délégation : celle à qui appartient sa délégation (sinon aucun filtre). */
+export function filtreOphDelegation(user: { role: Role; delegationId: number | null }): Prisma.AdherentWhereInput {
+    const imposee = delegationImposee(user);
+    return imposee === undefined ? {} : { delegationsOph: { some: { id: imposee } } };
+}
 
 /** Délégation imposée au Responsable de délégation (undefined pour les autres rôles). */
 export function delegationImposee(user: { role: Role; delegationId: number | null }): number | undefined {

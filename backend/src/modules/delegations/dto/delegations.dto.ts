@@ -17,10 +17,13 @@ export class DelegationDto {
     @IsOptional() @Transform(vide) @Type(() => Number) @IsLongitude() longitude?: number | null;
     @IsOptional() @IsString() description?: string;
     @IsOptional() @IsEnum(StatutDelegation) statut?: StatutDelegation;
+    /** OPH à laquelle appartient la délégation */
+    @IsOptional() @Transform(vide) @Type(() => Number) @IsInt() ophId?: number | null;
 }
 export class DelegationMajDto extends PartialType(DelegationDto) {}
 
 export class DelegationQueryDto extends ListeQueryDto {
     @IsOptional() @Type(() => Number) @IsInt() regionId?: number;
     @IsOptional() @IsEnum(StatutDelegation) statut?: StatutDelegation;
+    @IsOptional() @Type(() => Number) @IsInt() ophId?: number;
 }

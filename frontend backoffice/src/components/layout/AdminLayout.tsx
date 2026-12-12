@@ -6,7 +6,6 @@ import { Spinner } from "@/components/ui/Feedback";
 import { Sidebar } from "./Sidebar";
 import { Topbar } from "./Topbar";
 
-const KEY = "caph.menu.ferme";
 const ECRAN_LARGE = "(min-width: 1024px)";
 
 function useEcranLarge() {
@@ -26,24 +25,9 @@ export function AdminLayout() {
     const large = useEcranLarge();
     const bouton = useRef<HTMLButtonElement>(null);
 
-    // Ordinateur : ouverte par défaut (choix mémorisé). Mobile : fermée par défaut.
-    const [ouverteBureau, setOuverteBureau] = useState(() => {
-        try {
-            return localStorage.getItem(KEY) !== "1";
-        } catch {
-            return true;
-        }
-    });
+    // Ordinateur : barre latérale toujours affichée. Mobile : panneau ouvert avec le bouton menu.
     const [ouverteMobile, setOuverteMobile] = useState(false);
-    const ouverte = large ? ouverteBureau : ouverteMobile;
-
-    useEffect(() => {
-        try {
-            localStorage.setItem(KEY, ouverteBureau ? "0" : "1");
-        } catch {
-            /* stockage indisponible */
-        }
-    }, [ouverteBureau]);
+    const ouverte = large || ouverteMobile;
 
     const fermerMobile = useCallback(() => {
         setOuverteMobile((o) => {
@@ -80,12 +64,8 @@ export function AdminLayout() {
             </a>
             {!large && ouverteMobile && <div className="animate-fade fixed inset-0 z-40 bg-[#0b1e45]/50 motion-reduce:animate-none" onClick={fermerMobile} aria-hidden />}
             <Sidebar open={ouverte} mobile={!large} onNavigate={() => !large && fermerMobile()} />
-            <div className={cn("transition-[padding] duration-200 motion-reduce:transition-none", large && ouverteBureau && "lg:pl-[240px]")}>
-                <Topbar
-                    boutonRef={bouton}
-                    menuOuvert={ouverte}
-                    onBasculerMenu={() => (large ? setOuverteBureau((o) => !o) : ouverteMobile ? fermerMobile() : setOuverteMobile(true))}
-                />
+            <div className={cn("transition-[padding] duration-200 motion-reduce:transition-none", large && "lg:pl-[240px]")}>
+                <Topbar boutonRef={bouton} boutonMenu={!large} menuOuvert={ouverteMobile} onOuvrirMenu={() => setOuverteMobile(true)} />
                 <main id="contenu" tabIndex={-1} className="mx-auto w-full max-w-[1480px] px-4 py-6 outline-none sm:px-6 lg:px-8 lg:py-8">
                     <Outlet />
                 </main>

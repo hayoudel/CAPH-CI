@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma, TypeRapport } from "@prisma/client";
 import type { Response } from "express";
-import { delegationImposee } from "../../common/constants/permissions";
+import { filtreOphDelegation } from "../../common/constants/permissions";
 import { UtilisateurConnecte } from "../../common/decorators/auth.decorators";
 import { SEL } from "../../common/utils/content.helpers";
 import { paginer, recherche, resultat } from "../../common/utils/pagination";
@@ -28,7 +28,7 @@ const SELECT = {
     traiteLe: true,
     createdAt: true,
     updatedAt: true,
-    adherent: { select: { id: true, denomination: true, sigle: true, delegation: SEL.delegation } },
+    adherent: { select: { id: true, denomination: true, sigle: true, delegationsOph: { select: { id: true, nom: true }, orderBy: { nom: "asc" } } } },
     soumisPar: SEL.personne,
     traitePar: SEL.personne,
     piecesJointes: { select: { id: true, nomFichier: true, mimeType: true, taille: true, createdAt: true } },
@@ -45,9 +45,9 @@ export class ReportsService {
     ) {}
 
     private perimetre(user: UtilisateurConnecte, delegationId?: number): Prisma.RapportWhereInput {
-        const imposee = delegationImposee(user);
-        const delegation = imposee ?? delegationId;
-        return delegation === undefined ? {} : { adherent: { delegationId: delegation } };
+        // Responsable de délégation : l'OPH à qui appartient sa délégation ; filtre facultatif par délégation
+        const filtres: Prisma.AdherentWhereInput[] = [filtreOphDelegation(user), ...(delegationId ? [{ delegationsOph: { some: { id: delegationId } } }] : [])];
+        return { adherent: { AND: filtres } };
     }
 
     async liste(q: RapportQueryDto, user: UtilisateurConnecte) {

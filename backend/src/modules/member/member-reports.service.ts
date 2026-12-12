@@ -150,7 +150,10 @@ export class MemberReportsService {
                 bouton: { libelle: "Ouvrir le back-office", url: this.notifications.lienBackoffice() },
             },
             {
-                aussi: a.delegationId ? await this.notifications.personnel([Role.RESPONSABLE_DE_DELEGATION], a.delegationId) : [],
+                aussi: await this.prisma.user.findMany({
+                    where: { statut: "ACTIF", role: Role.RESPONSABLE_DE_DELEGATION, delegation: { ophId: a.id } },
+                    select: { email: true, prenoms: true },
+                }),
                 secours: await this.notifications.personnel([Role.DIRECTION]),
             },
         );

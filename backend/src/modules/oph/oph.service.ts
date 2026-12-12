@@ -1,7 +1,7 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma, StatutValidation } from "@prisma/client";
 import type { Response } from "express";
-import { delegationImposee, peutLire, peutValider, validationsDe } from "../../common/constants/permissions";
+import { filtreOphDelegation, peutLire, peutValider, validationsDe } from "../../common/constants/permissions";
 import { UtilisateurConnecte } from "../../common/decorators/auth.decorators";
 import { SEL } from "../../common/utils/content.helpers";
 import { paginer, recherche, resultat } from "../../common/utils/pagination";
@@ -24,7 +24,7 @@ export class OphService {
     /** Cartes OPH avec le nombre de soumissions en attente, limité aux modules que le rôle valide. */
     async cartes(user: UtilisateurConnecte, q?: string) {
         const ophs = await this.prisma.adherent.findMany({
-            where: { type: "PERSONNE_MORALE", delegationId: delegationImposee(user), OR: recherche(q, ["denomination", "sigle", "ville", "siege"]) },
+            where: { type: "PERSONNE_MORALE", ...filtreOphDelegation(user), OR: recherche(q, ["denomination", "sigle", "ville", "siege"]) },
             select: {
                 id: true,
                 denomination: true,
@@ -73,7 +73,7 @@ export class OphService {
 
     async fiche(id: number, user?: UtilisateurConnecte) {
         const fiche = await this.prisma.adherent.findFirst({
-            where: { id, type: "PERSONNE_MORALE", delegationId: user ? delegationImposee(user) : undefined },
+            where: { id, type: "PERSONNE_MORALE", ...(user ? filtreOphDelegation(user) : {}) },
             select: SELECT_FICHE,
         });
         if (!fiche) throw new NotFoundException("Organisation introuvable.");
@@ -82,11 +82,11 @@ export class OphService {
 
     async annuaire(q: AnnuaireQueryDto, user: UtilisateurConnecte) {
         const { skip, take, page, limit } = paginer(q);
-        const imposee = delegationImposee(user);
         const where: Prisma.AdherentWhereInput = {
             type: "PERSONNE_MORALE",
             regionId: q.regionId,
-            delegationId: imposee ?? q.delegationId,
+            ...filtreOphDelegation(user),
+            ...(q.delegationId && { AND: [{ delegationsOph: { some: { id: q.delegationId } } }] }),
             typesHandicap: q.typeHandicapId ? { some: { typeHandicapId: q.typeHandicapId } } : undefined,
             OR: recherche(q.q, ["denomination", "sigle", "ville", "domaineZoneIntervention", "representantNom"]),
         };

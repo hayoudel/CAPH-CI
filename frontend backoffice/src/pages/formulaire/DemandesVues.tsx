@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { STATUTS } from "@/constants";
-import { useAction, useListe } from "@/hooks/useApi";
+import { useAction, useDonnee, useListe } from "@/hooks/useApi";
 import { useDebounce } from "@/hooks/useDebounce";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { StatusBadge } from "@/components/ui/Badge";
@@ -20,6 +21,17 @@ export function PartenariatsVue() {
     const [page, setPage] = useState(1);
     const [ouvert, setOuvert] = useState<DemandePartenariat | null>(null);
     const dq = useDebounce(q);
+    // Ouverture depuis la cloche de notifications
+    const [params, setParams] = useSearchParams();
+    const demande = params.get("demande");
+    const { data: cible } = useDonnee<DemandePartenariat>(demande ? `/admin/forms/partnerships/${demande}` : null);
+    useEffect(() => {
+        if (cible) setOuvert(cible);
+    }, [cible]);
+    const fermer = () => {
+        setOuvert(null);
+        if (demande) setParams((p) => (p.delete("demande"), p), { replace: true });
+    };
     const { data, isLoading, error, refetch } = useListe<DemandePartenariat>("/admin/forms/partnerships", { q: dq, statut, page });
     return (
         <>
@@ -44,7 +56,7 @@ export function PartenariatsVue() {
                 />
             )}
             <Pagination meta={data?.meta} onPage={setPage} />
-            {ouvert && <DetailPartenariat d={ouvert} onClose={() => setOuvert(null)} />}
+            {ouvert && <DetailPartenariat d={ouvert} onClose={fermer} />}
         </>
     );
 }

@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Check, Download, FileText, MessageSquareWarning, Search, ShieldCheck, ThumbsDown, ThumbsUp } from "lucide-react";
 import { STATUTS, TYPES, labelOf } from "@/constants";
 import { useAction, useDonnee, useListe } from "@/hooks/useApi";
@@ -25,6 +26,16 @@ export function AdhesionsVue() {
     const [filtres, setFiltres] = useState({ statut: "", typeDemandeur: "", nature: "" });
     const [page, setPage] = useState(1);
     const [ouvert, setOuvert] = useState<number | null>(null);
+    // Ouverture depuis la cloche de notifications
+    const [params, setParams] = useSearchParams();
+    const demande = params.get("demande");
+    useEffect(() => {
+        if (demande) setOuvert(Number(demande));
+    }, [demande]);
+    const fermer = () => {
+        setOuvert(null);
+        if (demande) setParams((p) => (p.delete("demande"), p), { replace: true });
+    };
     const dq = useDebounce(q);
     const { data, isLoading, error, refetch } = useListe<DemandeAdhesionResume>("/admin/forms/memberships", { q: dq, ...filtres, page });
     const filtre = (cle: keyof typeof filtres) => (e: React.ChangeEvent<HTMLSelectElement>) => (setFiltres((f) => ({ ...f, [cle]: e.target.value })), setPage(1));
@@ -57,7 +68,7 @@ export function AdhesionsVue() {
                 />
             )}
             <Pagination meta={data?.meta} onPage={setPage} />
-            {ouvert && <DetailAdhesion id={ouvert} onClose={() => setOuvert(null)} />}
+            {ouvert && <DetailAdhesion id={ouvert} onClose={fermer} />}
         </>
     );
 }
