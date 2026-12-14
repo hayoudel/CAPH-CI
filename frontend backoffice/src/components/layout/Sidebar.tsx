@@ -4,7 +4,7 @@ import { LogOut } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { peutVoir } from "@/constants";
 import { useAuth } from "@/context/AuthContext";
-import { NAV_ADMINISTRATION, NAV_GESTION, type NavGroupe } from "./navigation";
+import { NAV_ADMINISTRATION, NAV_GESTION, NAV_TABLEAU, type NavGroupe, type NavItem } from "./navigation";
 
 function initiales(nom: string, prenoms: string) {
     return `${nom.trim()[0] ?? ""}${prenoms.trim()[0] ?? ""}`.toUpperCase();
@@ -31,33 +31,36 @@ export function Sidebar({ open, mobile, onNavigate }: Props) {
     const { user, logout } = useAuth();
     const navigate = useNavigate();
 
+    const visible = (it: NavItem) => it.modules.some((m) => peutVoir(user, m));
+    const lien = (it: NavItem, taille: number) => (
+        <NavLink
+            to={it.to}
+            end={it.end}
+            onClick={onNavigate}
+            className={({ isActive }) =>
+                cn(
+                    "flex min-h-11 w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition-colors motion-reduce:transition-none",
+                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0b1e45]",
+                    isActive ? "bg-amber-400/15 text-amber-300" : "text-slate-200 hover:bg-white/10",
+                )
+            }
+        >
+            <span className="flex w-[18px] shrink-0 justify-center">
+                <it.icon size={taille} aria-hidden />
+            </span>
+            <span className="truncate">{it.label}</span>
+        </NavLink>
+    );
+
     const groupe = ({ titre, taille, items }: NavGroupe) => {
-        const visibles = items.filter((it) => it.modules.some((m) => peutVoir(user, m)));
+        const visibles = items.filter(visible);
         if (!visibles.length) return null;
         return (
             <>
                 <p className="mb-2 px-3 text-xs font-semibold uppercase tracking-widest text-slate-300">{titre}</p>
                 <ul className="space-y-1">
                     {visibles.map((it) => (
-                        <li key={it.to}>
-                            <NavLink
-                                to={it.to}
-                                end={it.end}
-                                onClick={onNavigate}
-                                className={({ isActive }) =>
-                                    cn(
-                                        "flex min-h-11 w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition-colors motion-reduce:transition-none",
-                                        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0b1e45]",
-                                        isActive ? "bg-amber-400/15 text-amber-300" : "text-slate-200 hover:bg-white/10",
-                                    )
-                                }
-                            >
-                                <span className="flex w-[18px] shrink-0 justify-center">
-                                    <it.icon size={taille} aria-hidden />
-                                </span>
-                                <span className="truncate">{it.label}</span>
-                            </NavLink>
-                        </li>
+                        <li key={it.to}>{lien(it, taille)}</li>
                     ))}
                 </ul>
             </>
@@ -89,6 +92,7 @@ export function Sidebar({ open, mobile, onNavigate }: Props) {
 
             {/* Navigation : seule zone qui défile */}
             <nav className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 py-4">
+                {visible(NAV_TABLEAU) && <div className="mb-5">{lien(NAV_TABLEAU, 18)}</div>}
                 <div>{groupe(NAV_GESTION)}</div>
                 {administration && <div className="mt-auto border-t border-white/15 pt-5">{administration}</div>}
             </nav>

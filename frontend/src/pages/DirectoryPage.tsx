@@ -124,7 +124,7 @@ export function DirectoryDetailPage() {
         <dl className="dl">
           <dt>Ville</dt><dd>{o.ville ?? 'Non précisée'}</dd>
           <dt>Région</dt><dd>{o.region?.libelle ?? 'Non précisée'}</dd>
-          <dt>Délégation CAPH-CI</dt><dd>{o.delegation?.nom ?? 'Non précisée'}</dd>
+          <dt>Délégations</dt><dd>{o.delegationsOph.map((d) => d.nom).join(', ') || 'Aucune'}</dd>
           <dt>Domaine et zone d’intervention</dt><dd>{o.domaineZoneIntervention ?? 'Non précisés'}</dd>
         </dl>
         <h3 style={{ marginTop: 'var(--space-4)' }}>Types de handicap concernés</h3>

@@ -12,7 +12,12 @@ export function ValidationAlert({ statut, motif, what }: { statut: StatutValidat
   if (statut === 'BROUILLON') return <Alert kind="info" title="Brouillon">Rien n’a encore été envoyé à la CAPH-CI. Soumettez {what} quand le contenu est prêt.</Alert>;
   if (statut === 'EN_ATTENTE') return <Alert kind="info" title="En attente de validation">La CAPH-CI examine votre proposition. Elle ne peut plus être modifiée pendant l’examen.</Alert>;
   if (statut === 'REFUSEE') return <Alert kind="error" title="Proposition refusée">{motif ?? 'La CAPH-CI n’a pas retenu cette proposition.'} Vous pouvez la corriger puis la soumettre de nouveau.</Alert>;
-  return <Alert kind="success" title="Validée et publiée">La CAPH-CI a validé votre proposition : elle est publiée.</Alert>;
+  return (
+    <Alert kind="success" title="Validée et publiée">
+      La CAPH-CI a validé votre proposition : elle est publiée. Vous pouvez encore la modifier : elle sera alors retirée du site,
+      puis publiée de nouveau dès que la CAPH-CI aura validé la nouvelle version.
+    </Alert>
+  );
 }
 
 export const OPTIONS_VALIDATION = Object.entries(STATUTS_VALIDATION).map(([value, label]) => ({ value, label }));

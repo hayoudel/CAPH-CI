@@ -38,6 +38,6 @@ export const SELECT_FICHE = {
     publierEmail: true,
     publierAdresse: true,
     region: SEL.option,
-    delegation: SEL.delegation,
+    delegationsOph: { select: { id: true, nom: true }, orderBy: { nom: "asc" } },
     typesHandicap: { select: { typeHandicap: SEL.option } },
 } satisfies Prisma.AdherentSelect;

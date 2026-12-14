@@ -182,7 +182,7 @@ export class PublicService {
         const where: Prisma.AdherentWhereInput = {
             ...this.ophVisible,
             regionId: q.regionId,
-            delegationId: q.delegationId,
+            delegationsOph: q.delegationId ? { some: { id: q.delegationId } } : undefined,
             typesHandicap: q.typeHandicapId ? { some: { typeHandicapId: q.typeHandicapId } } : undefined,
             domaineZoneIntervention: q.domaine ? { contains: q.domaine, mode: "insensitive" } : undefined,
             OR: recherche(q.q, ["denomination", "sigle", "ville"]),
@@ -224,21 +224,22 @@ export class PublicService {
 
     // ─── Délégations ───
 
-    /** Toutes les délégations (carte interactive) : coordonnées GPS et nombre d'OPH. */
+    /** Toutes les délégations (carte interactive) : coordonnées GPS et OPH propriétaire. */
     async delegations() {
         const ds = await this.prisma.delegation.findMany({
             where: { statut: { not: "INACTIVE" } },
             select: {
                 ...PUB.delegation,
-                _count: { select: { adherents: { where: this.ophVisible } } },
+                oph: { select: { id: true, denomination: true, sigle: true, statut: true } },
             },
             orderBy: { nom: "asc" },
         });
-        return ds.map(({ _count, latitude, longitude, ...d }) => ({
+        // L'OPH propriétaire n'est affichée que si elle est active (comme dans l'annuaire public)
+        return ds.map(({ latitude, longitude, oph, ...d }) => ({
             ...d,
+            oph: oph && oph.statut === "ACTIF" ? { id: oph.id, denomination: oph.denomination, sigle: oph.sigle } : null,
             latitude: latitude && Number(latitude),
             longitude: longitude && Number(longitude),
-            nombreOph: _count.adherents,
         }));
     }
 
@@ -251,7 +252,7 @@ export class PublicService {
         const { regionId, latitude, longitude, ...reste } = d;
         const [organisations, actualites, evenements, projets] = await Promise.all([
             this.prisma.adherent.findMany({
-                where: { ...this.ophVisible, delegationId: id },
+                where: { ...this.ophVisible, delegationsOph: { some: { id } } },
                 select: SELECT_OPH,
                 orderBy: { denomination: "asc" },
             }),

@@ -26,6 +26,7 @@ import {
     INCLUDE_PROPOSITION,
     LIBELLES_PROPOSITION,
     SELECT_PIECE,
+    STATUTS_EDITABLES,
     STATUTS_MODIFIABLES,
     TYPES_PROPOSITION,
     TypeAvecPieces,
@@ -112,7 +113,6 @@ export class MemberProposalsService {
             data: {
                 ...dto,
                 ...(slug && { slug }),
-                ...(type === "events" && { delegationId: a.delegationId }),
                 adherentId: a.id,
                 soumisParId: user.id,
                 statutValidation: "BROUILLON",
@@ -126,15 +126,26 @@ export class MemberProposalsService {
     async modifier(type: TypeProposition, id: number, dto: Donnees, user: UtilisateurConnecte) {
         this.verifierType(type, user);
         await adherentDuMembre(this.prisma, user, { oph: true, ecriture: true });
-        const actuel = await this.modifiable(type, id, user);
+        const actuel = await this.modifiable(type, id, user, { publiee: true });
         await this.verifier(type, dto, actuel);
-        const element = await this.modele(type).update({ where: { id }, data: dto, include: INCLUDE_PROPOSITION[type] });
+        const republication = actuel.statutValidation === "VALIDEE";
+        // Une publication validée modifiée repasse en brouillon : retirée du site jusqu'à la nouvelle validation
+        const element = await this.modele(type).update({
+            where: { id },
+            data: { ...dto, ...(republication && { statutValidation: "BROUILLON", motifRefus: null }) },
+            include: INCLUDE_PROPOSITION[type],
+        });
         // Ancien fichier remplacé : supprimé du disque
         const champ = type === "documents" ? "fichierUrl" : "imageUrl";
         const ancien = actuel[champ] as string | null | undefined;
         const nouveau = (dto as Record<string, unknown>)[champ];
         if (nouveau !== undefined && ancien && nouveau !== ancien) await this.uploads.supprimer(ancien);
-        await this.tracer(user, type, `Modification de ${LIBELLES_PROPOSITION[type].article} « ${element.titre as string} »`, id);
+        await this.tracer(
+            user,
+            type,
+            `Modification de ${LIBELLES_PROPOSITION[type].article} « ${element.titre as string} »${republication ? " déjà publiée (retirée du site jusqu'à nouvelle validation)" : ""}`,
+            id,
+        );
         return this.nettoyer(type, element);
     }
 
@@ -154,13 +165,21 @@ export class MemberProposalsService {
 
         const oph = a.sigle ?? a.denomination ?? "Une OPH";
         const { module, article } = LIBELLES_PROPOSITION[type];
+        // Déjà validée une première fois : l'OPH soumet une nouvelle version d'une publication
+        const nouvelleVersion = Boolean(actuel.valideeLe ?? actuel.valideLe);
         this.notifications.service(
             "espace_oph",
-            `Nouvelle proposition à valider : « ${actuel.titre as string} » (${oph})`,
+            nouvelleVersion
+                ? `Publication modifiée à valider : « ${actuel.titre as string} » (${oph})`
+                : `Nouvelle proposition à valider : « ${actuel.titre as string} » (${oph})`,
             {
-                apercu: `${oph} propose ${article} « ${actuel.titre as string} ».`,
-                titre: "Nouvelle proposition à valider",
-                paragraphes: [`${oph} a soumis ${article} ci-dessous. Elle attend votre validation dans l'Espace OPH du back-office avant d'être publiée.`],
+                apercu: nouvelleVersion ? `${oph} a modifié ${article} « ${actuel.titre as string} ».` : `${oph} propose ${article} « ${actuel.titre as string} ».`,
+                titre: nouvelleVersion ? "Publication modifiée à valider" : "Nouvelle proposition à valider",
+                paragraphes: [
+                    nouvelleVersion
+                        ? `${oph} a modifié ${article} ci-dessous, que vous aviez déjà validée. Elle est retirée du site et attend votre nouvelle validation dans l'Espace OPH du back-office.`
+                        : `${oph} a soumis ${article} ci-dessous. Elle attend votre validation dans l'Espace OPH du back-office avant d'être publiée.`,
+                ],
                 details: [
                     ["Organisation", a.denomination ?? oph],
                     ["Rubrique", module],
@@ -204,7 +223,7 @@ export class MemberProposalsService {
         this.verifierType(type, user);
         this.verifierPieces(type);
         await adherentDuMembre(this.prisma, user, { oph: true, ecriture: true });
-        await this.modifiable(type, id, user);
+        await this.retirerSiPubliee(type, await this.modifiable(type, id, user, { publiee: true }));
         const lien = type === "news" ? { actualiteId: id } : { projetId: id };
         if ((await this.prisma.pieceJointe.count({ where: lien })) >= 10) throw new BadRequestException("10 pièces jointes maximum.");
         const enregistre = await this.uploads.enregistrer(fichier, true);
@@ -218,7 +237,7 @@ export class MemberProposalsService {
         this.verifierType(type, user);
         this.verifierPieces(type);
         await adherentDuMembre(this.prisma, user, { oph: true, ecriture: true });
-        await this.modifiable(type, id, user);
+        await this.retirerSiPubliee(type, await this.modifiable(type, id, user, { publiee: true }));
         const piece = await this.prisma.pieceJointe.findFirst({ where: { id: pieceId, ...(type === "news" ? { actualiteId: id } : { projetId: id }) } });
         if (!piece) throw new NotFoundException("Pièce jointe introuvable.");
         await this.prisma.pieceJointe.delete({ where: { id: pieceId } });
@@ -247,16 +266,27 @@ export class MemberProposalsService {
         return element;
     }
 
-    private async modifiable(type: TypeProposition, id: number, user: UtilisateurConnecte) {
+    /**
+     * Proposition de l'OPH qu'on peut changer. Par défaut (soumission, suppression) : brouillon ou refusée.
+     * Avec `publiee` (modification du contenu, pièces jointes) : aussi une publication déjà validée.
+     */
+    private async modifiable(type: TypeProposition, id: number, user: UtilisateurConnecte, options: { publiee?: boolean } = {}) {
         const element = await this.trouver(type, id, user);
-        if (!(STATUTS_MODIFIABLES as readonly string[]).includes(element.statutValidation as string)) {
+        const permis: readonly string[] = options.publiee ? STATUTS_EDITABLES : STATUTS_MODIFIABLES;
+        if (!permis.includes(element.statutValidation as string)) {
             throw new BadRequestException(
                 element.statutValidation === "EN_ATTENTE"
-                    ? "Cette proposition est en cours de validation par la CAPH-CI : elle ne peut plus être modifiée."
-                    : "Cette proposition a été validée et publiée : elle ne peut plus être modifiée.",
+                    ? "Cette proposition est en cours de validation par la CAPH-CI : elle ne peut pas être modifiée pendant l'examen."
+                    : "Cette publication a été validée : modifiez-la, puis soumettez la nouvelle version à la CAPH-CI.",
             );
         }
         return element;
+    }
+
+    /** Changer les pièces jointes d'une publication validée la retire du site jusqu'à la nouvelle validation. */
+    private async retirerSiPubliee(type: TypeProposition, element: Record<string, unknown>) {
+        if (element.statutValidation !== "VALIDEE") return;
+        await this.modele(type).update({ where: { id: element.id as number }, data: { statutValidation: "BROUILLON", motifRefus: null } });
     }
 
     /** Listes de référence et cohérence des données, selon le type. */

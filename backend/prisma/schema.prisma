@@ -365,10 +365,12 @@ model Delegation {
   longitude      Decimal?         @db.Decimal(9, 6)
   description    String?          @db.Text
   statut         StatutDelegation @default(ACTIVE)
+  /// OPH à laquelle appartient la délégation (une OPH peut avoir plusieurs délégations)
+  ophId          Int?
+  oph            Adherent?        @relation("DelegationsOph", fields: [ophId], references: [id], onDelete: SetNull)
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
 
-  adherents              Adherent[]
   users                  User[]
   actualites             Actualite[]
   evenements             Evenement[]
@@ -377,6 +379,7 @@ model Delegation {
   demandesDerogatoires   DemandeAdhesion[]      @relation("DemandeDelegationDerogatoire")
   communications         CommunicationInterne[]
 
+  @@index([ophId])
   @@map("delegation")
 }
 
@@ -388,8 +391,6 @@ model Adherent {
   statut          StatutAdherent @default(ACTIF)
   membreHonoraire Boolean        @default(false)
   dateAdhesion    DateTime       @default(now())
-  delegationId    Int?
-  delegation      Delegation?    @relation(fields: [delegationId], references: [id], onDelete: SetNull)
   regionId        Int?
   region          Referentiel?   @relation("AdherentRegion", fields: [regionId], references: [id])
   ville           String?
@@ -433,6 +434,8 @@ model Adherent {
 
   typesHandicap   AdherentTypeHandicap[]
   users           User[]
+  /// Délégations appartenant à l'OPH
+  delegationsOph  Delegation[]   @relation("DelegationsOph")
   demandes        DemandeAdhesion[]
   cotisations     Cotisation[]
   actualites      Actualite[]

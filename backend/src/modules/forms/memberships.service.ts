@@ -131,13 +131,11 @@ export class MembershipsService {
                 if (!adherentId) throw new BadRequestException("Ce renouvellement n'est rattaché à aucun adhérent existant.");
                 await tx.adherent.update({ where: { id: adherentId }, data: { statut: "ACTIF", membreHonoraire: d.membreHonoraire } });
             } else {
-                const delegationId = d.delegationDerogatoireId ?? d.delegationSolliciteeId;
                 const adherent = await tx.adherent.create({
                     data: {
                         numeroAdherent: reference("ADH"),
                         type: d.typeDemandeur,
                         membreHonoraire: d.membreHonoraire,
-                        delegationId,
                         telephone: d.telephone,
                         email: d.email,
                         ville: d.ville,

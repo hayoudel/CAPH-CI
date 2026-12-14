@@ -15,7 +15,7 @@ import { Modal } from '../../ui/Modal';
 import { Pager } from '../../ui/Pager';
 import { Spinner } from '../../ui/Spinner';
 import { BoutonsProposition, MesPropositions, Vues } from './MesPropositions';
-import { enregistrerProposition, FLASHES, nettoyer, rafraichir, type Intent } from './propositions';
+import { enregistrerProposition, flashEnregistrement, nettoyer, rafraichir, type Intent } from './propositions';
 
 const time = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' });
 const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
@@ -57,7 +57,7 @@ function EvenementForm({ edit, onClose, onDone }: { edit?: EvenementPropose; onC
         dateDebut: new Date(f.dateDebut).toISOString(), dateFin: f.dateFin ? new Date(f.dateFin).toISOString() : null,
       }, intent, edit?.id);
       rafraichir(qc, 'events');
-      onDone({ kind: 'success', ...FLASHES[intent] });
+      onDone({ kind: 'success', ...flashEnregistrement(intent, edit?.statutValidation === 'VALIDEE') });
     } catch (e) { setNotice(errorNotice(e, 'Enregistrement impossible')); setBusy(null); }
   }
 

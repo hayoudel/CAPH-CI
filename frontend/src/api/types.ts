@@ -125,7 +125,7 @@ export interface FicheOph {
   numeroRecepisse: string | null; description: string | null; ville: string | null; telephone: string | null; email: string | null;
   representantNom: string | null; representantFonction: string | null; representantTelephone: string | null; representantEmail: string | null;
   publierTelephone: boolean; publierEmail: boolean; publierAdresse: boolean;
-  region: Option | null; delegation: { id: number; nom: string } | null; typesHandicap: { typeHandicap: Option }[];
+  region: Option | null; delegationsOph: { id: number; nom: string }[]; typesHandicap: { typeHandicap: Option }[];
   nombreComptes: number; peutModifier: boolean;
 }
 
@@ -151,7 +151,7 @@ export interface TableauDeBord {
 export interface OphPublique {
   id: number; denomination: string | null; sigle: string | null; logoUrl: string | null; ville: string | null; description: string | null;
   domaineZoneIntervention: string | null; membreHonoraire: boolean; dateAdhesion: string; region: Option | null;
-  delegation: { id: number; nom: string } | null; typesHandicap: Option[]; telephone: string | null; email: string | null; adresse: string | null;
+  delegationsOph: { id: number; nom: string }[]; typesHandicap: Option[]; telephone: string | null; email: string | null; adresse: string | null;
 }
 
 export interface DelegationPublique { id: number; nom: string; commune: string | null; region?: Option | null }

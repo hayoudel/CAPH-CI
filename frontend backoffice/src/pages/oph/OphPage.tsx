@@ -1,185 +1,177 @@
-import { useMemo, useState } from "react";
-import { CheckCircle2, ChevronDown, ChevronUp, Download, FileText, IdCard, MapPin, Paperclip, XCircle } from "lucide-react";
+import { useState } from "react";
+import { CheckCircle2, Download, FileText, MapPin, Paperclip, XCircle } from "lucide-react";
 import { peutValider, peutVoir, STATUTS } from "@/constants";
 import { useAuth } from "@/context/AuthContext";
 import { useAction, useDonnee, useListe } from "@/hooks/useApi";
 import { useToast } from "@/context/ToastContext";
-import { apiError, downloadFile } from "@/lib/api";
+import { apiError, downloadFile, fileUrl } from "@/lib/api";
 import { useDebounce } from "@/hooks/useDebounce";
-import { cn } from "@/lib/cn";
 import { formatDate, formatDateTime, formatFCFA, formatSize } from "@/lib/format";
 import { StatusBadge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, InfoRow } from "@/components/ui/Card";
 import { DataTable } from "@/components/ui/DataTable";
-import { Alert, EmptyState, Skeleton } from "@/components/ui/Feedback";
+import { Alert, EmptyState, OrgLogo } from "@/components/ui/Feedback";
 import { SearchInput, Select } from "@/components/ui/Field";
 import { Drawer, useConfirm } from "@/components/ui/Modal";
 import { Pagination } from "@/components/ui/Pagination";
 import { Tabs } from "@/components/ui/Tabs";
 import { Barre, Erreur, Page } from "@/components/shared";
 import type { Actualite, Evenement, OphCarte, Opportunite, PieceJointe, Projet, Soumission } from "@/types";
-import { FicheOphDrawer } from "./FicheOphDrawer";
+import { FicheOphContenu } from "./FicheOphDrawer";
 import { RapportsOph } from "./RapportsOph";
+import { VueDetail } from "./VueDetail";
 
 type ModuleS = "news" | "projects" | "opportunities" | "events";
-type Onglet = ModuleS | "rapports";
+type Onglet = "fiche" | ModuleS | "rapports";
 const MODULES: { id: ModuleS; label: string }[] = [
     { id: "news", label: "Actualités" },
     { id: "projects", label: "Projets & Programmes" },
     { id: "opportunities", label: "Opportunités" },
     { id: "events", label: "Agenda" },
 ];
-const PAR_LIGNE = 5;
 
+/** Espace OPH : tableau des organisations ; un clic ouvre le panneau de l'OPH (fiche, propositions, rapports). */
 export default function OphPage() {
     const { user } = useAuth();
-    // Onglets limités aux modules que le rôle valide, plus les rapports s'il peut les lire ; sans aucun, la carte ouvre la fiche de l'OPH
-    const modules: { id: Onglet; label: string }[] = [
+    // Onglets du panneau : propositions des modules que le rôle valide, puis rapports s'il peut les lire
+    const onglets: { id: Exclude<Onglet, "fiche">; label: string }[] = [
         ...MODULES.filter((m) => peutValider(user, m.id)),
         ...(peutVoir(user, "rapports") ? [{ id: "rapports" as const, label: "Rapports" }] : []),
     ];
     const [q, setQ] = useState("");
     const dq = useDebounce(q);
-    const [deplie, setDeplie] = useState(false);
-    const [selection, setSelection] = useState<number | null>(null);
-    const [fiche, setFiche] = useState<number | null>(null);
+    const [ouverte, setOuverte] = useState<number | null>(null);
     const { data: ophs, isLoading, error, refetch } = useDonnee<OphCarte[]>("/admin/oph", { q: dq });
-
-    // Repliée : une ligne de 5 cartes. L'OPH sélectionnée reste toujours visible.
-    const visibles = useMemo(() => {
-        const liste = ophs ?? [];
-        if (deplie || liste.length <= PAR_LIGNE) return liste;
-        const debut = liste.slice(0, PAR_LIGNE);
-        const choisie = liste.find((o) => o.id === selection);
-        return choisie && !debut.includes(choisie) ? [...debut.slice(0, PAR_LIGNE - 1), choisie] : debut;
-    }, [ophs, deplie, selection]);
-    const choisie = ophs?.find((o) => o.id === selection) ?? null;
+    const oph = ophs?.find((o) => o.id === ouverte) ?? null;
 
     return (
         <Page
             titre="Espace OPH"
-            description={modules.length ? "Consultez les organisations de personnes handicapées et validez leurs soumissions." : "Consultez les fiches des organisations de personnes handicapées."}
+            description={onglets.length ? "Cliquez sur une organisation pour ouvrir sa fiche, traiter ses propositions et ses rapports." : "Cliquez sur une organisation pour ouvrir sa fiche."}
         >
-            <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <SearchInput value={q} onChange={setQ} placeholder="Rechercher par nom ou localisation…" className="sm:w-96" label="Rechercher une OPH" />
-                {ophs && <p className="text-sm text-muted" aria-live="polite">{ophs.length} organisation{ophs.length > 1 ? "s" : ""}</p>}
-            </div>
-
-            {error ? (
-                <Erreur erreur={error} onRetry={refetch} />
-            ) : isLoading ? (
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">{Array.from({ length: 5 }, (_, i) => <Skeleton key={i} className="h-24" />)}</div>
-            ) : !ophs?.length ? (
-                <EmptyState title={dq ? "Aucune OPH ne correspond à la recherche" : "Aucune OPH adhérente pour le moment"} description="Les OPH apparaissent ici après l'acceptation de leur demande d'adhésion." />
-            ) : (
-                <>
-                    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-                        {visibles.map((o) => (
-                            <li key={o.id}>
-                                <button
-                                    type="button"
-                                    aria-pressed={modules.length ? o.id === selection : undefined}
-                                    onClick={() => (modules.length ? setSelection(o.id === selection ? null : o.id) : setFiche(o.id))}
-                                    className={cn(
-                                        "card flex h-full w-full flex-col gap-1 p-3.5 text-left transition-colors hover:border-brand-300",
-                                        o.id === selection && "border-brand-600 ring-2 ring-brand-100",
-                                    )}
-                                >
-                                    <span className="line-clamp-2 text-sm font-semibold leading-snug">{o.denomination}</span>
-                                    <span className="flex items-center gap-1 text-xs text-muted"><MapPin className="size-3 shrink-0" aria-hidden />{[o.ville, o.region?.libelle].filter(Boolean).join(", ") || "Localisation non renseignée"}</span>
-                                    {o.totalEnAttente > 0 && (
-                                        <span className="mt-1 self-start rounded-full bg-accent-50 px-2 py-0.5 text-xs font-semibold text-accent-700 ring-1 ring-accent-100">
-                                            {o.totalEnAttente} en attente
-                                        </span>
-                                    )}
-                                </button>
-                            </li>
-                        ))}
-                    </ul>
-                    {ophs.length > PAR_LIGNE && (
-                        <div className="mt-3 flex justify-center">
-                            <Button variant="secondary" size="sm" onClick={() => setDeplie((d) => !d)} icon={deplie ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />} aria-expanded={deplie}>
-                                {deplie ? "Voir moins" : `Voir plus (${ophs.length - PAR_LIGNE})`}
-                            </Button>
-                        </div>
-                    )}
-                </>
-            )}
-
-            {modules.length > 0 && choisie ? (
-                <Soumissions key={choisie.id} oph={choisie} modules={modules} onFiche={() => setFiche(choisie.id)} />
-            ) : (
-                ophs &&
-                ophs.length > 0 && (
-                    <p className="mt-8 text-center text-sm text-muted">
-                        {modules.length ? "Sélectionnez une OPH pour afficher ses soumissions." : "Sélectionnez une OPH pour ouvrir sa fiche."}
-                    </p>
-                )
-            )}
-            <FicheOphDrawer id={fiche} onClose={() => setFiche(null)} />
-        </Page>
-    );
-}
-
-function Soumissions({ oph, modules, onFiche }: { oph: OphCarte; modules: { id: Onglet; label: string }[]; onFiche: () => void }) {
-    const [onglet, setOnglet] = useState<Onglet>(modules[0].id);
-    const module = onglet === "rapports" ? null : onglet;
-    const [statut, setStatut] = useState("");
-    const [page, setPage] = useState(1);
-    const [detail, setDetail] = useState<Soumission | null>(null);
-    const { data, isLoading, error, refetch } = useListe<Soumission>(`/admin/oph/${oph.id}/submissions`, { module, statutValidation: statut, page, limit: 10 }, !!module);
-
-    return (
-        <section className="mt-8" aria-labelledby="soumissions-titre">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-                <h2 id="soumissions-titre" className="text-lg font-semibold">Soumissions de {oph.sigle ?? oph.denomination}</h2>
-                <Button variant="secondary" size="sm" icon={<IdCard className="size-4" />} onClick={onFiche}>Voir la fiche de l'OPH</Button>
-            </div>
             <Card padded={false}>
-                <div className="px-4 pt-2">
-                    <Tabs tabs={modules.map((m) => ({ id: m.id, label: m.label, count: oph.enAttente[m.id] || undefined }))} value={onglet} onChange={(m) => (setOnglet(m as Onglet), setStatut(""), setPage(1))} />
-                </div>
-                {module ? (
-                <>
                 <Barre>
-                    <Select label="Statut" options={STATUTS.validation} placeholder="Tous" value={statut} onChange={(e) => (setStatut(e.target.value), setPage(1))} className="sm:w-48" />
+                    <SearchInput value={q} onChange={setQ} placeholder="Rechercher par nom ou localisation…" className="sm:w-96" label="Rechercher une OPH" />
+                    {ophs && <p className="text-sm text-muted sm:ml-auto" aria-live="polite">{ophs.length} organisation{ophs.length > 1 ? "s" : ""}</p>}
                 </Barre>
                 {error ? (
                     <Erreur erreur={error} onRetry={refetch} />
                 ) : (
-                    <DataTable<Soumission>
-                        caption={`Soumissions ${MODULES.find((m) => m.id === module)?.label}`}
+                    <DataTable<OphCarte>
+                        caption="Organisations de personnes handicapées"
                         loading={isLoading}
-                        rows={data?.items ?? []}
-                        onRowClick={setDetail}
-                        empty={<EmptyState title="Aucune soumission" description="Cette OPH n'a rien soumis dans ce module pour ce statut." />}
+                        rows={ophs ?? []}
+                        onRowClick={(o) => setOuverte(o.id)}
+                        empty={<EmptyState title={dq ? "Aucune OPH ne correspond à la recherche" : "Aucune OPH adhérente pour le moment"} description="Les OPH apparaissent ici après l'acceptation de leur demande d'adhésion." />}
                         columns={[
-                            { key: "titre", header: "Titre", render: (r) => <span className="font-medium">{r.titre}</span> },
-                            { key: "par", header: "Soumis par", hideOnMobile: true, render: (r) => (r.soumisPar ? `${r.soumisPar.prenoms} ${r.soumisPar.nom}` : "—") },
-                            { key: "date", header: "Reçu le", hideOnMobile: true, render: (r) => formatDate((r as Actualite).createdAt) },
-                            { key: "statut", header: "Statut", render: (r) => <StatusBadge options={STATUTS.validation} value={r.statutValidation} /> },
+                            {
+                                key: "oph",
+                                header: "Organisation",
+                                render: (o) => (
+                                    <span className="flex items-center gap-3">
+                                        <OrgLogo sigle={o.sigle ?? o.denomination ?? "OPH"} src={o.logoUrl ? fileUrl(o.logoUrl) : null} size="sm" />
+                                        <span className="min-w-0">
+                                            <span className="block font-medium">{o.denomination}</span>
+                                            {o.sigle && <span className="block text-xs text-muted">{o.sigle}</span>}
+                                        </span>
+                                    </span>
+                                ),
+                            },
+                            {
+                                key: "lieu",
+                                header: "Localisation",
+                                hideOnMobile: true,
+                                render: (o) => <span className="inline-flex items-center gap-1 text-sm"><MapPin className="size-3.5 shrink-0 text-muted" aria-hidden />{[o.ville, o.region?.libelle].filter(Boolean).join(", ") || "—"}</span>,
+                            },
+                            { key: "statut", header: "Statut", hideOnMobile: true, render: (o) => <StatusBadge options={STATUTS.adherent} value={o.statut} /> },
+                            ...(onglets.length
+                                ? [{
+                                      key: "attente",
+                                      header: "À traiter",
+                                      render: (o: OphCarte) =>
+                                          o.totalEnAttente > 0 ? (
+                                              <span className="rounded-full bg-accent-50 px-2 py-0.5 text-xs font-semibold text-accent-700 ring-1 ring-accent-100">{o.totalEnAttente} en attente</span>
+                                          ) : (
+                                              <span className="text-xs text-muted">—</span>
+                                          ),
+                                  }]
+                                : []),
                         ]}
                     />
                 )}
-                <Pagination meta={data?.meta} onPage={setPage} />
-                </>
-                ) : (
-                    <RapportsOph adherentId={oph.id} />
-                )}
             </Card>
-            {module && <DetailSoumission module={module} item={detail} onClose={() => setDetail(null)} />}
-        </section>
+            {oph && <PanneauOph key={oph.id} oph={oph} onglets={onglets} onClose={() => setOuverte(null)} />}
+        </Page>
     );
 }
 
-function DetailSoumission({ module, item, onClose }: { module: ModuleS; item: Soumission | null; onClose: () => void }) {
+/** Panneau latéral d'une OPH : onglets Fiche, propositions par module et rapports, traités sur place. */
+function PanneauOph({ oph, onglets, onClose }: { oph: OphCarte; onglets: { id: Exclude<Onglet, "fiche">; label: string }[]; onClose: () => void }) {
+    const [onglet, setOnglet] = useState<Onglet>(onglets.find((o) => (oph.enAttente[o.id] ?? 0) > 0)?.id ?? "fiche");
+    return (
+        <Drawer
+            open
+            onClose={onClose}
+            width="max-w-4xl"
+            title={oph.denomination ?? "OPH"}
+            subtitle={[oph.sigle, [oph.ville, oph.region?.libelle].filter(Boolean).join(", ")].filter(Boolean).join(" · ") || undefined}
+        >
+            <div className="px-5 pt-2">
+                <Tabs
+                    tabs={[{ id: "fiche", label: "Fiche" }, ...onglets.map((o) => ({ id: o.id, label: o.label, count: oph.enAttente[o.id] || undefined }))]}
+                    value={onglet}
+                    onChange={(id) => setOnglet(id as Onglet)}
+                />
+            </div>
+            {onglet === "fiche" && <FicheOphContenu id={oph.id} />}
+            {onglet === "rapports" && <RapportsOph key={oph.id} adherentId={oph.id} />}
+            {onglet !== "fiche" && onglet !== "rapports" && <PropositionsOph key={onglet} oph={oph} module={onglet} />}
+        </Drawer>
+    );
+}
+
+/** Propositions d'un module pour l'OPH : liste, puis détail avec validation ou refus sur place. */
+function PropositionsOph({ oph, module }: { oph: OphCarte; module: ModuleS }) {
+    const [statut, setStatut] = useState("");
+    const [page, setPage] = useState(1);
+    const [detail, setDetail] = useState<Soumission | null>(null);
+    const { data, isLoading, error, refetch } = useListe<Soumission>(`/admin/oph/${oph.id}/submissions`, { module, statutValidation: statut, page, limit: 10 });
+
+    if (detail) return <DetailSoumission module={module} item={detail} onClose={() => setDetail(null)} />;
+    return (
+        <>
+            <Barre>
+                <Select label="Statut" options={STATUTS.validation} placeholder="Tous" value={statut} onChange={(e) => (setStatut(e.target.value), setPage(1))} className="sm:w-48" />
+            </Barre>
+            {error ? (
+                <Erreur erreur={error} onRetry={refetch} />
+            ) : (
+                <DataTable<Soumission>
+                    caption={`Propositions : ${MODULES.find((m) => m.id === module)?.label}`}
+                    loading={isLoading}
+                    rows={data?.items ?? []}
+                    onRowClick={setDetail}
+                    empty={<EmptyState title="Aucune proposition" description="Cette OPH n'a rien proposé dans ce module pour ce statut." />}
+                    columns={[
+                        { key: "titre", header: "Titre", render: (r) => <span className="font-medium">{r.titre}</span> },
+                        { key: "par", header: "Proposé par", hideOnMobile: true, render: (r) => (r.soumisPar ? `${r.soumisPar.prenoms} ${r.soumisPar.nom}` : "—") },
+                        { key: "date", header: "Reçu le", hideOnMobile: true, render: (r) => formatDate((r as Actualite).createdAt) },
+                        { key: "statut", header: "Statut", render: (r) => <StatusBadge options={STATUTS.validation} value={r.statutValidation} /> },
+                    ]}
+                />
+            )}
+            <Pagination meta={data?.meta} onPage={setPage} />
+        </>
+    );
+}
+
+function DetailSoumission({ module, item, onClose }: { module: ModuleS; item: Soumission; onClose: () => void }) {
     const { user } = useAuth();
     const action = useAction(["/admin/oph", "/admin/news", "/admin/projects", "/admin/opportunities", "/admin/events", "/admin/submissions"]);
     const { confirm, dialog } = useConfirm();
     // Le détail complet (pièces jointes comprises) est relu depuis l'API
-    const { data: complet } = useDonnee<Soumission>(item ? `/admin/submissions/${module}/${item.id}` : null);
-    if (!item) return null;
+    const { data: complet } = useDonnee<Soumission>(`/admin/submissions/${module}/${item.id}`);
     const pieces = complet?.piecesJointes ?? [];
     const enAttente = item.statutValidation === "EN_ATTENTE";
     const autorise = peutValider(user, module);
@@ -203,12 +195,11 @@ function DetailSoumission({ module, item, onClose }: { module: ModuleS; item: So
 
     return (
         <>
-            <Drawer
-                open
-                onClose={onClose}
-                title={item.titre}
-                subtitle={<StatusBadge options={STATUTS.validation} value={item.statutValidation} />}
-                footer={
+            <VueDetail
+                onRetour={onClose}
+                titre={item.titre}
+                statut={<StatusBadge options={STATUTS.validation} value={item.statutValidation} />}
+                actions={
                     enAttente && autorise ? (
                         <>
                             <Button variant="outline-danger" icon={<XCircle className="size-4" />} onClick={refuser}>Refuser</Button>
@@ -217,7 +208,7 @@ function DetailSoumission({ module, item, onClose }: { module: ModuleS; item: So
                     ) : undefined
                 }
             >
-                <div className="space-y-4 p-5">
+                <>
                     {enAttente && !autorise && <Alert kind="info">Votre rôle permet de consulter cette soumission, pas de la valider.</Alert>}
                     {item.statutValidation === "REFUSEE" && item.motifRefus && <Alert kind="error" title="Motif du refus">{item.motifRefus}</Alert>}
                     <dl className="divide-y divide-line">
@@ -251,8 +242,8 @@ function DetailSoumission({ module, item, onClose }: { module: ModuleS; item: So
                     {pieces.length > 0 && (
                         <Fichiers titre="Pièces jointes" fichiers={pieces} chemin={(f) => `/admin/submissions/${module}/${item.id}/files/${f.id}`} />
                     )}
-                </div>
-            </Drawer>
+                </>
+            </VueDetail>
             {dialog}
         </>
     );
