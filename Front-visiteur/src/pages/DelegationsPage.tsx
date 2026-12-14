@@ -19,43 +19,82 @@ const onActivate = (action: () => void) => (event: KeyboardEvent) => {
 };
 
 function DelegationsPageContent({ delegations, initialId }: { delegations: Delegation[]; initialId: string | null }) {
-  const initial = delegations.find(d => d.id === initialId) ?? null;
+
+  const initial = delegations.find((d) => d.id === initialId) ?? null;
+
   const [search, setSearch] = useState('');
   const [view, setView] = useState<'map' | 'list'>('map');
-  const [zoneId, setZoneId] = useState<string | null>(initial?.zoneId ?? null);
-  const [delegationId, setDelegationId] = useState<string | null>(initial?.id ?? null);
+  const [zoneId, setZoneId] = useState<string | null>(
+    initial?.zoneId ?? null,
+  );
+  const [delegationId, setDelegationId] = useState<string | null>(
+    initial?.id ?? null,
+  );
   const [hoverId, setHoverId] = useState<string | null>(null);
 
   const filtered = useMemo(() => {
     const q = normalize(search);
+
     if (!q) return delegations;
-    return delegations.filter(d => normalize(`${d.name} ${d.chefLieu} ${d.district} ${regionName(d.zoneId)}`).includes(q));
+
+    return delegations.filter((d) =>
+      normalize(`${d.name} ${d.commune} ${d.region}`).includes(q),
+    );
   }, [delegations, search]);
 
   const matchesByZone = useMemo(() => {
     const map = new Map<string, number>();
-    filtered.forEach(d => map.set(d.zoneId, (map.get(d.zoneId) ?? 0) + 1));
+
+    filtered.forEach((d) => {
+      if (!d.zoneId) return;
+
+      map.set(d.zoneId, (map.get(d.zoneId) ?? 0) + 1);
+    });
+
     return map;
   }, [filtered]);
 
-  const zoneDelegations = zoneId ? delegations.filter(d => d.zoneId === zoneId) : [];
-  const selectedDelegation = delegations.find(d => d.id === delegationId) ?? null;
+  const zoneDelegations = zoneId
+    ? filtered.filter((d) => d.zoneId === zoneId)
+    : [];
 
-  const selectZone = (id: string) => { setZoneId(id); setDelegationId(null); };
-  const selectDelegation = (d: Delegation) => { setZoneId(d.zoneId); setDelegationId(d.id); };
-  const clearSelection = () => { setZoneId(null); setDelegationId(null); };
+  const selectedDelegation =
+    delegations.find((d) => d.id === delegationId) ?? null;
+
+  const selectZone = (id: string) => {
+    setZoneId(id);
+    setDelegationId(null);
+  };
+
+  const selectDelegation = (d: Delegation) => {
+    setZoneId(d.zoneId);
+    setDelegationId(d.id);
+  };
+
+  const clearSelection = () => {
+    setZoneId(null);
+    setDelegationId(null);
+  };
 
   const [width, height] = ciMap.viewBox;
-  const labelled = delegations.find(d => d.id === (hoverId ?? delegationId)) ?? null;
-  const ordered = [...filtered].sort((a, b) => (a.id === delegationId ? 1 : 0) - (b.id === delegationId ? 1 : 0));
+
+  const labelled = delegations.find(
+    (d) => d.id === (hoverId ?? delegationId),
+  ) ?? null;
+
+  const ordered = [...filtered].sort(
+    (a, b) =>
+      Number(a.id === delegationId) - Number(b.id === delegationId),
+  );
+
 
   return (
     <>
-      <PageHero
-        title="Nos délégations"
-        subtitle="Un réseau de 45 délégations régionales et communales au plus près des personnes handicapées."
-        breadcrumbs={[{ label: 'Délégations' }]}
-      />
+   <PageHero
+  title="Nos délégations"
+  subtitle="Découvrez les délégations territoriales de la CAPH-CI et leurs zones d'intervention."
+  breadcrumbs={[{ label: 'Délégations' }]}
+/>
 
       <section className="py-12 bg-white">
         <div className="max-w-7xl mx-auto px-4">
@@ -97,8 +136,7 @@ function DelegationsPageContent({ delegations, initialId }: { delegations: Deleg
                         role="button"
                         tabIndex={0}
                         aria-pressed={selected}
-                        aria-label={`Région ${region.name} : ${count} repère${count > 1 ? 's' : ''} provisoire${count > 1 ? 's' : ''}`}
-                        onClick={() => selectZone(region.id)}
+                        aria-label={`${region.name} : ${count} délégation${count > 1 ? 's' : ''}`} onClick={() => selectZone(region.id)}
                         onKeyDown={onActivate(() => selectZone(region.id))}
                         className={`map-zone stroke-white transition-colors ${fill}`}
                         strokeWidth={1.5}
@@ -107,48 +145,88 @@ function DelegationsPageContent({ delegations, initialId }: { delegations: Deleg
                     );
                   })}
 
-                  {ordered.map(d => {
-                    const { x, y } = projectPoint(d.lat, d.lng);
-                    const selected = d.id === delegationId;
-                    return (
-                      <g
-                        key={d.id}
-                        role="button"
-                        tabIndex={0}
-                        aria-pressed={selected}
-                        aria-label={`${d.chefLieu} : ${d.name} (repère provisoire)`}
-                        className="map-point"
-                        onClick={() => selectDelegation(d)}
-                        onKeyDown={onActivate(() => selectDelegation(d))}
-                        onMouseEnter={() => setHoverId(d.id)}
-                        onMouseLeave={() => setHoverId(null)}
-                        onFocus={() => setHoverId(d.id)}
-                        onBlur={() => setHoverId(null)}
-                      >
-                        <circle cx={x} cy={y} r={16} fill="transparent" />
-                        {selected && <circle cx={x} cy={y} r={11} fill="none" stroke="#1A1A1A" strokeWidth={2.5} />}
-                        <circle cx={x} cy={y} r={6.5} fill="#F56600" stroke="#fff" strokeWidth={2} />
-                      </g>
-                    );
-                  })}
 
-                  {labelled && (() => {
+                  {ordered
+                    .filter(
+                      (d) => d.lat !== null && d.lng !== null,
+                    )
+                    .map((d) => {
+                      const { x, y } = projectPoint(d.lat!, d.lng!);
+                      const selected = d.id === delegationId;
+
+                      return (
+                        <g
+                          key={d.id}
+                          role="button"
+                          tabIndex={0}
+                          aria-pressed={selected}
+                          aria-label={`${d.commune} : ${d.name}`}
+                          className="map-point"
+                          onClick={() => selectDelegation(d)}
+                          onKeyDown={onActivate(() => selectDelegation(d))}
+                          onMouseEnter={() => setHoverId(d.id)}
+                          onMouseLeave={() => setHoverId(null)}
+                          onFocus={() => setHoverId(d.id)}
+                          onBlur={() => setHoverId(null)}
+                        >
+                          <circle cx={x} cy={y} r={16} fill="transparent" />
+
+                          {selected && (
+                            <circle
+                              cx={x}
+                              cy={y}
+                              r={11}
+                              fill="none"
+                              stroke="#1A1A1A"
+                              strokeWidth={2.5}
+                            />
+                          )}
+
+                          <circle
+                            cx={x}
+                            cy={y}
+                            r={6.5}
+                            fill={d.statut === 'ACTIVE' ? '#F56600' : '#64748B'}
+                            stroke="#fff"
+                            strokeWidth={2}
+                          />
+                        </g>
+                      );
+                    })}
+
+
+
+                  {labelled && labelled.lat !== null && labelled.lng !== null && (() => {
                     const { x, y } = projectPoint(labelled.lat, labelled.lng);
+
                     return (
-                      <text x={x} y={y - 16} textAnchor="middle" fontSize={15} fontWeight={700} fill="#1A1A1A" stroke="#fff" strokeWidth={4} paintOrder="stroke" pointerEvents="none" aria-hidden="true">
-                        {labelled.chefLieu}
+                      <text
+                        x={x}
+                        y={y - 16}
+                        textAnchor="middle"
+                        fontSize={15}
+                        fontWeight={700}
+                        fill="#1A1A1A"
+                        stroke="#fff"
+                        strokeWidth={4}
+                        paintOrder="stroke"
+                        pointerEvents="none"
+                        aria-hidden="true"
+                      >
+                        {labelled.commune}
                       </text>
                     );
                   })()}
+
                 </svg>
 
                 <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-slate-600">
-                  <span className="inline-flex items-center gap-2"><span className="inline-block w-3 h-3 rounded-full bg-[#F56600] border-2 border-white ring-1 ring-slate-400" aria-hidden="true" />Délégation (repère provisoire)</span>
+                  <span className="inline-flex items-center gap-2"><span className="inline-block w-3 h-3 rounded-full bg-[#F56600] border-2 border-white ring-1 ring-slate-400" aria-hidden="true" />Délégation territoriale</span>
                   <span className="inline-flex items-center gap-2"><span className="inline-block w-4 h-3 rounded-sm bg-[#CFE8D9]" aria-hidden="true" />Région avec repère</span>
                   <span className="inline-flex items-center gap-2"><span className="inline-block w-4 h-3 rounded-sm bg-[#006B35]" aria-hidden="true" />Région sélectionnée</span>
                 </div>
-              
-              </div> 
+
+              </div>
 
               {/* Informations sur la zone */}
               <aside className="space-y-5" aria-label="Informations sur la zone sélectionnée">
@@ -164,7 +242,7 @@ function DelegationsPageContent({ delegations, initialId }: { delegations: Deleg
                       </div>
 
                       {zoneDelegations.length === 0 ? (
-                        <p className="mt-4 text-sm text-slate-600 leading-relaxed">Aucune délégation provisoire n’est rattachée à cette région. L’information sera confirmée après validation de l’annuaire officiel.</p>
+                        <p className="mt-4 text-sm text-slate-600 leading-relaxed">Aucune délégation n'est actuellement enregistrée dans ce territoire.</p>
                       ) : (
                         <ul className="mt-4 space-y-2">
                           {zoneDelegations.map(d => (
@@ -175,22 +253,50 @@ function DelegationsPageContent({ delegations, initialId }: { delegations: Deleg
                                 className={`w-full text-left rounded-xl border p-3 transition-colors ${d.id === delegationId ? 'border-[#006B35] bg-green-50' : 'border-slate-200 hover:border-slate-300'}`}
                               >
                                 <span className="block font-bold text-slate-900 text-sm font-display">{d.name}</span>
-                                <span className="block text-xs text-slate-600 mt-0.5">Chef-lieu : {d.chefLieu}</span>
-                              </button>
+                                <span className="block text-xs text-slate-600 mt-0.5">
+                                  Commune : {d.commune}
+                                </span>                              </button>
                             </li>
                           ))}
                         </ul>
                       )}
 
+
                       {selectedDelegation && (
-                        <dl className="mt-5 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm border-t border-slate-200 pt-4">
-                          <dt className="font-bold text-slate-700">Niveau</dt><dd className="text-slate-600">Délégation {selectedDelegation.level}</dd>
-                          <dt className="font-bold text-slate-700">Chef-lieu</dt><dd className="text-slate-600">{selectedDelegation.chefLieu}</dd>
-                          <dt className="font-bold text-slate-700">District</dt><dd className="text-slate-600">{selectedDelegation.district}</dd>
-                          <dt className="font-bold text-slate-700">Contact</dt><dd className="text-slate-600"></dd>
+                        <dl className="mt-5 grid grid-cols-[auto_1fr] gap-x-4 gap-y-3 text-sm border-t border-slate-200 pt-4">
+                          <dt className="font-bold text-slate-700">Commune</dt>
+                          <dd className="text-slate-600">{selectedDelegation.commune}</dd>
+
+                          <dt className="font-bold text-slate-700">Région</dt>
+                          <dd className="text-slate-600">{selectedDelegation.region}</dd>
+
+                          <dt className="font-bold text-slate-700">Responsable</dt>
+                          <dd className="text-slate-600">{selectedDelegation.responsableNom}</dd>
+
+                          <dt className="font-bold text-slate-700">Téléphone</dt>
+                          <dd className="text-slate-600">{selectedDelegation.telephone}</dd>
+
+                          <dt className="font-bold text-slate-700">Email</dt>
+                          <dd className="text-slate-600 break-all">{selectedDelegation.email}</dd>
+
+                          <dt className="font-bold text-slate-700">Nombre d'OPH</dt>
+                          <dd className="text-slate-600">{selectedDelegation.nombreOph}</dd>
+
+                          <dt className="font-bold text-slate-700">Statut</dt>
+                          <dd>
+                            <span className={`inline-flex rounded-full px-2 py-1 text-xs font-bold ${selectedDelegation.statut === 'ACTIVE'
+                                ? 'bg-green-100 text-green-800'
+                                : 'bg-amber-100 text-amber-800'
+                              }`}>
+                              {selectedDelegation.statut === 'ACTIVE'
+                                ? 'Active'
+                                : 'En création'}
+                            </span>
+                          </dd>
                         </dl>
                       )}
-                     
+
+
                     </>
                   ) : (
                     <>
@@ -200,11 +306,19 @@ function DelegationsPageContent({ delegations, initialId }: { delegations: Deleg
                   )}
                 </div>
 
-                <div className="rounded-2xl bg-[#F56600] text-white p-7">
-                  <div className="text-5xl font-extrabold font-display text-[#FFD600]">45</div>
-                  <h2 className="text-xl font-bold font-display mt-2">délégations régionales et communales</h2>
-                  <p className="text-green-100 text-sm leading-relaxed mt-4">Un réseau de proximité destiné à écouter les besoins et agir au plus près des populations.</p>
-                </div>
+            <div className="rounded-2xl bg-[#F56600] text-white p-7">
+  <div className="text-5xl font-extrabold font-display text-[#FFD600]">
+    {delegations.length}
+  </div>
+
+  <h2 className="text-xl font-bold font-display mt-2">
+    délégations enregistrées
+  </h2>
+
+  <p className="text-green-100 text-sm leading-relaxed mt-4">
+    Un réseau de proximité destiné à écouter les besoins et agir au plus près des populations.
+  </p>
+</div>
               </aside>
             </div>
           ) : filtered.length > 0 ? (
@@ -212,9 +326,10 @@ function DelegationsPageContent({ delegations, initialId }: { delegations: Deleg
               {filtered.map(d => (
                 <li key={d.id} className="rounded-2xl border border-slate-200 p-5">
                   <h2 className="font-bold text-slate-900 font-display">{d.name}</h2>
-                  <p className="text-sm text-slate-600 mt-1">{d.chefLieu} · {regionName(d.zoneId)}</p>
-                  <div className="mt-3 flex items-center justify-between gap-2">
-                   
+                  <p className="text-sm text-slate-600 mt-1">
+                    {d.commune} · {d.region}
+                  </p>                  <div className="mt-3 flex items-center justify-between gap-2">
+
                     <button onClick={() => { selectDelegation(d); setView('map'); }} className="min-h-11 text-sm font-bold text-blue-700 hover:underline">Voir sur la carte</button>
                   </div>
                 </li>
@@ -234,8 +349,14 @@ function DelegationsPageContent({ delegations, initialId }: { delegations: Deleg
 
 export default function DelegationsPage(_props: { detail?: boolean }) {
   const { selectedId } = useNavigation();
-  const query = useDelegations();
-  return (
+const query = useDelegations();
+
+console.log('État API délégations :', {
+  isLoading: query.isLoading,
+  isError: query.isError,
+  error: query.error,
+  data: query.data,
+});  return (
     <QueryState queries={query}>
       {() => <DelegationsPageContent delegations={query.data!} initialId={selectedId} />}
     </QueryState>

@@ -6,17 +6,9 @@ import { quoteSchema } from '../schemas/forms';
 import { useZodForm } from '../components/forms/useZodForm';
 import { a11y, ApiErrorAlert, ErrorSummary, FieldError } from '../components/forms/FormKit';
 import { useNavigation } from '../context/NavigationContext';
+import { useConsulting } from '../hooks/queries';
+import type { ApiConsultingExpertise } from '../types';
 
-const services = [
-  { icon: '💼', title: 'Emploi inclusif & RSE', description: 'Accompagnement des entreprises dans leur démarche d\'inclusion professionnelle des personnes handicapées. Audit, stratégie RSE/ESG, recrutement inclusif, maintien dans l\'emploi.' },
-  { icon: '🌐', title: 'Accessibilité numérique', description: 'Audit d\'accessibilité web (WCAG 2.2), recommandations, formation des équipes techniques, certification et mise en conformité des sites et applications.' },
-  { icon: '♿', title: 'Accessibilité physique', description: 'Audit d\'accessibilité des locaux, bâtiments et espaces publics. Recommandations de mise en conformité selon les normes nationales et internationales.' },
-  { icon: '🎓', title: 'Formation & Sensibilisation', description: 'Modules de formation sur mesure : sensibilisation au handicap, management inclusif, communication accessible, diversité et inclusion en milieu professionnel.' },
-  { icon: '📋', title: 'Certification & Gouvernance', description: 'Accompagnement à la certification Emploi Inclusif, développement de politiques inclusion, formation des dirigeants et DRH, indicateurs RSE handicap.' },
-  { icon: '🚀', title: 'Innovation & Technologies', description: 'Conseil en technologies d\'assistance, accessibilité des produits numériques, design universel, accompagnement de startups inclusives.' },
-  { icon: '🏢', title: 'Développement organisationnel', description: 'Renforcement des capacités des OPH, structuration organisationnelle, gouvernance, planification stratégique, mobilisation de ressources.' },
-  { icon: '💬', title: 'Communication accessible', description: 'Audit de communication, production de contenus accessibles (LSF, FALC, audiodescription, sous-titrage), formation aux bonnes pratiques.' },
-];
 
 const trainings = [
   {
@@ -84,6 +76,8 @@ const trainings = [
 type Props = { showDevis?: boolean };
 
 export default function CabinetPage({ showDevis }: Props) {
+  const { data: services = [], isLoading, isError } = useConsulting();
+
   const { navigate } = useNavigation();
   const [showForm, setShowForm] = useState(showDevis ?? false);
   const [submitted, setSubmitted] = useState(false);
@@ -213,21 +207,47 @@ export default function CabinetPage({ showDevis }: Props) {
       </div>
 
       {/* Services */}
-      <section className="py-16 bg-white">
-        <div className="max-w-7xl mx-auto px-4">
-          <h2 className="text-2xl font-bold text-slate-900 font-display mb-2">Nos domaines d'expertise</h2>
-          <p className="text-slate-500 mb-8">Le Cabinet CAPH-CI Conseil propose 8 domaines d'expertise complémentaires pour accompagner votre organisation vers l'inclusion.</p>
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            {services.map(s => (
-              <div key={s.title} className="p-5 rounded-xl border border-slate-200 hover:border-blue-200 hover:shadow-sm transition-all">
-                <div className="text-2xl mb-3" aria-hidden="true">{s.icon}</div>
-                <h3 className="font-bold text-slate-900 font-display text-sm mb-2">{s.title}</h3>
-                <p className="text-slate-500 text-xs leading-relaxed">{s.description}</p>
-              </div>
-            ))}
+<section className="py-16 bg-white">
+  <div className="max-w-7xl mx-auto px-4">
+    <h2 className="text-2xl font-bold text-slate-900 font-display mb-2">
+      Nos domaines d'expertise
+    </h2>
+
+    <p className="text-slate-500 mb-8">
+      Le Cabinet CAPH-CI Conseil propose plusieurs domaines d'expertise
+      complémentaires pour accompagner votre organisation vers l'inclusion.
+    </p>
+
+    {isLoading ? (
+      <p className="text-slate-500">Chargement des expertises...</p>
+    ) : isError ? (
+      <p className="text-red-600">
+        Impossible de charger les domaines d'expertise.
+      </p>
+    ) : (
+      <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        {services.map((service: ApiConsultingExpertise) => (
+          <div
+            key={service.id}
+            className="p-5 rounded-xl border border-slate-200 hover:border-blue-200 hover:shadow-sm transition-all"
+          >
+            <div className="text-2xl mb-3" aria-hidden="true">
+              {service.icone}
+            </div>
+
+            <h3 className="font-bold text-slate-900 font-display text-sm mb-2">
+              {service.titre}
+            </h3>
+
+            <p className="text-slate-500 text-xs leading-relaxed">
+              {service.description || 'Découvrez notre expertise dans ce domaine.'}
+            </p>
           </div>
-        </div>
-      </section>
+        ))}
+      </div>
+    )}
+  </div>
+</section>
 
       {/* Formations */}
       <section id="formations" className="py-16 bg-slate-50">
@@ -432,8 +452,11 @@ export default function CabinetPage({ showDevis }: Props) {
                   <label htmlFor="service" className="block text-sm font-medium text-slate-700 mb-1">Service souhaité *</label>
                   <select {...register('service')} {...a11y(errors, 'service', 'service')} className="w-full px-3 py-2.5 rounded-lg border border-slate-300 text-sm focus:border-blue-500 outline-none bg-white">
                     <option value="">Choisir un service</option>
-                    {services.map(s => <option key={s.title} value={s.title}>{s.title}</option>)}
-                    <optgroup label="Formations">
+{services.map(service => (
+  <option key={service.id} value={service.titre}>
+    {service.titre}
+  </option>
+))}                    <optgroup label="Formations">
                       {trainings.map(t => <option key={t.id} value={t.title}>{t.title}</option>)}
                     </optgroup>
                   </select>

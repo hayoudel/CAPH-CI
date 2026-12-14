@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router';
 import { pagePath } from '../routes/paths';
 import PageHero from '../components/PageHero';
 import QueryState from '../components/QueryState';
-import { useAgenda } from '../hooks/queries';
+import { useAgenda,useAgendaEvent} from '../hooks/queries';
 import type { AgendaEvent } from '../types';
 
 const typeColors: Record<string, string> = {
@@ -24,7 +24,13 @@ const typeBarColor: Record<string, string> = {
   'Journée internationale': 'bg-green-500',
 };
 
-function AgendaPageContent({ agendaEvents }: { agendaEvents: AgendaEvent[] }) {
+function AgendaPageContent({
+  agendaEvents,
+  eventDetail,
+}: {
+  agendaEvents: AgendaEvent[];
+  eventDetail?: AgendaEvent;
+}) {
   const [view, setView] = useState<'list' | 'calendar'>('list');
   const [typeFilter, setTypeFilter] = useState('');
   const { eventId } = useParams();
@@ -34,7 +40,8 @@ function AgendaPageContent({ agendaEvents }: { agendaEvents: AgendaEvent[] }) {
 
   const types = Array.from(new Set(agendaEvents.map(e => e.type)));
   const filtered = typeFilter ? agendaEvents.filter(e => e.type === typeFilter) : agendaEvents;
-  const selectedEvent = agendaEvents.find(e => e.id === selectedEventId);
+const selectedEvent =
+  eventDetail ?? agendaEvents.find(e => e.slug === selectedEventId);
 
   // Event detail view
   if (selectedEventId && selectedEvent) {
@@ -194,7 +201,7 @@ function AgendaPageContent({ agendaEvents }: { agendaEvents: AgendaEvent[] }) {
               {filtered.map(event => (
                 <button
                   key={event.id}
-                  onClick={() => setSelectedEventId(event.id)}
+                  onClick={() => setSelectedEventId(event.slug)}
                   className="group w-full text-left rounded-xl border border-slate-200 hover:border-blue-300 hover:shadow-md transition-all overflow-hidden"
                 >
                   <div className="flex gap-0">
@@ -259,7 +266,7 @@ function AgendaPageContent({ agendaEvents }: { agendaEvents: AgendaEvent[] }) {
                     return (
                       <button
                         key={day}
-                        onClick={() => dayEvent && setSelectedEventId(dayEvent.id)}
+                        onClick={() => dayEvent && setSelectedEventId(dayEvent.slug)}
                         className={`h-14 border-r border-b border-slate-100 p-1.5 text-left transition-colors ${dayEvent ? 'bg-blue-50 hover:bg-blue-100 cursor-pointer' : 'cursor-default'}`}
                         disabled={!dayEvent}
                       >
@@ -283,7 +290,7 @@ function AgendaPageContent({ agendaEvents }: { agendaEvents: AgendaEvent[] }) {
                 {filtered.map(event => (
                   <button
                     key={event.id}
-                    onClick={() => setSelectedEventId(event.id)}
+                    onClick={() => setSelectedEventId(event.slug)}
                     className="group w-full flex gap-4 p-4 rounded-xl border border-slate-200 hover:border-blue-300 hover:shadow-sm transition-all text-left"
                   >
                     <div className={`w-1 rounded-full flex-shrink-0 ${typeBarColor[event.type] ?? 'bg-slate-400'}`} aria-hidden="true" />
@@ -310,11 +317,25 @@ function AgendaPageContent({ agendaEvents }: { agendaEvents: AgendaEvent[] }) {
   );
 }
 
-export default function AgendaPage(props: Omit<Parameters<typeof AgendaPageContent>[0], 'agendaEvents'>) {
+export default function AgendaPage() {
+  const { eventId } = useParams();
+
   const q_agendaEvents = useAgenda();
+  const q_agendaEvent = useAgendaEvent(eventId);
+
   return (
-    <QueryState queries={[q_agendaEvents]}>
-      {() => <AgendaPageContent {...props} agendaEvents={q_agendaEvents.data!} />}
+    <QueryState
+      queries={[
+        q_agendaEvents,
+        ...(eventId ? [q_agendaEvent] : []),
+      ]}
+    >
+      {() => (
+        <AgendaPageContent
+          agendaEvents={q_agendaEvents.data!}
+          eventDetail={eventId ? q_agendaEvent.data : undefined}
+        />
+      )}
     </QueryState>
   );
 }

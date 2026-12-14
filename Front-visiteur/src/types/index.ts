@@ -1,14 +1,72 @@
 import type { LucideIcon } from 'lucide-react';
+
 export type Domain = {
-  /** Donnée provisoire : affichée avec le bandeau « Prototype — à valider ». */
   isProvisional?: boolean;
   id: string;
+  slug?: string;
   icon: LucideIcon;
   title: string;
   description: string;
   color: string;
+  nombreProjets?: number;
 };
 
+
+export interface ApiDomain {
+  id: number;
+  slug: string;
+  titre: string;
+  icone: string;
+  resume: string | null;
+  nombreProjets: number;
+}
+export interface ApiDomainDetail {
+  id: number;
+  slug: string;
+  titre: string;
+  icone: string;
+  resume: string | null;
+  contenu: string | null;
+  projets: ApiDomainProject[];
+  actualites: ApiDomainNews[];
+}
+
+export interface ApiDomainProject {
+  id: number;
+  slug: string;
+  titre: string;
+  resume: string | null;
+  imageUrl: string | null;
+}
+
+export interface ApiDomainNews {
+  id: number;
+  slug: string;
+  titre: string;
+  resume: string | null;
+  imageUrl: string | null;
+  texteAlternatif: string | null;
+  datePublication: string;
+  datePlanifiee: string | null;
+  misEnAvant: boolean;
+  categorie: {
+    id: number;
+    libelle: string;
+  };
+  domaine: {
+    id: number;
+    slug: string;
+    titre: string;
+    icone: string;
+  };
+  adherent: {
+    id: number;
+    denomination: string;
+    sigle: string | null;
+    logoUrl: string | null;
+  } | null;
+  delegation: unknown | null;
+}
 export type ProjectMedia = {
   /** Donnée provisoire : affichée avec le bandeau « Prototype — à valider ». */
   isProvisional?: boolean;
@@ -58,8 +116,8 @@ export type Project = {
   docs?: ProjectDoc[];
 };
 
+
 export type NewsItem = {
-  /** Donnée provisoire : affichée avec le bandeau « Prototype — à valider ». */
   isProvisional?: boolean;
   id: string;
   slug: string;
@@ -68,8 +126,27 @@ export type NewsItem = {
   date: string;
   summary: string;
   image: string;
+  imageAlt?: string;
   content: string;
+  misEnAvant?: boolean;
+  domaine?: {
+    id: number;
+    slug: string;
+    title: string;
+    icon: string;
+  } | null;
+  projet?: {
+    id: number;
+    slug: string;
+    title: string;
+  } | null;
+  organisation?: {
+  denomination: string;
+  sigle: string | null;
+  logoUrl: string | null;
+} | null;
 };
+
 export interface ApiNewsItem {
   id: number;
   slug: string;
@@ -90,7 +167,12 @@ export interface ApiNewsItem {
     titre: string;
     icone: string;
   } | null;
-  adherent: unknown | null;
+  adherent: {
+  id: number;
+  denomination: string;
+  sigle: string | null;
+  logoUrl: string | null;
+} | null;
   delegation: unknown | null;
   contenu?: string;
   projet?: {
@@ -110,21 +192,43 @@ export interface NewsApiResponse {
   };
 }
 
+
+export interface ApiDelegation {
+  id: number;
+  nom: string;
+  commune: string;
+  responsableNom: string;
+  telephone: string;
+  email: string;
+  adresse: string | null;
+  description: string | null;
+  statut: 'ACTIVE' | 'EN_CREATION' | string;
+  region: {
+    id: number;
+    libelle: string;
+  } | null;
+  latitude: number | null;
+  longitude: number | null;
+  nombreOph: number;
+}
+
 export type Delegation = {
-  /** Donnée provisoire : affichée avec le bandeau « Prototype — à valider ». */
-  isProvisional?: boolean;
   id: string;
   name: string;
-  level: 'régionale' | 'communale';
-  /** District administratif (découpage de 2011). */
-  district: string;
-  chefLieu: string;
-  /** Identifiant de la région de la carte contenant le repère (voir src/assets/ci-regions.json). */
-  zoneId: string;
-  lat: number;
-  lng: number;
-  // Volontairement absents : responsable, téléphone, email, effectifs — jamais inventés.
+  commune: string;
+  responsableNom: string;
+  telephone: string;
+  email: string;
+  adresse: string | null;
+  description: string | null;
+  statut: string;
+  region: string;
+  zoneId: string | null;
+  lat: number | null;
+  lng: number | null;
+  nombreOph: number;
 };
+
 
 export type Opportunity = {
   /** Donnée provisoire : affichée avec le bandeau « Prototype — à valider ». */
@@ -183,9 +287,9 @@ export type MediaItem = {
 };
 
 export type AgendaEvent = {
-  /** Donnée provisoire : affichée avec le bandeau « Prototype — à valider ». */
   isProvisional?: boolean;
   id: string;
+  slug: string;
   title: string;
   type: string;
   date: string;
@@ -470,4 +574,79 @@ export interface PublicOrganization {
     website: string | null;
     postalAddress: string | null;
   };
+}
+export interface ApiConsultingExpertise {
+  id: number;
+  slug: string;
+  titre: string;
+  description: string | null;
+  icone: string;
+}
+
+export interface ApiConsultingTraining {
+  id: number;
+  slug: string;
+  titre: string;
+  description: string | null;
+  // On complétera selon la structure réelle du backend.
+}
+type TypeAdherent = 'PERSONNE_MORALE' | 'PERSONNE_PHYSIQUE';
+export type PiecesAdhesion = Record<TypeAdherent, { libelle: string; obligatoire: boolean }[]>;
+export interface ApiConsultingResponse {
+  expertises: ApiConsultingExpertise[];
+  formations: ApiConsultingTraining[];
+  catalogue: {
+    id: number;
+    titre: string;
+    description: string;
+    annee: number;
+    nomFichier: string;
+    mimeType: string;
+    taille: number;
+    telechargements: number;
+    updatedAt: string;
+    categorie: {
+      id: number;
+      libelle: string;
+    };
+  } | null;
+}
+export interface PieceAdhesion {
+  libelle: string;
+  obligatoire: boolean;
+}
+export interface PieceJointe { 
+  id: number; 
+  nomFichier: string; 
+  mimeType: string; 
+  taille: number;
+   createdAt: string }
+
+export interface SuiviDossier {
+  numeroDossier: string;
+  nature: 'PREMIERE_ADHESION' | 'RENOUVELLEMENT';
+  typeDemandeur: TypeAdherent;
+  demandeur: string;
+
+  statut:
+    | 'DEMANDE_RECUE'
+    | 'VERIFICATION'
+    | 'COMPLEMENT_DEMANDE'
+    | 'VALIDATION_EN_COURS'
+    | 'DECISION_COMMUNIQUEE';
+
+  statutLibelle: string;
+  complementDemande: string | null;
+  decision: 'ACCEPTEE' | 'REFUSEE' | null;
+  motifDecision: string | null;
+  dateDecision: string | null;
+
+  pieces: {
+    typePiece: string;
+    nomFichier: string;
+    createdAt: string;
+  }[];
+
+  createdAt: string;
+  updatedAt: string;
 }

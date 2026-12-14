@@ -18,8 +18,16 @@ export const TextField = forwardRef<HTMLInputElement, FieldProps>(function TextF
         {label}{required && <span className="field__req" aria-hidden="true"> *</span>}
         {required && <span className="sr-only"> (obligatoire)</span>}
       </label>
-      <input ref={ref} id={id} className="input" type={type} required={required} aria-invalid={error ? true : undefined} aria-describedby={describedBy} {...rest} />
-      {hint && <div className="field__hint" id={hintId}>{hint}</div>}
+<input
+  ref={ref}
+  id={id}
+  className="input w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 shadow-sm outline-none transition placeholder:text-gray-400 hover:border-gray-400 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
+  type={type}
+  required={required}
+  aria-invalid={error ? true : undefined}
+  aria-describedby={describedBy}
+  {...rest}
+/>      {hint && <div className="field__hint" id={hintId}>{hint}</div>}
       {error && <p className="field__error" id={errId}>{error}</p>}
     </div>
   );
@@ -72,7 +80,7 @@ export const SelectField = forwardRef<HTMLSelectElement, SelectProps>(function S
         {label}{required && <span className="field__req" aria-hidden="true"> *</span>}
         {required && <span className="sr-only"> (obligatoire)</span>}
       </label>
-      <select ref={ref} id={id} className="input select" required={required} aria-invalid={error ? true : undefined} aria-describedby={describedBy} {...rest}>
+      <select ref={ref} id={id} className="input select w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 shadow-sm outline-none transition hover:border-gray-400 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100" required={required} aria-invalid={error ? true : undefined} aria-describedby={describedBy} {...rest}>
         {placeholder !== undefined && <option value="">{placeholder}</option>}
         {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>
@@ -106,26 +114,97 @@ export function CheckGroup({ legend, hint, error, items, selected, onChange, dis
   );
 }
 
-/** Choix unique : boutons radio dans un <fieldset> avec légende. */
-export function RadioGroup({ legend, options, value, onChange, error }: {
-  legend: string; options: { value: string; label: string; hint?: string }[]; value: string; onChange: (v: string) => void; error?: string;
+
+/** Choix unique : cartes de sélection accessibles et espacées. */
+export function RadioGroup({
+  legend,
+  options,
+  value,
+  onChange,
+  error,
+}: {
+  legend: string;
+  options: { value: string; label: string; hint?: string }[];
+  value: string;
+  onChange: (v: string) => void;
+  error?: string;
 }) {
-  const name = useId();
+  const id = useId();
+
   return (
-    <fieldset className="fieldset">
-      <legend className="field__label">{legend}</legend>
-      <div className="radio-list">
-        {options.map((o) => (
-          <label key={o.value} className="check">
-            <input type="radio" name={name} value={o.value} checked={value === o.value} onChange={() => onChange(o.value)} />
-            <span>{o.label}{o.hint && <small className="field__hint" style={{ display: 'block' }}>{o.hint}</small>}</span>
-          </label>
-        ))}
+    <fieldset
+      className="fieldset"
+      aria-describedby={error ? `${id}-error` : undefined}
+    >
+      <legend className="mb-3 text-sm font-semibold text-gray-900">
+        {legend}
+        <span className="ml-1 text-orange-600">*</span>
+      </legend>
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        {options.map((option) => {
+          const selected = value === option.value;
+
+          return (
+            <label
+              key={option.value}
+              className={`relative flex min-h-[88px] cursor-pointer items-center justify-between gap-4 rounded-xl border-2 p-4 transition-all duration-200 ${
+                selected
+                  ? 'border-emerald-600 bg-emerald-50 shadow-sm'
+                  : 'border-gray-200 bg-white hover:border-emerald-300 hover:bg-gray-50'
+              }`}
+            >
+              <input
+                type="radio"
+                name={id}
+                value={option.value}
+                checked={selected}
+                onChange={() => onChange(option.value)}
+                className="peer sr-only"
+              />
+
+              <span className="min-w-0 flex-1">
+                <span
+                  className={`block text-sm font-semibold ${
+                    selected ? 'text-emerald-900' : 'text-gray-800'
+                  }`}
+                >
+                  {option.label}
+                </span>
+
+                {option.hint && (
+                  <span className="mt-1 block text-xs leading-relaxed text-gray-500">
+                    {option.hint}
+                  </span>
+                )}
+              </span>
+
+              <span
+                aria-hidden="true"
+                className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${
+                  selected
+                    ? 'border-emerald-600'
+                    : 'border-gray-300'
+                }`}
+              >
+                {selected && (
+                  <span className="h-2.5 w-2.5 rounded-full bg-emerald-600" />
+                )}
+              </span>
+            </label>
+          );
+        })}
       </div>
-      {error && <p className="field__error">{error}</p>}
+
+      {error && (
+        <p id={`${id}-error`} className="mt-2 text-sm text-red-600">
+          {error}
+        </p>
+      )}
     </fieldset>
   );
 }
+
 
 interface AreaProps extends Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'id'> { label: string; hint?: ReactNode; error?: string }
 
@@ -140,7 +219,7 @@ export const TextAreaField = forwardRef<HTMLTextAreaElement, AreaProps>(function
         {label}{required && <span className="field__req" aria-hidden="true"> *</span>}
         {required && <span className="sr-only"> (obligatoire)</span>}
       </label>
-      <textarea ref={ref} id={id} className="input textarea" rows={rows} required={required} aria-invalid={error ? true : undefined} aria-describedby={describedBy} {...rest} />
+      <textarea ref={ref} id={id} className="input textarea w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 shadow-sm outline-none transition placeholder:text-gray-400 hover:border-gray-400 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100" rows={rows} required={required} aria-invalid={error ? true : undefined} aria-describedby={describedBy} {...rest} />
       {hint && <div className="field__hint" id={hintId}>{hint}</div>}
       {error && <p className="field__error" id={errId}>{error}</p>}
     </div>

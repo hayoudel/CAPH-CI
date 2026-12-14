@@ -20,6 +20,16 @@ export function Button({ variant = 'primary', block, loading, children, onClick,
   );
 }
 
-export function LinkButton({ variant = 'primary', block, ...rest }: LinkProps & { variant?: Variant; block?: boolean }) {
-  return <Link {...rest} className={cls(variant, block)} />;
+export function LinkButton({
+  variant = 'primary',
+  block,
+  className,
+  ...rest
+}: LinkProps & { variant?: Variant; block?: boolean }) {
+  return (
+    <Link
+      {...rest}
+      className={`${cls(variant, block)} ${className ?? ''}`}
+    />
+  );
 }

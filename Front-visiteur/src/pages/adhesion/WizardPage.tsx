@@ -1,614 +1,1385 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { api } from '../../api';
-import { ApiError } from '../../api/client';
 
-import type {
-  MembershipRequirements,
-  MembershipRequestView,
-} from '../../types';
-import { checkField, getSpec, STEP_FIELDS, STEPS } from '../../lib/adhesion';
-import { clearDraft, loadDraft, saveDraft, type Draft } from '../../lib/draft';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
+
+import { api } from '../../api';
+import { apiFetch, ApiError } from '../../api/client';
 import { usePageTitle } from '../../lib/usePageTitle';
+import  PageHero  from '../../components/PageHero';
+
 import { Alert } from '../../ui/Alert';
 import { Button, LinkButton } from '../../ui/Button';
+import {
+  RadioGroup,
+  SelectField,
+  TextAreaField,
+  TextField,
+} from '../../ui/Field';
 import { Spinner } from '../../ui/Spinner';
-import { DocumentsStep, RecapStep, type Submitted } from './steps2';
-import { ActivitiesStep, ApplicantStep, FormCtx, type Values, FieldsStep } from './steps1';
-import PageHero from '../../components/PageHero';
 
-/** Valeurs de formulaire (à plat) à partir du dossier enregistré. */
-function toValues(v: MembershipRequestView): Values {
-  const out: Values = {
-    requestType: v.requestType,
-    existingMemberNumber: v.existingMemberNumber ?? '',
-    applicantName: v.applicant.name,
-    applicantPhone: v.applicant.phone ?? '',
-    applicantEmail: v.applicant.email,
-    delegationId: v.delegationId ?? '',
-    delegationOverrideReason: v.delegationOverrideReason ?? '',
-  };
+type TypeAdherent = 'PERSONNE_MORALE' | 'PERSONNE_PHYSIQUE';
 
-  const sections = v.data ?? {};
+type Valeurs = Record<string, string>;
 
-  for (const [section, fields] of Object.entries(sections)) {
-    if (!fields || typeof fields !== 'object' || Array.isArray(fields)) {
-      continue;
+interface PieceAdhesion {
+  libelle: string;
+  obligatoire: boolean;
+}
+
+type PiecesAdhesion = Record<TypeAdherent, PieceAdhesion[]>;
+
+interface Reference {
+  id: number;
+  libelle: string;
+}
+
+type References = Record<string, Reference[]>;
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+const ACCEPT = '.pdf,.doc,.docx,.jpg,.jpeg,.png';
+
+const MAX_FILE_SIZE = 10 * 1024 * 1024;
+const MAX_FILES = 10;
+
+const CATEGORIES = [
+  { value: 'PERSONNE_HANDICAPEE', label: 'Personne handicapée' },
+  {
+    value: 'PARENT_TUTEUR_REPRESENTANT',
+    label: 'Parent, tuteur ou représentant d’une personne handicapée',
+  },
+  {
+    value: 'ENGAGEMENT_RECONNU',
+    label: 'Personne engagée pour la cause des personnes handicapées',
+  },
+];
+
+const CHAMPS: Record<TypeAdherent, string[]> = {
+  PERSONNE_MORALE: [
+    'denomination',
+    'siege',
+    'domaineZoneIntervention',
+    'numeroRecepisse',
+    'representantNom',
+    'representantFonction',
+    'representantTelephone',
+    'representantEmail',
+    'secretaireNom',
+    'secretaireTelephone',
+    'secretaireEmail',
+    'tresorierNom',
+    'tresorierTelephone',
+    'tresorierEmail',
+  ],
+  PERSONNE_PHYSIQUE: [
+    'nom',
+    'prenoms',
+    'dateNaissance',
+    'lieuNaissance',
+    'pays',
+    'ville',
+    'commune',
+    'quartier',
+    'profession',
+    'categoriePersonne',
+    'categoriePrecision',
+    'besoinsAmenagement',
+    'tuteurNom',
+    'tuteurContact',
+  ],
+};
+
+function checkFile(file: File): string | null {
+  if (file.size > MAX_FILE_SIZE) {
+    return 'Le fichier ne doit pas dépasser 10 Mo.';
+  }
+
+  const allowedTypes = [
+    'application/pdf',
+    'application/msword',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'image/jpeg',
+    'image/png',
+  ];
+
+  const allowedExtensions = /\.(pdf|doc|docx|jpg|jpeg|png)$/i;
+
+  if (
+    (file.type && !allowedTypes.includes(file.type)) ||
+    !allowedExtensions.test(file.name)
+  ) {
+    return 'Format non accepté. Utilisez un PDF, Word ou une image JPG/PNG.';
+  }
+
+  return null;
+}
+
+function valider(
+  type: TypeAdherent,
+  v: Valeurs,
+  renouvellement: boolean,
+): Record<string, string> {
+  const errors: Record<string, string> = {};
+
+  if (renouvellement && !v.numeroAdherent?.trim()) {
+    errors.numeroAdherent = 'Indiquez votre numéro d’adhérent.';
+  }
+
+  if (!v.telephone || v.telephone.trim().length < 8) {
+    errors.telephone = 'Indiquez un numéro de téléphone.';
+  }
+
+  if (v.email && !EMAIL.test(v.email.trim())) {
+    errors.email = 'Adresse e-mail invalide.';
+  }
+
+  if (type === 'PERSONNE_MORALE') {
+    if (!v.denomination?.trim()) {
+      errors.denomination = 'La dénomination est obligatoire.';
     }
 
-    for (const [key, value] of Object.entries(fields)) {
-      out[`${section}.${key}`] = Array.isArray(value)
-        ? value as string[]
-        : String(value ?? '');
+    if (!v.representantNom?.trim()) {
+      errors.representantNom = 'Le nom du représentant est obligatoire.';
+    }
+
+    if (
+      !v.representantEmail?.trim() ||
+      !EMAIL.test(v.representantEmail.trim())
+    ) {
+      errors.representantEmail =
+        'L’e-mail du représentant est obligatoire : il servira à créer son compte.';
+    }
+
+    for (const key of ['secretaireEmail', 'tresorierEmail']) {
+      if (v[key] && !EMAIL.test(v[key].trim())) {
+        errors[key] = 'Adresse e-mail invalide.';
+      }
+    }
+  } else {
+    if (!v.nom?.trim()) {
+      errors.nom = 'Le nom est obligatoire.';
+    }
+
+    if (!v.prenoms?.trim()) {
+      errors.prenoms = 'Les prénoms sont obligatoires.';
+    }
+
+    if (!v.categoriePersonne) {
+      errors.categoriePersonne = 'Précisez votre situation.';
+    }
+
+    if (!v.email?.trim()) {
+      errors.email =
+        'Une adresse e-mail est nécessaire pour suivre votre dossier.';
     }
   }
 
-  return out;
+  if (
+    v.delegationDerogatoireId &&
+    (v.motifDerogation ?? '').trim().length < 5
+  ) {
+    errors.motifDerogation =
+      'Expliquez pourquoi vous demandez une autre délégation.';
+  }
+
+  return errors;
 }
+
+
 
 export function WizardPage() {
   usePageTitle('Demande d’adhésion');
-  const qc = useQueryClient();
-  const navigate = useNavigate();
-  const [params, setParams] = useSearchParams();
-  const [draft, setDraft] = useState<Draft | null>(loadDraft);
-  const [values, setValues] = useState<Values>({ requestType: 'FIRST' });
+
+  const pieces = useQuery({
+    queryKey: ['membership-pieces'],
+    queryFn: () => api.membershipPieces(),
+  });
+
+  const delegations = useQuery({
+    queryKey: ['delegations'],
+    queryFn: () => api.delegations(),
+    staleTime: 3_600_000,
+  });
+
+  const references = useQuery({
+    queryKey: ['public-references'],
+    queryFn: () =>
+      apiFetch<References>('/public/references', {
+        auth: false,
+      }),
+    staleTime: 3_600_000,
+  });
+    const [type, setType] = useState<TypeAdherent | ''>('');
+  const piecesType = type
+  ? pieces.data?.[type as TypeAdherent] ?? []
+  : [];
+
+
+const [renouvellement, setRenouvellement] = useState<boolean | null>(null);
+  const [v, setV] = useState<Valeurs>({});
+  const [fichiers, setFichiers] = useState<Record<string, File | null>>({});
+  const [autres, setAutres] = useState<File[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [banner, setBanner] = useState<{ kind: 'error' | 'success' | 'info'; title: string; text?: string } | null>(null);
-  const [newCode, setNewCode] = useState<string | null>(null);
-  const [submitted, setSubmitted] = useState<Submitted | null>(null);
-  const [confirmAbandon, setConfirmAbandon] = useState(false);
-  const heading = useRef<HTMLHeadingElement>(null);
-  const bannerRef = useRef<HTMLDivElement>(null);
-  const formRef = useRef<HTMLDivElement>(null);
-  const loadedFor = useRef<string | null>(null);
+  const [currentStep, setCurrentStep] = useState(1);
 
- const reqs = useQuery<MembershipRequirements>({
-  queryKey: ['requirements', 'PM_ORGANISATION'],
-  queryFn: () => api.membershipRequirements('PM_ORGANISATION'),
-});
+function nextStep() {
+  // Vérification de la première étape
+  if (currentStep === 1) {
+    const selectionErrors: Record<string, string> = {};
 
-const view = useQuery<MembershipRequestView>({
-  queryKey: ['request', draft?.id],
-  enabled: !!draft,
-  retry: false,
-  queryFn: () =>
-    api.membershipRequest(draft!.id, draft!.code),
-});
-
-  // Les valeurs du formulaire sont initialisées une seule fois par dossier chargé.
-  useEffect(() => {
-    if (view.data && loadedFor.current !== view.data.id) { loadedFor.current = view.data.id; setValues(toValues(view.data)); }
-  }, [view.data]);
-
-  const step = Math.min(Math.max((Number(params.get('etape')) || 1) - 1, 0), STEPS.length - 1);
-  // Sans dossier commencé, seule l'étape 1 est possible.
-  useEffect(() => { if (!draft && step !== 0) setParams({ etape: '1' }, { replace: true }); }, [draft, step, setParams]);
-
-  // À chaque changement d'étape : le focus va au titre ; la page remonte.
-  const firstRender = useRef(true);
-  useEffect(() => {
-    if (firstRender.current) { firstRender.current = false; return; }
-    heading.current?.focus();
-    window.scrollTo?.({ top: 0 });
-  }, [step]);
-  useEffect(() => { if (banner) bannerRef.current?.focus(); }, [banner]);
-  // Quand toutes les erreurs de champ sont corrigées, le message d'erreur général disparaît.
-  useEffect(() => { if (banner?.kind === 'error' && banner.title === 'Quelques champs sont à corriger' && Object.keys(errors).length === 0) setBanner(null); }, [errors, banner]);
-
-  const goTo = (i: number) => { setErrors({}); setBanner(null); setParams({ etape: String(i + 1) }); };
-  const set = (k: string, v: string | string[]) => { setValues((p) => ({ ...p, [k]: v })); if (errors[k]) setErrors((e) => { const n = { ...e }; delete n[k]; return n; }); };
-
-  function focusFirstError() {
-    setTimeout(() => formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(), 0);
-  }
-
-  const options = reqs.data?.options;
-  const specs = reqs.data?.fields ?? null;
-
-  /** Contrôle local de l'étape (mêmes règles que le serveur) avant d'envoyer. */
-  function validateStep(i: number): Record<string, string> {
-    const e: Record<string, string> = {};
-    const id = STEPS[i].id;
-    if (id === 'demandeur') {
-      if (String(values.applicantName ?? '').trim().length < 2) e.applicantName = 'Saisissez votre nom complet.';
-      if (!draft && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(values.applicantEmail ?? '').trim())) e.applicantEmail = 'Adresse e-mail invalide. Exemple : nom@association.ci';
-      const ph = String(values.applicantPhone ?? '').trim();
-      if (ph && !/^[+0-9 ().-]{6,20}$/.test(ph)) e.applicantPhone = 'Numéro invalide. Exemple : +225 07 00 00 00 00';
-      if (values.requestType === 'RENEWAL' && !String(values.existingMemberNumber ?? '').trim()) e.existingMemberNumber = 'Saisissez votre numéro de membre actuel.';
-    }
-    for (const path of STEP_FIELDS[id] ?? []) {
-      const spec = getSpec(specs, path);
-      const msg = spec ? checkField(spec, values[path]) : null;
-      if (msg) e[path] = msg;
-    }
-    if (id === 'activites' && !values.delegationId) e.delegationId = 'Choisissez la délégation territoriale.';
-    return e;
-  }
-
-  const save = useMutation({
-  mutationFn: async (i: number) => {
-    const id = STEPS[i].id;
-
-    // Première étape : création du dossier
-    if (id === 'demandeur' && !draft) {
-      const created = await api.createMembershipRequest({
-        categoryCode: reqs.data!.category.code,
-        applicantName: String(values.applicantName).trim(),
-        applicantEmail: String(values.applicantEmail).trim(),
-        applicantPhone:
-          String(values.applicantPhone ?? '').trim() || undefined,
-       requestType: values.requestType as 'FIRST' | 'RENEWAL',
-      });
-
-      const d: Draft = {
-        id: created.id,
-        code: created.trackingCode,
-      };
-
-      saveDraft(d);
-
-      // Cas d'un renouvellement
-      if (values.requestType === 'RENEWAL') {
-        await api.updateMembershipRequest(d.id, d.code, {
-          existingMemberNumber: String(
-            values.existingMemberNumber
-          ).trim(),
-        });
-      }
-
-      return {
-        draft: d,
-        created: true as const,
-      };
+    if (!type) {
+      selectionErrors.profil = 'Veuillez choisir votre profil.';
     }
 
-    // Modification d'un dossier existant
-    const d = draft!;
-
-    const body: Record<string, unknown> = {};
-
-    if (id === 'demandeur') {
-      Object.assign(body, {
-        requestType: values.requestType,
-        applicantName: String(values.applicantName).trim(),
-        applicantPhone: String(values.applicantPhone ?? '').trim(),
-        existingMemberNumber:
-          values.requestType === 'RENEWAL'
-            ? String(values.existingMemberNumber).trim()
-            : '',
-      });
-    } else {
-      const data: Record<string, Record<string, unknown>> = {};
-
-      for (const path of STEP_FIELDS[id] ?? []) {
-        const [section, key] = path.split('.');
-        const value = values[path];
-
-        const isList = getSpec(specs, path)?.type === 'uuidList';
-
-        (data[section] ??= {})[key] = isList
-          ? Array.isArray(value)
-            ? value
-            : []
-          : String(value ?? '').trim();
-      }
-
-      body.data = data;
-
-      if (id === 'activites') {
-        body.delegationId = values.delegationId || null;
-        body.delegationOverrideReason =
-          String(values.delegationOverrideReason ?? '').trim() || null;
-      }
+    if (renouvellement === null) {
+      selectionErrors.demande = 'Veuillez choisir le type de demande.';
     }
 
-    const updated = await api.updateMembershipRequest(
-      d.id,
-      d.code,
-      body
-    );
+    setErrors(selectionErrors);
 
-    qc.setQueryData(['request', d.id], updated);
-
-    return {
-      draft: d,
-      created: false as const,
-    };
-  },
-});
-
-  /** Enregistre l'étape courante puis, si `then` est fourni, passe à l'étape indiquée. */
-  function saveAndGo(then?: number) {
-    setBanner(null);
-    const e = validateStep(step);
-    setErrors(e);
-    if (Object.keys(e).length) {
-      setBanner({ kind: 'error', title: 'Quelques champs sont à corriger', text: 'Les champs concernés sont signalés ci-dessous.' });
-      focusFirstError();
+    if (Object.keys(selectionErrors).length > 0) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
-    save.mutate(step, {
-      onSuccess: ({ draft: d, created }) => {
-        if (created) { setDraft(d); setNewCode(d.code); loadedFor.current = d.id; }
-        if (then !== undefined) goTo(then);
-        else setBanner({ kind: 'success', title: 'Enregistré', text: 'Vous pouvez fermer cette page et reprendre plus tard avec le lien reçu par e-mail.' });
-      },
-      onError: (err) => {
-        if (err instanceof ApiError && err.status === 404) { clearDraft(); setDraft(null); setBanner({ kind: 'error', title: 'Demande introuvable', text: 'Ce brouillon n’existe plus (il est effacé après 30 jours sans modification). Recommencez une demande.' }); return; }
-        const fe: Record<string, string> = {};
-        for (const f of (err instanceof ApiError ? err.fieldErrors : [])) fe[f.field] = f.message;
-        setErrors(fe);
-        setBanner({ kind: 'error', title: 'Enregistrement impossible', text: err instanceof Error ? err.message : 'Réessayez.' });
-        if (Object.keys(fe).length) focusFirstError();
-      },
-    });
   }
 
-const abandon = useMutation({
-  mutationFn: () =>
-    api.withdrawMembershipRequest(draft!.id, draft!.code),
+  // Vérification des informations de la deuxième étape
+  if (currentStep === 2) {
+    if (!type || renouvellement === null) return;
 
-  onSuccess: () => {
-    clearDraft();
-    qc.removeQueries({ queryKey: ['request'] });
-    navigate('/adherer', { replace: true });
-  },
+    const validation = valider(type, v, renouvellement);
 
-  onError: (e) => {
-    setConfirmAbandon(false);
+    setErrors(validation);
 
-    setBanner({
-      kind: 'error',
-      title: 'Abandon impossible',
-      text: e instanceof Error ? e.message : 'Une erreur est survenue.',
-    });
-  },
-});
-
-  const ctx = useMemo(() => ({ values, errors, set, specs, options: options ?? null }), [values, errors, specs, options]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // ── Affichages particuliers ──
-  if (submitted) return <SubmittedView done={submitted} />;
-  if (reqs.isLoading || (draft && view.isLoading)) return <div className="container"><Spinner label="Chargement de votre demande…" /></div>;
-  if (reqs.isError || !reqs.data) return <div className="container"><Alert kind="error" title="Chargement impossible">{reqs.error?.message}</Alert></div>;
-  if (!reqs.data.category.isOpen) return <div className="container container--narrow stack"><h1>Demandes fermées</h1><p>Les demandes de cette catégorie ne sont pas ouvertes pour le moment.</p><LinkButton to="/adherer" variant="secondary">Retour</LinkButton></div>;
-  if (draft && view.isError) {
-    return (
-      <div className="container container--narrow stack">
-        <h1>Demande introuvable</h1>
-        <p>Ce brouillon n’est plus disponible (il est effacé après 30 jours sans modification) ou le lien est incorrect.</p>
-        <div className="row"><Button onClick={() => { clearDraft(); setDraft(null); view.refetch(); }}>Commencer une nouvelle demande</Button><LinkButton to="/adherer/suivi" variant="secondary">Suivre un dossier déposé</LinkButton></div>
-      </div>
-    );
-  }
-  if (view.data && !view.data.canEdit) {
-    return (
-      <div className="container container--narrow stack">
-        <h1>Dossier déposé</h1>
-        <Alert kind="info" title={view.data.reference ? `Référence ${view.data.reference}` : 'Dossier déposé'}>Ce dossier n’est plus modifiable : {view.data.statusLabel.toLowerCase()}.</Alert>
-        <div className="row"><LinkButton to="/adherer/suivi">Suivre mon dossier</LinkButton><Button variant="secondary" onClick={() => { clearDraft(); setDraft(null); loadedFor.current = null; setValues({ requestType: 'FIRST' }); }}>Commencer une autre demande</Button></div>
-      </div>
-    );
+    if (Object.keys(validation).length > 0) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
   }
 
-  const cur = STEPS[step];
-  const isLast = step === STEPS.length - 1;
-  const rejected = view.data?.documents.filter((d) => d.status === 'REJECTED') ?? [];
-  const toComplete = view.data?.status === 'TO_COMPLETE';
-
-  
-
- return (
-  <FormCtx.Provider value={ctx}>
-    <>
-     <PageHero
-  title="Demande d’adhésion"
-  subtitle="Complétez les différentes étapes pour soumettre votre demande d’adhésion à la CAPH-CI."
-  breadcrumbs={[
-    { label: 'Adhérer' },
-    { label: 'Demande d’adhésion' },
-  ]}
-/>
-
-      <div className="wizard-page min-h-full bg-[#f3f5f4] px-4 py-8 sm:px-6 sm:py-10">
-        <div className="mx-auto w-full max-w-[1040px] space-y-6">
-        {/* Information sur la demande */}
-        <div className="rounded-md border border-slate-200 border-l-4 border-l-[#008b50] bg-white px-5 py-4 shadow-sm">
-          <p className="text-sm text-slate-700">
-            {reqs.data.category.label}. Les champs marqués d’une étoile (*)
-            sont obligatoires.
-          </p>
-        </div>
-
-        {/* Progression des étapes */}
-        <nav aria-label="Progression de la demande">
-          <ol className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
-            {STEPS.map((s, i) => {
-              const state =
-                i < step ? 'done' : i === step ? 'current' : 'todo';
-
-              return (
-                <li key={s.id}>
-                  <button
-                    type="button"
-                    className={`w-full border-t-[3px] pt-2 text-left transition-colors ${
-                      state === 'current'
-                        ? 'border-[#008b50] font-bold text-slate-900'
-                        : state === 'done'
-                          ? 'border-[#008b50] text-slate-700'
-                          : 'border-slate-200 text-slate-500'
-                    }`}
-                    aria-current={i === step ? 'step' : undefined}
-                    disabled={state === 'todo' || save.isPending}
-                    onClick={() => state === 'done' && goTo(i)}
-                  >
-                    <span className="block text-xs">
-                      Étape {i + 1}
-                      {state === 'done' && (
-                        <span className="sr-only"> (terminée)</span>
-                      )}
-                    </span>
-                    <span className="mt-1 block text-sm">
-                      {s.short}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ol>
-        </nav>
-
-        {/* Code de suivi */}
-        {newCode && (
-          <section
-            className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm"
-            aria-labelledby="code-titre"
-          >
-            <h2 id="code-titre" className="font-bold text-[#005b36]">
-              Conservez votre code de suivi
-            </h2>
-            <p className="mt-2 text-sm text-slate-600">
-              Votre demande est commencée. Ce code personnel est aussi envoyé
-              par e-mail : il permet de reprendre et de suivre votre dossier.
-            </p>
-            <p className="code-box mt-3" tabIndex={0}>{newCode}</p>
-            <Button variant="secondary" onClick={() => setNewCode(null)}>
-              J’ai noté mon code
-            </Button>
-          </section>
-        )}
-
-        {toComplete && (
-          <Alert kind="info" title="Des compléments sont demandés">
-            Corrigez ou ajoutez ce que la CAPH-CI a demandé, puis déposez de
-            nouveau votre dossier à la dernière étape.
-          </Alert>
-        )}
-
-        {rejected.length > 0 && (
-          <Alert kind="error" title="Des pièces sont à remplacer">
-            {rejected.map((d) =>
-              `${d.label}${d.reviewNote ? ` : ${d.reviewNote}` : ''}`
-            ).join(' — ')}
-          </Alert>
-        )}
-
-        {/* Formulaire de l'étape actuelle */}
-        <section
-          className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm sm:p-7 lg:p-8"
-          aria-labelledby="titre-etape"
-          ref={formRef as never}
-        >
-          <h2
-            id="titre-etape"
-            className="mb-2 border-l-[4px] border-[#f56600] pl-3 text-xl font-bold text-[#005b36] sm:text-2xl"
-            tabIndex={-1}
-            ref={heading}
-          >
-            Étape {step + 1} sur {STEPS.length} : {cur.title}
-          </h2>
-
-          
-
-          {banner && (
-            <Alert
-              ref={bannerRef}
-              kind={banner.kind}
-              title={banner.title}
-            >
-              {banner.text}
-            </Alert>
-          )}
-
-          {cur.id === 'demandeur' && <ApplicantStep locked={!!draft} />}
-
-          {cur.id === 'organisation' && (
-            <FieldsStep
-              paths={STEP_FIELDS.organisation}
-              hints={{
-                'organization.legalReference':
-                  'Le numéro figurant sur votre récépissé de déclaration.',
-                'organization.name':
-                  'Exactement comme sur vos statuts.',
-              }}
-            />
-          )}
-
-          {cur.id === 'activites' && <ActivitiesStep />}
-
-          {cur.id === 'representant' && (
-            <FieldsStep
-              paths={STEP_FIELDS.representant}
-              intro="La personne habilitée à engager votre organisation auprès de la CAPH-CI."
-            />
-          )}
-
-          {cur.id === 'responsables' && (
-            <FieldsStep
-              paths={STEP_FIELDS.responsables}
-              sections={{
-                secretaryGeneral: 'Secrétaire général',
-                treasurer: 'Trésorier ou responsable financier',
-              }}
-            />
-          )}
-
-          {cur.id === 'pieces' && draft && view.data && (
-            <DocumentsStep
-              draft={draft}
-              view={view.data}
-              onChanged={(v) => qc.setQueryData(['request', draft.id], v)}
-            />
-          )}
-
-          {cur.id === 'recapitulatif' && draft && view.data && reqs.data && (
-            <RecapStep
-              draft={draft}
-              view={view.data}
-              reqs={reqs.data}
-              onGoTo={goTo}
-              onSubmitted={(s) => {
-                clearDraft();
-                setSubmitted(s);
-                window.scrollTo?.({ top: 0 });
-              }}
-            />
-          )}
-
-          {/* Navigation */}
-          {!isLast && (
-            <div className="mt-8 flex flex-col-reverse gap-4 border-t border-slate-100 pt-5 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex flex-wrap items-center gap-3">
-                {step > 0 && (
-                  <Button
-                    variant="secondary"
-                    onClick={() => goTo(step - 1)}
-                    disabled={save.isPending}
-                  >
-                    Retour
-                  </Button>
-                )}
-
-                {cur.id !== 'pieces' && (
-                  <Button
-                    variant="ghost"
-                    onClick={() => saveAndGo()}
-                    loading={save.isPending && save.variables === step}
-                  >
-                    Enregistrer sans continuer
-                  </Button>
-                )}
-              </div>
-
-              <Button
-                onClick={() =>
-                  cur.id === 'pieces'
-                    ? goTo(step + 1)
-                    : saveAndGo(step + 1)
-                }
-                loading={save.isPending}
-              >
-                {cur.id === 'pieces'
-                  ? 'Continuer'
-                  : cur.id === 'demandeur' && !draft
-                    ? 'Commencer ma demande'
-                    : 'Enregistrer et continuer'}
-              </Button>
-            </div>
-          )}
-
-          {isLast && step > 0 && (
-            <div className="mt-8 border-t border-slate-100 pt-5">
-              <Button
-                variant="secondary"
-                onClick={() => goTo(step - 1)}
-              >
-                Retour
-              </Button>
-            </div>
-          )}
-        </section>
-
-        {/* Retour à l'adhésion */}
-        <div className="pb-2">
-          <Link
-            to="/adherer"
-            className="inline-flex font-semibold text-sm text-[#d94f00] hover:text-[#a63d00] hover:underline"
-          >
-            Retour à la page d’adhésion
-          </Link>
-        </div>
-
-        {/* Abandon du dossier */}
-        {draft && (
-          <section aria-label="Abandonner la demande">
-            {!confirmAbandon ? (
-              <Button
-                variant="ghost"
-                onClick={() => setConfirmAbandon(true)}
-              >
-                Abandonner cette demande
-              </Button>
-            ) : (
-              <div
-                className="rounded-lg border border-red-200 bg-white p-5"
-                role="group"
-                aria-label="Confirmer l’abandon"
-              >
-                <p>
-                  <strong>Abandonner cette demande ?</strong> Ce que vous avez
-                  saisi sera effacé.
-                </p>
-                <div className="mt-4 flex flex-wrap gap-3">
-                  <Button
-                    variant="danger"
-                    loading={abandon.isPending}
-                    onClick={() => abandon.mutate()}
-                  >
-                    Oui, abandonner
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    onClick={() => setConfirmAbandon(false)}
-                  >
-                    Non, continuer
-                  </Button>
-                </div>
-              </div>
-            )}
-          </section>
-        )}
-           </div>
-      </div>
-    </>
-  </FormCtx.Provider>
-);
-
-
-
-
-
+  setCurrentStep((step) => Math.min(step + 1, 3));
+  window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-function SubmittedView({ done }: { done: Submitted }) {
-  usePageTitle('Dossier déposé');
-  const ref = useRef<HTMLHeadingElement>(null);
-  useEffect(() => { ref.current?.focus(); }, []);
-  return (
-    <div className="container container--narrow stack">
-      <h1 tabIndex={-1} ref={ref}>Votre dossier est bien reçu</h1>
-      <Alert kind="success" title="Dossier déposé">Un e-mail de confirmation vient d’être envoyé. La réception ne vaut pas admission : votre dossier va être examiné par les instances compétentes de la CAPH-CI.</Alert>
-      <section className="panel" aria-labelledby="ref-titre">
-        <h2 id="ref-titre" className="panel__title">À conserver</h2>
-        <p>Référence de votre dossier :</p>
-        <p className="reference">{done.reference}</p>
-        <p>Code de suivi :</p>
-        <p className="code-box" tabIndex={0}>{done.code}</p>
-        <p className="item__meta">Ces deux informations, avec votre adresse e-mail, permettent de suivre votre dossier. Elles sont aussi dans l’e-mail reçu.</p>
-      </section>
-      <div className="row"><LinkButton to="/adherer/suivi">Suivre mon dossier</LinkButton><LinkButton to="/" variant="secondary">Retour à l’accueil</LinkButton></div>
-    </div>
+function previousStep() {
+  setCurrentStep((step) => Math.max(step - 1, 1));
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+  const set = (key: string, value: string) => {
+    setV((previous) => ({ ...previous, [key]: value }));
+
+    if (errors[key]) {
+      setErrors((previous) => {
+        const next = { ...previous };
+        delete next[key];
+        return next;
+      });
+    }
+  };
+
+  const t = (
+    key: string,
+    label: string,
+    options: {
+      required?: boolean;
+      type?: string;
+      hint?: string;
+    } = {},
+  ) => (
+    <TextField
+      label={label}
+      required={options.required}
+      type={options.type}
+      hint={options.hint}
+      value={v[key] ?? ''}
+      error={errors[key]}
+      onChange={(e) => set(key, e.target.value)}
+    />
   );
+
+  const deposer = useMutation({
+    mutationFn: async () => {
+      if (!type || renouvellement === null) {
+  throw new Error('Veuillez compléter les choix de la première étape.');
+}
+
+const typeAdherent: TypeAdherent = type;
+const estRenouvellement: boolean = renouvellement;
+      const donnees: Record<string, unknown> = {
+        nature: renouvellement
+          ? 'RENOUVELLEMENT'
+          : 'PREMIERE_ADHESION',
+        typeDemandeur: type,
+        telephone: v.telephone?.trim(),
+
+        ...(renouvellement
+          ? { numeroAdherent: v.numeroAdherent?.trim() }
+          : {}),
+
+        ...(v.email?.trim()
+          ? { email: v.email.trim().toLowerCase() }
+          : {}),
+
+        ...(v.delegationSolliciteeId
+          ? {
+              delegationSolliciteeId: Number(
+                v.delegationSolliciteeId,
+              ),
+            }
+          : {}),
+
+        ...(v.delegationDerogatoireId
+          ? {
+              delegationDerogatoireId: Number(
+                v.delegationDerogatoireId,
+              ),
+              motifDerogation: v.motifDerogation?.trim(),
+            }
+          : {}),
+
+        ...(type === 'PERSONNE_PHYSIQUE' && v.typeHandicapId
+          ? { typeHandicapId: Number(v.typeHandicapId) }
+          : {}),
+      };
+
+      for (const key of CHAMPS[type]) {
+        if (v[key]?.trim()) {
+          donnees[key] = key.endsWith('Email')
+            ? v[key].trim().toLowerCase()
+            : v[key].trim();
+        }
+      }
+
+      const body = new FormData();
+
+      body.append('donnees', JSON.stringify(donnees));
+
+      const liste: [string, File][] = [
+        ...Object.entries(fichiers).filter(
+          (entry): entry is [string, File] => !!entry[1],
+        ),
+        ...autres.map(
+          (file): [string, File] => ['Autre pièce', file],
+        ),
+      ];
+
+      body.append(
+        'typesPieces',
+        JSON.stringify(liste.map(([libelle]) => libelle)),
+      );
+
+      for (const [, file] of liste) {
+        body.append('pieces', file);
+      }
+
+      return apiFetch<{
+        numeroDossier: string;
+        statutLibelle: string;
+      }>('/public/membership-requests', {
+        method: 'POST',
+        auth: false,
+        body,
+      });
+    },
+
+    onError: (error) => {
+      if (error instanceof ApiError && error.fieldErrors.length) {
+        setErrors(
+          Object.fromEntries(
+            error.fieldErrors.map((field) => [
+              field.field,
+              field.message,
+            ]),
+          ),
+        );
+      }
+
+      window.scrollTo({ top: 0 });
+    },
+  });
+
+function submit(event: FormEvent<HTMLFormElement>) {
+  event.preventDefault();
+
+  if (!type || renouvellement === null) {
+    setCurrentStep(1);
+    setErrors({
+      profil: 'Veuillez choisir votre profil.',
+      demande: 'Veuillez choisir le type de demande.',
+    });
+    return;
+  }
+
+  const typeAdherent: TypeAdherent = type;
+
+  const next = valider(typeAdherent, v, renouvellement);
+
+    const requiredFiles = (pieces.data?.[type] ?? []).filter(
+      (piece) => piece.obligatoire && !fichiers[piece.libelle],
+    );
+
+    if (requiredFiles.length) {
+      next.pieces = `Joignez : ${requiredFiles
+        .map((piece) => piece.libelle)
+        .join(', ')}.`;
+    }
+
+    const allFiles = [
+      ...Object.values(fichiers).filter(
+        (file): file is File => !!file,
+      ),
+      ...autres,
+    ];
+
+    for (const file of allFiles) {
+      const error = checkFile(file);
+
+      if (error) {
+        next.pieces = `${file.name} : ${error}`;
+        break;
+      }
+    }
+
+    if (allFiles.length > MAX_FILES) {
+      next.pieces = `${MAX_FILES} fichiers au maximum.`;
+    }
+
+    setErrors(next);
+
+    if (Object.keys(next).length) {
+      setTimeout(
+        () => document.getElementById('form-errors')?.focus(),
+        0,
+      );
+      return;
+    }
+
+    deposer.mutate();
+  }
+
+
+
+ if (deposer.isSuccess) {
+  return (
+    <main className="min-h-screen bg-gray-50 px-4 py-12 sm:py-16">
+      <div className="mx-auto max-w-2xl">
+        <section className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
+          {/* En-tête de réussite */}
+          <div className="border-b border-emerald-100 bg-emerald-50 px-6 py-8 text-center sm:px-10">
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100">
+              <svg
+                className="h-8 w-8 text-emerald-600"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M20 6 9 17l-5-5" />
+              </svg>
+            </div>
+
+            <h1 className="text-2xl font-semibold text-gray-900">
+              Demande déposée avec succès !
+            </h1>
+
+            <p className="mt-2 text-sm text-gray-600">
+              Votre demande d’adhésion à la CAPH-CI a bien été enregistrée.
+            </p>
+          </div>
+
+          {/* Contenu */}
+          <div className="space-y-6 px-6 py-8 sm:px-10">
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-5">
+              <p className="text-sm font-medium text-gray-600">
+                Votre numéro de dossier
+              </p>
+
+              <p className="mt-2 break-all text-2xl font-bold tracking-wide text-emerald-700">
+                {deposer.data.numeroDossier}
+              </p>
+
+              <p className="mt-3 text-sm leading-6 text-gray-600">
+                Conservez précieusement ce numéro. Il vous sera demandé
+                pour suivre l’évolution de votre dossier.
+              </p>
+            </div>
+
+            <div className="flex gap-3 rounded-lg border border-gray-200 bg-gray-50 p-4">
+              <svg
+                className="mt-0.5 h-5 w-5 shrink-0 text-gray-500"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                aria-hidden="true"
+              >
+                <rect x="3" y="5" width="18" height="14" rx="2" />
+                <path d="m3 7 9 6 9-6" />
+              </svg>
+
+              <p className="text-sm leading-6 text-gray-600">
+                Un e-mail de confirmation vous a été envoyé.
+                Pensez à vérifier votre boîte de réception.
+              </p>
+            </div>
+
+            {/* Actions */}
+            <div className="flex flex-col gap-28 border-t border-gray-200 pt-6 sm:flex-row">
+              <LinkButton to="/adherer/suivi" className="cursor-pointer rounded-lg border-2 border-orange-500 bg-white px-5 py-3 text-sm font-semibold text-orange-600 transition-colors hover:bg-orange-50">
+                Suivre mon dossier
+              </LinkButton>
+
+              <LinkButton to="/" variant="secondary" className="cursor-pointer rounded-lg border-2 border-orange-500 bg-white px-5 py-3 text-sm font-semibold text-orange-600 transition-colors hover:bg-orange-50">
+                Retour à l’accueil
+              </LinkButton> 
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  );
+}
+
+  if (pieces.isLoading || delegations.isLoading) {
+    return (
+      <div className="container">
+        <Spinner />
+      </div>
+    );
+  }
+
+  if (pieces.isError || delegations.isError) {
+    return (
+      <div className="container container--narrow stack">
+        <Alert kind="error" title="Chargement impossible">
+          Impossible de récupérer les pièces justificatives ou les
+          délégations. Veuillez réessayer.
+        </Alert>
+      </div>
+    );
+  }
+
+  const optionsDelegations = (delegations.data ?? []).map(
+    (delegation) => ({
+      value: String(delegation.id),
+      label: delegation.name,
+    }),
+  );
+
+  const optionsHandicaps = (
+    references.data?.TYPE_HANDICAP ?? []
+  ).map((item) => ({
+    value: String(item.id),
+    label: item.libelle,
+  }));
+  const piecesPourType: PieceAdhesion[] = type
+  ? pieces.data?.[type] ?? []
+  : [];
+
+ return (
+  <div className="min-h-screen bg-gray-50">
+    {/* Hero pleine largeur */}
+    <PageHero
+      title="Votre parcours d’adhésion"
+      subtitle="Complétez les différentes étapes pour soumettre votre demande d’adhésion à la CAPH-CI."
+      breadcrumbs={[
+        { label: 'Adhérer', page: 'adhesion' },
+        { label: 'Demande d’adhésion' },
+      ]}
+    />
+
+    {/* Conteneur principal centré */}
+    <main className="mx-auto w-full max-w-5xl space-y-6 px-4 py-8 sm:px-6">
+
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+        <p className="text-sm text-gray-600">
+          Les champs marqués d’un astérisque sont obligatoires.{' '}
+          <Link
+            to="/adherer/informations"
+            className="font-semibold text-emerald-800 hover:text-emerald-950 hover:underline"
+          >
+            Voir les conditions et les pièces à fournir
+          </Link>.
+        </p>
+      </div>
+
+      {Object.keys(errors).length > 0 && (
+        <div id="form-errors" tabIndex={-1}>
+          <Alert
+            kind="error"
+            title="Le formulaire contient des erreurs"
+          >
+            <ul>
+              {Object.values(errors).map((message) => (
+                <li key={message}>{message}</li>
+              ))}
+            </ul>
+          </Alert>
+        </div>
+      )}
+<div className="mb-7 rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:p-5">
+  <div className="grid grid-cols-3 gap-3">
+    {[
+      { number: 1, title: 'Votre demande', subtitle: 'Profil et type de demande' },
+      { number: 2, title: 'Vos informations', subtitle: 'Identité et coordonnées' },
+      { number: 3, title: 'Pièces et dépôt', subtitle: 'Documents et confirmation' },
+    ].map((step) => {
+      const active = currentStep === step.number;
+      const completed = currentStep > step.number;
+
+      return (
+        <div
+          key={step.number}
+          className={`flex items-center gap-3 rounded-lg p-3 ${
+            active
+              ? 'bg-emerald-900 text-white'
+              : completed
+                ? 'bg-emerald-50 text-emerald-900'
+                : 'bg-gray-50 text-gray-500'
+          }`}
+        >
+          <span
+            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold ${
+              active
+                ? 'bg-yellow-400 text-gray-900'
+                : completed
+                  ? 'bg-emerald-700 text-white'
+                  : 'bg-gray-200 text-gray-600'
+            }`}
+          >
+            {step.number}
+          </span>
+
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold">
+              {step.title}
+            </p>
+            <p className={`hidden text-xs sm:block ${
+              active ? 'text-emerald-100' : 'opacity-75'
+            }`}>
+              {step.subtitle}
+            </p>
+          </div>
+        </div>
+      );
+    })}
+  </div>
+</div>
+      {deposer.isError && !Object.keys(errors).length && (
+        <Alert kind="error" title="Dépôt impossible">
+          {deposer.error.message}
+        </Alert>
+      )}
+
+      <form onSubmit={submit} noValidate className="stack">
+{currentStep === 1 && (
+  <section className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+
+    {/* En-tête de l'étape */}
+    <div className="border-b border-orange-100 bg-orange-50/70 px-6 py-5 sm:px-8">
+      <div className="flex items-center justify-between gap-4">
+        <span className="rounded-full bg-orange-500 px-3 py-1 text-xs font-semibold text-white">
+          Étape 1 sur 3
+        </span>
+
+      </div>
+
+      <h2 className="mt-3 text-xl font-bold text-emerald-900 sm:text-xl">
+        Commençons par votre demande
+      </h2>
+
+      <p className="mt-1 text-sm text-gray-600">
+        Sélectionnez votre profil et précisez la nature de votre demande.
+      </p>
+
+      <div className="mt-5 h-2 overflow-hidden rounded-full bg-orange-100">
+        <div className="h-full w-1/3 rounded-full bg-orange-500" />
+      </div>
+    </div>
+
+    {/* Contenu */}
+    <div className="space-y-7 px-6 py-7 sm:px-8">
+
+      <div>
+      <RadioGroup
+  legend="Vous êtes"
+  value={type}
+  error={errors.profil}
+  onChange={(value) => {
+    setType(value as TypeAdherent);
+    setErrors((previous) => {
+      const next = { ...previous };
+      delete next.profil;
+      return next;
+    });
+  }}
+  options={[
+    {
+      value: 'PERSONNE_MORALE',
+      label: 'Une organisation (OPH)',
+      hint: 'Association, fédération ou union légalement constituée.',
+    },
+    {
+      value: 'PERSONNE_PHYSIQUE',
+      label: 'Une personne physique',
+      hint: 'Personne handicapée, parent, tuteur ou personne engagée.',
+    },
+  ]}
+/>
+      </div>
+
+      <div className="border-t border-gray-200 pt-6">
+       <RadioGroup
+  legend="Votre demande"
+  value={
+    renouvellement === null
+      ? ''
+      : renouvellement
+        ? 'R'
+        : 'P'
+  }
+  error={errors.demande}
+  onChange={(value) => {
+    setRenouvellement(value === 'R');
+    setErrors((previous) => {
+      const next = { ...previous };
+      delete next.demande;
+      return next;
+    });
+  }}
+  options={[
+    {
+      value: 'P',
+      label: 'Première adhésion',
+      hint: 'Vous n’avez pas encore de numéro d’adhérent CAPH-CI.',
+    },
+    {
+      value: 'R',
+      label: 'Renouvellement',
+      hint: 'Vous êtes déjà membre et souhaitez renouveler votre adhésion.',
+    },
+  ]}
+/>
+      </div>
+
+   {renouvellement === true && (
+  <div className="max-w-xl rounded-lg border border-orange-200 bg-orange-50/70 p-3 sm:p-4">
+    <div className="max-w-md">
+      {t('numeroAdherent', 'Numéro d’adhérent', {
+        required: true,
+      })}
+
+      <p className="mt-1 text-xs leading-relaxed text-gray-500">
+        Saisissez le numéro figurant sur votre carte ou votre attestation d’adhésion.
+      </p>
+    </div>
+  </div>
+)}
+    </div>
+
+    {/* Actions */}
+  <div className="flex flex-col-reverse justify-between gap-3 border-t border-gray-200 px-6 py-5 sm:flex-row sm:items-center sm:px-8">
+  <LinkButton
+    to="/adherer/informations"
+    variant="secondary"
+    className=" rounded-lg border-2 border-orange-500 bg-white px-5 py-3 font-semibold text-orange-600 transition-colors hover:bg-orange-50"
+  >
+    ← Annuler
+  </LinkButton>
+
+<Button
+  type="button"
+  onClick={nextStep}
+  className="cursor-pointer rounded-lg bg-orange-600 px-5 py-2 font-semibold text-white transition-colors hover:bg-orange-700"
+>
+  Étape suivante →
+</Button>
+</div>
+  </section>
+)}
+
+
+
+
+{currentStep === 2 && (
+  <section className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
+
+    {/* EN-TÊTE DE L'ÉTAPE */}
+    <div className="border-b border-orange-100 bg-gradient-to-r from-orange-50 to-white px-6 py-5 sm:px-8">
+
+      <div className="flex items-center justify-between gap-4">
+        <span className="rounded-full bg-orange-600 px-4 py-2 text-sm font-semibold text-white">
+          Étape 2 sur 3
+        </span>
+      </div>
+
+      <h2 className="mt-4 text-xl font-bold text-emerald-900 sm:text-xl">
+        Parlez-nous de vous
+      </h2>
+
+      <p className="mt-2 text-sm text-gray-600 sm:text-base">
+        Renseignez les informations nécessaires à l’étude de votre dossier.
+      </p>
+
+      <div className="mt-7 h-2 overflow-hidden rounded-full bg-orange-100">
+        <div className="h-full w-2/3 rounded-full bg-orange-600 transition-all" />
+      </div>
+    </div>
+
+    {/* CONTENU DE L'ÉTAPE */}
+    <div className="space-y-7 px-5 py-7 sm:px-8 sm:py-8">
+
+      {type === 'PERSONNE_MORALE' ? (
+
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+
+          {/* 01 - ORGANISATION */}
+          <section
+            className="space-y-6 rounded-2xl border border-gray-200 bg-gray-50/70 p-6 sm:p-8"
+            aria-labelledby="org"
+          >
+            <div className="flex items-center gap-3">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-900 text-base font-bold text-white">
+                01
+              </span>
+
+              <div>
+                <h2 id="org" className="text-lg font-bold text-gray-900">
+                  L’organisation
+                </h2>
+                <p className="text-sm text-gray-500">
+                  Identité et implantation de la structure.
+                </p>
+              </div>
+            </div>
+
+           <div className="grid grid-cols-1 gap-5">
+
+  {t('denomination', 'Dénomination', { required: true })}
+
+  {t('siege', 'Siège (adresse)')}
+
+  {t('numeroRecepisse', 'N° de récépissé de déclaration')}
+
+  {t('domaineZoneIntervention', 'Domaine et zone d’intervention', {
+    hint: 'Exemple : Éducation inclusive — Gôh',
+  })}
+
+</div>
+          </section>
+
+          {/* 02 - REPRÉSENTANT LÉGAL */}
+          <section
+            className="space-y-6 rounded-2xl border border-gray-200 bg-white p-6 sm:p-8"
+            aria-labelledby="representant"
+          >
+            <div className="flex items-center gap-3">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-orange-600 text-base font-bold text-white">
+                02
+              </span>
+
+              <div>
+                <h2 id="representant" className="text-lg font-bold text-gray-900">
+                  Représentant légal
+                </h2>
+                <p className="text-sm text-gray-500">
+                  Personne habilitée à représenter l’organisation.
+                </p>
+              </div>
+            </div>
+
+           <div className="grid grid-cols-1 gap-5">
+              {t('representantNom', 'Nom et prénoms', { required: true })}
+
+              {t('representantFonction', 'Fonction')}
+
+              {t('representantTelephone', 'Téléphone', { type: 'tel' })}
+
+              {t('representantEmail', 'E-mail', {
+                required: true,
+                type: 'email',
+                hint: 'Son compte de l’espace membres sera créé avec cette adresse.',
+              })}
+            </div>
+          </section>
+
+          {/* 03 - SECRÉTAIRE ET TRÉSORIER */}
+         <section
+  className="space-y-6 rounded-2xl border border-gray-200 bg-white p-6 sm:p-8"
+  aria-labelledby="secretaire"
+>
+  <div className="flex items-center gap-3">
+    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-700 text-base font-bold text-white">
+      03
+    </span>
+
+    <div>
+      <h2 id="secretaire" className="text-lg font-bold text-gray-900">
+        Secrétaire général et trésorier
+      </h2>
+      <p className="text-sm text-gray-500">
+        Facultatif
+      </p>
+    </div>
+  </div>
+
+  <div className="grid grid-cols-1 gap-5">
+    {t('secretaireNom', 'Secrétaire général : nom')}
+
+    {t('secretaireEmail', 'Secrétaire général : e-mail', {
+      type: 'email',
+    })}
+
+    {t('tresorierNom', 'Trésorier : nom')}
+
+    {t('tresorierEmail', 'Trésorier : e-mail', {
+      type: 'email',
+    })}
+  </div>
+</section>
+
+          {/* 04 - CONTACT ET DÉLÉGATION */}
+        <section
+  className="space-y-6 rounded-2xl border border-emerald-100 bg-emerald-50/60 p-6 sm:p-8"
+  aria-labelledby="ctc"
+>
+  <div className="flex items-center gap-3">
+    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-yellow-400 text-base font-bold text-gray-900">
+      04
+    </span>
+
+    <div>
+      <h2 id="ctc" className="text-lg font-bold text-gray-900">
+        Contact et délégation
+      </h2>
+      <p className="text-sm text-gray-500">
+        Coordonnées de suivi et rattachement territorial.
+      </p>
+    </div>
+  </div>
+
+  <div className="grid grid-cols-1 gap-5">
+
+    {t('telephone', 'Téléphone', {
+      required: true,
+      type: 'tel',
+    })}
+
+    {t('email', 'E-mail', {
+      required: false,
+      type: 'email',
+      hint: 'Pour recevoir le numéro de dossier et la décision.',
+    })}
+
+    <SelectField
+      label="Délégation sollicitée"
+      value={v.delegationSolliciteeId ?? ''}
+      placeholder="Choisir…"
+      options={optionsDelegations}
+      onChange={(event) =>
+        set('delegationSolliciteeId', event.target.value)
+      }
+      hint="La délégation CAPH-CI de votre zone."
+    />
+
+    <SelectField
+      label="Autre délégation souhaitée (dérogation)"
+      value={v.delegationDerogatoireId ?? ''}
+      placeholder="Aucune"
+      options={optionsDelegations}
+      onChange={(event) =>
+        set('delegationDerogatoireId', event.target.value)
+      }
+    />
+
+    {v.delegationDerogatoireId && (
+      <TextAreaField
+        label="Motif de la dérogation"
+        required
+        rows={3}
+        value={v.motifDerogation ?? ''}
+        error={errors.motifDerogation}
+        onChange={(event) =>
+          set('motifDerogation', event.target.value)
+        }
+      />
+    )}
+
+  </div>
+</section>
+        </div>
+
+      ) : (
+
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+
+          {/* 01 - INFORMATIONS PERSONNELLES */}
+          <section
+            className="space-y-6 rounded-2xl border border-gray-200 bg-gray-50/70 p-6 sm:p-8"
+            aria-labelledby="pers"
+          >
+            <div className="flex items-center gap-3">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-900 text-base font-bold text-white">
+                01
+              </span>
+
+              <div>
+                <h2 id="pers" className="text-lg font-bold text-gray-900">
+                  Vos informations personnelles
+                </h2>
+                <p className="text-sm text-gray-500">
+                  Identité et informations complémentaires.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+              {t('nom', 'Nom', { required: true })}
+
+              {t('prenoms', 'Prénoms', { required: true })}
+
+              {t('dateNaissance', 'Date de naissance', {
+                type: 'date',
+              })}
+
+              {t('lieuNaissance', 'Lieu de naissance')}
+
+              {t('ville', 'Ville')}
+
+              {t('commune', 'Commune')}
+
+              {t('quartier', 'Quartier')}
+
+              {t('profession', 'Profession')}
+            </div>
+
+            <SelectField
+              label="Votre situation"
+              required
+              value={v.categoriePersonne ?? ''}
+              placeholder="Choisir…"
+              options={CATEGORIES}
+              error={errors.categoriePersonne}
+              onChange={(event) =>
+                set('categoriePersonne', event.target.value)
+              }
+            />
+
+            <SelectField
+              label="Type de handicap"
+              value={v.typeHandicapId ?? ''}
+              placeholder="Non précisé"
+              options={optionsHandicaps}
+              onChange={(event) =>
+                set('typeHandicapId', event.target.value)
+              }
+            />
+
+            <TextAreaField
+  label="Besoins d’aménagement"
+  rows={3}
+  value={v.besoinsAmenagement ?? ''}
+  onChange={(event) =>
+    set('besoinsAmenagement', event.target.value)
+  }
+  placeholder="Facultatif. Exemple : documents en gros caractères, interprète en langue des signes."
+/>
+
+           <div className="grid grid-cols-1 items-end gap-5 ">
+  {t('tuteurNom', 'Tuteur ou représentant (si mineur ou sous tutelle)')}
+
+  {t('tuteurContact', 'Contact du tuteur')}
+</div>
+          </section>
+
+          {/* 02 - CONTACT ET DÉLÉGATION */}
+          <section
+            className="space-y-6 rounded-2xl border border-emerald-100 bg-emerald-50/60 p-6 sm:p-8"
+            aria-labelledby="ctc"
+          >
+            <div className="flex items-center gap-3">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-yellow-400 text-base font-bold text-gray-900">
+                02
+              </span>
+
+              <div>
+                <h2 id="ctc" className="text-lg font-bold text-gray-900">
+                  Contact et délégation
+                </h2>
+                <p className="text-sm text-gray-500">
+                  Coordonnées de suivi et rattachement territorial.
+                </p>
+              </div>
+            </div>
+
+            {t('telephone', 'Téléphone', {
+              required: true,
+              type: 'tel',
+            })}
+
+            {t('email', 'E-mail', {
+              required: true,
+              type: 'email',
+              hint: 'Pour recevoir le numéro de dossier et la décision.',
+            })}
+
+            <SelectField
+              label="Délégation sollicitée"
+              value={v.delegationSolliciteeId ?? ''}
+              placeholder="Choisir…"
+              options={optionsDelegations}
+              onChange={(event) =>
+                set('delegationSolliciteeId', event.target.value)
+              }
+              hint="La délégation CAPH-CI de votre zone."
+            />
+
+            <SelectField
+              label="Autre délégation souhaitée (dérogation)"
+              value={v.delegationDerogatoireId ?? ''}
+              placeholder="Aucune"
+              options={optionsDelegations}
+              onChange={(event) =>
+                set('delegationDerogatoireId', event.target.value)
+              }
+            />
+
+            {v.delegationDerogatoireId && (
+              <TextAreaField
+                label="Motif de la dérogation"
+                required
+                rows={3}
+                value={v.motifDerogation ?? ''}
+                error={errors.motifDerogation}
+                onChange={(event) =>
+                  set('motifDerogation', event.target.value)
+                }
+              />
+            )}
+          </section>
+
+        </div>
+      )}
+
+      {/* NAVIGATION */}
+      <div className="flex flex-col-reverse justify-between gap-4 border-t border-gray-200 pt-7 sm:flex-row sm:items-center">
+
+        <Button
+          type="button"
+          variant="secondary"
+          onClick={previousStep}
+          className="cursor-pointer rounded-lg border-2 border-orange-500 bg-white px-5 py-3µ2 font-semibold text-orange-600 transition-colors hover:bg-orange-50"
+        >
+          ← Précédent
+        </Button>
+
+        <Button
+          type="button"
+          onClick={nextStep}
+          className="cursor-pointer rounded-lg bg-orange-600 px-5 py-2 font-semibold text-white transition-colors hover:bg-orange-700"
+        >
+          Étape suivante →
+        </Button>
+
+      </div>
+
+    </div>
+  </section>
+)}
+
+{currentStep === 3 && (
+  <section className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
+    {/* En-tête */}
+    <div className="border-b border-gray-200 bg-gray-50 px-5 py-6 sm:px-8">
+      <div className="mb-3 flex items-center justify-between">
+        <span className="rounded-full bg-orange-100 px-3 py-1 text-sm font-medium text-orange-700">
+          Étape 3 sur 3
+        </span>
+        <span className="text-sm font-semibold text-gray-600">100 %</span>
+      </div>
+
+      <div className="mb-4 h-2 w-full overflow-hidden rounded-full bg-gray-200">
+        <div className="h-full w-full rounded-full bg-orange-500" />
+      </div>
+
+      <h2 className="text-xl font-semibold text-gray-900">
+        Pièces justificatives
+      </h2>
+      <p className="mt-2 text-sm text-gray-600">
+        Ajoutez les documents nécessaires à l’étude de votre demande d’adhésion.
+      </p>
+    </div>
+
+    <div className="space-y-7 px-5 py-7 sm:px-8 sm:py-8">
+      {errors.pieces && (
+        <p
+          className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600"
+          role="alert"
+        >
+          {errors.pieces}
+        </p>
+      )}
+
+      {/* Pièces justificatives */}
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+        {piecesType.map((piece) => {
+          const fichier = fichiers[piece.libelle];
+
+          return (
+            <div
+              className="rounded-xl border border-gray-200 bg-white p-4 sm:p-5"
+              key={piece.libelle}
+            >
+              <label
+                className="mb-3 block text-sm font-medium text-gray-800"
+                htmlFor={`piece-${piece.libelle}`}
+              >
+                {piece.libelle}
+                {piece.obligatoire && (
+                  <span className="ml-1 text-red-500">*</span>
+                )}
+              </label>
+
+              <input
+                key={`${piece.libelle}-${fichier?.name ?? 'empty'}`}
+                id={`piece-${piece.libelle}`}
+                className="block w-full cursor-pointer rounded-lg border border-gray-300 bg-gray-50 text-sm text-gray-600 file:mr-3 file:cursor-pointer file:border-0 file:bg-orange-50 file:px-3 file:py-2.5 file:text-sm file:font-medium file:text-orange-700 hover:file:bg-orange-100"
+                type="file"
+                accept={ACCEPT}
+                onChange={(event) =>
+                  setFichiers((previous) => ({
+                    ...previous,
+                    [piece.libelle]: event.target.files?.[0] ?? null,
+                  }))
+                }
+              />
+
+              {fichier && (
+                <div className="mt-3 flex items-center justify-between gap-3 rounded-lg bg-emerald-50 px-3 py-2">
+                  <span className="min-w-0 truncate text-xs text-emerald-700">
+                    {fichier.name}
+                  </span>
+
+                  <button
+                    type="button"
+                    className="shrink-0 text-xs font-semibold text-red-600 hover:text-red-700"
+                    onClick={() =>
+                      setFichiers((previous) => ({
+                        ...previous,
+                        [piece.libelle]: null,
+                      }))
+                    }
+                  >
+                    Retirer
+                  </button>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Autres pièces */}
+      <div className="rounded-xl border border-dashed border-gray-300 bg-gray-50 p-4 sm:p-5">
+        <label
+          className="mb-3 block text-sm font-medium text-gray-800"
+          htmlFor="piece-autres"
+        >
+          Autres pièces
+          <span className="ml-2 text-xs font-normal text-gray-500">
+            (facultatif)
+          </span>
+        </label>
+
+        <input
+          key={autres.map((file) => file.name).join('|')}
+          id="piece-autres"
+          className="block w-full cursor-pointer rounded-lg border border-gray-300 bg-white text-sm text-gray-600 file:mr-3 file:cursor-pointer file:border-0 file:bg-orange-50 file:px-3 file:py-2.5 file:text-sm file:font-medium file:text-orange-700 hover:file:bg-orange-100"
+          type="file"
+          multiple
+          accept={ACCEPT}
+          onChange={(event) =>
+            setAutres(Array.from(event.target.files ?? []))
+          }
+        />
+
+        <p className="mt-3 text-xs leading-5 text-gray-500">
+          PDF, Word ou image. 10 Mo au plus par fichier,
+          10 fichiers au maximum en tout.
+        </p>
+
+        {/* Liste des autres fichiers ajoutés */}
+        {autres.length > 0 && (
+          <div className="mt-4 space-y-2">
+            <p className="text-sm font-medium text-gray-700">
+              Fichiers ajoutés ({autres.length})
+            </p>
+
+            {autres.map((fichier, index) => (
+              <div
+                key={`${fichier.name}-${index}`}
+                className="flex items-center justify-between gap-3 rounded-lg border border-gray-200 bg-white px-3 py-2"
+              >
+                <span className="min-w-0 truncate text-xs text-gray-700">
+                  {fichier.name}
+                </span>
+
+                <button
+                  type="button"
+                  className="shrink-0 text-xs font-semibold text-red-600 hover:text-red-700"
+                  onClick={() =>
+                    setAutres((previous) =>
+                      previous.filter((_, i) => i !== index)
+                    )
+                  }
+                >
+                  Retirer
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Confirmation */}
+      <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-4">
+        <p className="text-sm leading-6 text-emerald-800">
+          En déposant cette demande, vous certifiez l’exactitude
+          des informations fournies et acceptez leur traitement
+          par la CAPH-CI pour l’étude de votre adhésion.
+        </p>
+      </div>
+
+      {/* Actions */}
+      <div className="flex flex-col-reverse gap-3 border-t border-gray-200 pt-6 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={previousStep}
+          >
+            Précédent
+          </Button>
+
+          <LinkButton to="/adhesion" variant="secondary">
+            Annuler
+          </LinkButton>
+        </div>
+
+        <Button type="submit" loading={deposer.isPending}>
+          {deposer.isPending ? 'Envoi en cours…' : 'Déposer ma demande'}
+        </Button>
+      </div>
+    </div>
+  </section>
+)}
+      </form>
+    </main>
+  </div>
+);
 }

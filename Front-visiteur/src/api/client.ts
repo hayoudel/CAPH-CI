@@ -202,3 +202,54 @@ export const apiPost = <T>(
   body: unknown,
   options: Pick<FetchOptions, 'auth'> = {},
 ) => apiFetch<T>(path, { method: 'POST', body, ...options });
+export async function downloadFile(
+  path: string,
+  fallbackName: string,
+): Promise<void> {
+  let response = await request(path);
+
+  // Si la session a expiré, on tente de la renouveler.
+  if (response.status === 401) {
+    try {
+      await refreshSession();
+      response = await request(path);
+    } catch {
+      setAccessToken(null);
+      listener?.(null);
+    }
+  }
+
+  if (!response.ok) {
+    throw await toError(response);
+  }
+
+  const blob = await response.blob();
+
+  const disposition = response.headers.get('Content-Disposition') ?? '';
+  const star = /filename\*=UTF-8''([^;]+)/i.exec(disposition);
+  const plain = /filename="?([^";]+)"?/i.exec(disposition);
+
+  let name = fallbackName;
+
+  try {
+    name = star
+      ? decodeURIComponent(star[1])
+      : plain
+        ? plain[1]
+        : fallbackName;
+  } catch {
+    // On conserve le nom par défaut.
+  }
+
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+
+  a.href = url;
+  a.download = name;
+
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}

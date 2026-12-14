@@ -1,6 +1,6 @@
 import { http, HttpResponse, delay } from 'msw';
 import {
-  agendaEvents, delegations, domains, mediaItems, newsItems, ophList, opportunities, projects, resources, stats,
+  agendaEvents, mediaItems, newsItems, ophList, opportunities, projects, resources, stats,
 } from '../data/fixtures';
 import { flagProvisional } from '../data/provisional';
 import {
@@ -12,11 +12,8 @@ const BASE = '/api';
 const LATENCY = import.meta.env.MODE === 'test' ? 0 : 250;
 
 const data = {
-  domains: flagProvisional(domains),
   projects: flagProvisional(projects),
-  news: flagProvisional(newsItems),
   agenda: flagProvisional(agendaEvents),
-  delegations: flagProvisional(delegations),
   opportunities: flagProvisional(opportunities),
   organizations: flagProvisional(ophList),
   media: flagProvisional(mediaItems),
@@ -103,7 +100,6 @@ export const handlers = [
   }),
   http.get(`${BASE}/home`, async () => { await delay(LATENCY); return HttpResponse.json({ stats }); }),
 
-  ...list('domains', data.domains),
   http.get(`${BASE}/projects`, async ({ request }) => {
     await delay(LATENCY);
     return HttpResponse.json(paginate(data.projects, new URL(request.url), ['title', 'description', 'region', 'domain']));
@@ -113,17 +109,8 @@ export const handlers = [
     const item = data.projects.find(p => p.id === params.id);
     return item ? HttpResponse.json(item) : notFound('Projet');
   }),
-  http.get(`${BASE}/news`, async ({ request }) => {
-    await delay(LATENCY);
-    return HttpResponse.json(paginate(data.news, new URL(request.url), ['title', 'summary', 'category']));
-  }),
-  http.get(`${BASE}/news/:id`, async ({ params }) => {
-    await delay(LATENCY);
-    const item = data.news.find(n => n.id === params.id);
-    return item ? HttpResponse.json(item) : notFound('Actualité');
-  }),
-  ...list('agenda', data.agenda),
-  ...list('delegations', data.delegations),
+
+
   ...list('opportunities', data.opportunities),
   ...list('organizations', data.organizations),
   http.get(`${BASE}/media`, async () => { await delay(LATENCY); return HttpResponse.json(data.media); }),

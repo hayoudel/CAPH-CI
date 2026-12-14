@@ -1,234 +1,326 @@
 
 import { useQuery } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
 import { api } from '../../api';
-import type {
-  MembershipCategory,
-  MembershipRequirements,
-} from '../../types';
-import {
-  formatFcfa,
-  PERIODICITY,
-  REQUIREMENT_LABELS,
-} from '../../lib/adhesion';
-import { loadDraft } from '../../lib/draft';
+import type { PiecesAdhesion } from '../../types';
 import { usePageTitle } from '../../lib/usePageTitle';
 import { Alert } from '../../ui/Alert';
-import { LinkButton } from '../../ui/Button';
+import { Link } from 'react-router-dom';
 import { Spinner } from '../../ui/Spinner';
 import PageHero from '../../components/PageHero';
+
+export const usePiecesAdhesion = () =>
+  useQuery<PiecesAdhesion>({
+    queryKey: ['adhesion', 'pieces'],
+    queryFn: () => api.membershipPieces(),
+    staleTime: 3_600_000,
+  });
+
+function Pieces({
+  titre,
+  pieces,
+}: {
+  titre: string;
+  pieces: PiecesAdhesion[keyof PiecesAdhesion];
+}) {
+  return (
+    <div className="mb-6 last:mb-0">
+      <h3 className="mb-3 border-l-4 border-orange-500 pl-4 text-lg font-bold text-emerald-900">
+        {titre}
+      </h3>
+
+      <ul className="space-y-3">
+        {pieces.map((p) => (
+          <li
+            key={p.libelle}
+            className="flex items-start gap-3 text-sm leading-6 text-slate-700"
+          >
+            <span className="mt-0.5 text-orange-500">●</span>
+            <span>
+              {p.libelle}{' '}
+              <span className="text-slate-500">
+                ({p.obligatoire ? 'obligatoire' : 'si disponible'})
+              </span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 export function AdhesionInfoPage() {
   usePageTitle('Adhérer à la CAPH-CI');
 
-  const reqs = useQuery<MembershipRequirements>({
-    queryKey: ['requirements', 'PM_ORGANISATION'],
-    queryFn: () => api.membershipRequirements('PM_ORGANISATION'),
-  });
+  const pieces = usePiecesAdhesion();
 
-  const cats = useQuery<MembershipCategory[]>({
-    queryKey: ['categories'],
-    queryFn: () => api.membershipCategories(),
-  });
-
-  const draft = loadDraft();
-
-  if (reqs.isLoading) {
-    return (
-      <div className="adhesion-info-page">
-        <PageHero
-          title="Adhérer à la CAPH-CI"
-          subtitle="Consultez les conditions, les étapes et les pièces nécessaires avant de déposer votre demande."
-          breadcrumbs={[
-            { label: 'Adhérer', page: 'adhesion' },
-            { label: 'Conditions d’adhésion' },
-          ]}
-        />
-        <div className="adhesion-info-content">
-          <Spinner />
-        </div>
-      </div>
-    );
-  }
-
-  if (reqs.isError || !reqs.data) {
-    return (
-      <div className="adhesion-info-page">
-        <PageHero
-          title="Adhérer à la CAPH-CI"
-          breadcrumbs={[
-            { label: 'Adhérer', page: 'adhesion' },
-            { label: 'Conditions d’adhésion' },
-          ]}
-        />
-        <div className="adhesion-info-content">
-          <Alert kind="error" title="Chargement impossible">
-            {reqs.error?.message}
-          </Alert>
-        </div>
-      </div>
-    );
-  }
-
-  const r = reqs.data;
-  const upcoming = (cats.data ?? []).filter((c) => !c.isOpen);
+  const etapes = [
+    {
+      numero: '01',
+      description:
+        'Vous déposez le formulaire et les pièces : vous recevez un numéro de dossier par e-mail.',
+    },
+    {
+      numero: '02',
+      description:
+        'Le service des adhésions vérifie le dossier ; il peut vous demander un complément.',
+    },
+    {
+      numero: '03',
+      description:
+        "La décision vous est communiquée par e-mail. Si elle est favorable, les comptes de l’espace membres sont créés et vous recevez une invitation.",
+    },
+  ];
 
   return (
-    <div className="adhesion-info-page">
-      <PageHero
-        title="Adhérer à la CAPH-CI"
-        subtitle="Consultez les conditions, les étapes et les pièces nécessaires avant de déposer votre demande."
-        breadcrumbs={[
-          { label: 'Adhérer', page: 'adhesion' },
-          { label: 'Conditions d’adhésion' },
-        ]}
-      />
+ <main className="min-h-screen bg-[#f5f7f5]">
 
-      <main className="adhesion-info-content">
-        {/* Première rangée : informations et catégorie */}
-        <div className="adhesion-info-top">
-          <section className="adhesion-info-notice">
-            <p>
-              Déposez votre demande en ligne, sans créer de compte.
-              Comptez environ 20 minutes ; vous pouvez enregistrer
-              et reprendre plus tard.
-            </p>
-          </section>
+  {/* Hero pleine largeur */}
+  <PageHero
+    title="Conditions d’adhésion"
+    subtitle="Découvrez les conditions, les profils éligibles et les démarches nécessaires pour rejoindre la CAPH-CI et contribuer à la défense des droits des personnes handicapées en Côte d’Ivoire."
+    breadcrumbs={[
+      { label: 'Adhérer', page: "adhesion" },
+      { label: 'Conditions d’adhésion' },
+    ]}
+  />
 
-          <section className="adhesion-info-category">
-            <h2>Demande pour : {r.category.label}</h2>
+  {/* Contenu centré */}
+  <div className="mx-auto max-w-7xl px-4 pb-8 pt-8 sm:px-6 lg:px-8">
 
-            <div className="adhesion-info-actions">
-              <LinkButton to="/adherer/demande">
-                {draft ? 'Continuer ma demande' : 'Commencer ma demande'}
-              </LinkButton>
+    {/* Bloc principal */}
+    <section className="mb-6 rounded-xl border border-orange-100 bg-white p-5 shadow-sm">
+      <div className="grid grid-cols-1 items-center gap-5 lg:grid-cols-[2fr_1fr]">
 
-              <LinkButton to="/adherer/suivi" variant="secondary">
-                Suivre un dossier déposé
-              </LinkButton>
-            </div>
+        {/* Partie gauche */}
+        <div>
+          <h1 className="text-lg font-bold text-emerald-900 sm:text-xl">
+            Prêt à rejoindre la Coordination ?
+          </h1>
 
-            {draft && (
-              <p className="adhesion-info-draft">
-                Une demande est en cours dans ce navigateur.
-              </p>
-            )}
-          </section>
+          <p className="mt-2 text-sm leading-6 text-slate-600">
+            L’adhésion est ouverte aux organisations et aux personnes physiques
+            <br />
+            engagées dans la promotion des droits des personnes handicapées.
+          </p>
+
+          <p className="mt-3 text-sm font-bold text-slate-800">
+            Qui peut adhérer ?
+          </p>
+
+          <ul className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2 text-sm text-slate-600">
+            <li className="flex items-start gap-2">
+              <span className="text-orange-500">●</span>
+              Organisations de personnes handicapées (OPH)
+            </li>
+            <li className="flex items-start gap-2">
+              <span className="text-orange-500">●</span>
+              Personnes handicapées
+            </li>
+            <li className="flex items-start gap-2">
+              <span className="text-orange-500">●</span>
+              Parents ou tuteurs
+            </li>
+            <li className="flex items-start gap-2">
+              <span className="text-orange-500">●</span>
+              Personnes engagées pour la cause
+            </li>
+          </ul>
         </div>
 
-        {/* Deux colonnes d'informations */}
-        <div className="adhesion-info-grid">
-          <section className="adhesion-info-card" aria-labelledby="qui">
-            <h2 id="qui">Qui peut demander l’adhésion ?</h2>
+        {/* Partie droite : boutons */}
+        <div className="flex flex-nowrap items-center gap-3 lg:justify-end">
+          <Link
+            to="/adherer/demande"
+            className="inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-lg border-2 border-orange-600 bg-orange-500 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-orange-600"
+          >
+            Déposer ma demande
+          </Link>
 
-            <p>{r.eligibility.intro}</p>
-
-            <ul>
-              {r.eligibility.criteria.map((c) => (
-                <li key={c}>{c}</li>
-              ))}
-            </ul>
-
-            {upcoming.length > 0 && (
-              <p className="adhesion-info-muted">
-                Seule la catégorie « Organisation » est ouverte pour
-                l’instant. Les autres catégories ouvriront plus tard :
-                {' '}{upcoming.map((c) => c.label).join(' ; ')}.
-              </p>
-            )}
-          </section>
-
-          <section className="adhesion-info-card" aria-labelledby="etapes">
-            <h2 id="etapes">Comment ça se passe ?</h2>
-
-            <ol className="adhesion-info-steps">
-              {r.procedure.map((p) => (
-                <li key={p}>{p}</li>
-              ))}
-            </ol>
-          </section>
-
-          <section className="adhesion-info-card" aria-labelledby="pieces">
-            <h2 id="pieces">Pièces à préparer</h2>
-
-            <p className="adhesion-info-intro">
-              Formats admis : PDF, JPG ou PNG. 10 Mo maximum par fichier.
-            </p>
-
-            <ul className="adhesion-info-documents">
-              {r.documents.map((d) => (
-                <li key={d.type}>
-                  <span className="adhesion-info-document-title">
-                    {d.label}
-                  </span>
-                  <span className="adhesion-info-document-meta">
-                    {REQUIREMENT_LABELS[d.requirement]}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </section>
-
-          <section className="adhesion-info-card" aria-labelledby="conditions">
-            <h2 id="conditions">À savoir</h2>
-
-            <ul>
-              {r.conditions.map((c) => (
-                <li key={c}>{c}</li>
-              ))}
-            </ul>
-          </section>
-        </div>
-
-        {/* Tableau des droits sur toute la largeur */}
-        {r.fees.length > 0 && (
-          <section className="adhesion-info-card adhesion-info-fees" aria-labelledby="droits">
-            <h2 id="droits">Droits d’adhésion</h2>
-
-            <div className="adhesion-info-table-wrap">
-              <table className="adhesion-info-table">
-                <caption className="sr-only">
-                  Barème des droits d’adhésion
-                </caption>
-
-                <thead>
-                  <tr>
-                    <th scope="col">Droit</th>
-                    <th scope="col">Montant indicatif</th>
-                  </tr>
-                </thead>
-
-                <tbody>
-                  {r.fees.map((f) => (
-                    <tr key={f.code}>
-                      <th scope="row">{f.label}</th>
-                      <td>
-                        {formatFcfa(f.amountFcfa)}{' '}
-                        {PERIODICITY[f.periodicity] ?? ''}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            <p className="adhesion-info-muted">
-              {r.feesNotice}
-            </p>
-          </section>
-        )}
-
-        {/* Actions finales */}
-        <div className="adhesion-info-footer">
-          <LinkButton to="/adherer/demande">
-            {draft ? 'Continuer ma demande' : 'Commencer ma demande'}
-          </LinkButton>
-
-          <Link to="/adherer" className="adhesion-info-back">
-            Retour à la page d’adhésion
+          <Link
+            to="/adherer/suivi"
+            className="inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-lg border-2 border-emerald-700 bg-white px-4 py-2.5 text-sm font-bold text-emerald-800 transition hover:bg-emerald-50"
+          >
+            Suivre mon dossier
           </Link>
         </div>
-      </main>
+
+      </div>
+    </section>
+
+        {/* Conditions d'adhésion */}
+        <section className="mb-14">
+<div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+  <article className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+    <h3 className="text-base font-bold text-emerald-900">
+      Organisation de personnes handicapées (OPH)
+    </h3>
+
+    <p className="mt-2 text-sm leading-5 text-slate-600">
+      Les organisations légalement déclarées souhaitant rejoindre
+      la Coordination.
+    </p>
+
+    <ul className="mt-3 space-y-2 text-sm font-semibold text-slate-800">
+      <li className="flex gap-2">
+        <span className="text-orange-500">●</span>
+        Associations
+      </li>
+      <li className="flex gap-2">
+        <span className="text-orange-500">●</span>
+        Fédérations
+      </li>
+      <li className="flex gap-2">
+        <span className="text-orange-500">●</span>
+        Unions
+      </li>
+    </ul>
+  </article>
+
+  <article className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+    <h3 className="text-base font-bold text-emerald-900">
+      Personne physique
+    </h3>
+
+    <p className="mt-2 text-sm leading-5 text-slate-600">
+      Les personnes souhaitant contribuer à la défense des droits
+      et à l’inclusion des personnes handicapées.
+    </p>
+
+    <ul className="mt-3 space-y-2 text-sm font-semibold text-slate-800">
+      <li className="flex gap-2">
+        <span className="text-orange-500">●</span>
+        Personne handicapée
+      </li>
+      <li className="flex gap-2">
+        <span className="text-orange-500">●</span>
+        Parent ou tuteur
+      </li>
+      <li className="flex gap-2">
+        <span className="text-orange-500">●</span>
+        Personne engagée pour la cause
+      </li>
+    </ul>
+  </article>
+</div>
+         <div className="mt-8 rounded-lg border border-orange-200 bg-orange-50 px-1 py-2">
+  <p className="text-sm leading-4 text-orange-950">
+    <strong>Renouvellement :</strong> une OPH déjà membre peut aussi
+    demander le renouvellement de son adhésion avec son numéro
+    d’adhérent.
+  </p>
+</div>
+        </section>
+
+        {/* Pièces et processus : deux colonnes */}
+   <section className="mt-3 grid grid-cols-1 items-stretch gap-5 pt-3 lg:grid-cols-2">
+
+  {/* Pièces justificatives */}
+  <div className="flex flex-col rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+    <div className="flex-1">
+      <p className="text-xs font-bold uppercase tracking-[0.15em] text-orange-700">
+        Documents nécessaires
+      </p>
+
+      <h2 className="mb-5 mt-2 text-xl font-bold text-slate-900">
+        Pièces à préparer
+      </h2>
+
+      {pieces.isLoading && (
+        <div className="flex justify-center py-6">
+          <Spinner />
+        </div>
+      )}
+
+      {pieces.isError && (
+        <Alert kind="error" title="Chargement impossible">
+          {pieces.error.message}
+        </Alert>
+      )}
+
+      {pieces.data && (
+        <>
+          <Pieces
+            titre="Organisation (OPH)"
+            pieces={pieces.data.PERSONNE_MORALE}
+          />
+
+          <Pieces
+            titre="Personne physique"
+            pieces={pieces.data.PERSONNE_PHYSIQUE}
+          />
+
+          <div className="mt-3 border-t border-slate-200 pt-3">
+            <p className="text-xs font-semibold leading-6 text-slate-500">
+              PDF, Word ou image, 10 Mo au plus par fichier,
+              10 fichiers au maximum.
+            </p>
+          </div>
+        </>
+      )}
     </div>
+  </div>
+
+ {/* Étude du dossier */}
+<div className="flex flex-col rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+  <div className="flex-1">
+    <p className="text-xs font-bold uppercase tracking-[0.15em] text-emerald-700">
+      Notre processus
+    </p>
+
+    <h2 className="mb-6 mt-2 text-xl font-bold text-slate-900">
+      Comment se passe l’étude du dossier ?
+    </h2>
+
+    <div className="space-y-3">
+      {etapes.map((etape) => (
+        <div key={etape.numero} className="flex items-start gap-3">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-orange-500 text-xs font-bold text-white">
+            {etape.numero}
+          </span>
+
+          <p className="pt-1 text-sm leading-6 text-slate-700">
+            {etape.description}
+          </p>
+        </div>
+      ))}
+    </div>
+
+    <div className="mt-5 rounded-lg bg-emerald-50 px-3 py-3">
+      <p className="text-xs font-semibold leading-5 text-emerald-900">
+        Suivez l’avancement à tout moment avec votre numéro de dossier
+        et votre adresse e-mail.
+      </p>
+    </div>
+  </div>
+
+  {/* Boutons en bas de la carte */}
+  <div className="mt-5 flex flex-wrap items-center gap-2  border-slate-200 pt-4">
+    <Link
+      to="/adherer/demande"
+      className="inline-flex items-center justify-center rounded-lg border-2 border-orange-600 bg-orange-500 px-3 py-2 text-sm font-bold text-white transition hover:bg-orange-600"
+    >
+      Déposer ma demande
+    </Link>
+
+    <Link
+      to="/adherer/suivi"
+      className="inline-flex items-center justify-center rounded-lg border-2 border-emerald-700 bg-white px-3 py-2 text-sm font-bold text-emerald-800 transition hover:bg-emerald-50"
+    >
+      Suivre mon dossier
+    </Link>
+
+    <Link
+      to="/adherer"
+      className="inline-flex items-center justify-center rounded-lg border-2 border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"
+    >
+      Retour
+    </Link>
+  </div>
+</div>
+
+</section>
+        
+      </div>
+    </main>
   );
 }

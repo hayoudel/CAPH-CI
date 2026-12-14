@@ -81,10 +81,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [apply]);
 
   // Vérification des permissions.
-  const can = useCallback(
-    (permission: string) => !!user?.permissions.includes(permission),
-    [user],
-  );
+ const can = useCallback(
+  (permission: string) => {
+    return Array.isArray(user?.permissions)
+      ? user.permissions.includes(permission)
+      : false;
+  },
+  [user],
+);
 
   const value = useMemo<AuthValue>(
     () => ({

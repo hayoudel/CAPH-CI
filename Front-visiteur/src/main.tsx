@@ -9,8 +9,15 @@ import './index.css';
 
 async function enableMocking() {
   if (import.meta.env.VITE_ENABLE_MOCK_API !== 'true') return;
+
   const { worker } = await import('./mocks/browser');
-  await worker.start({ onUnhandledRequest: 'bypass', serviceWorker: { url: `${import.meta.env.BASE_URL}mockServiceWorker.js` } });
+
+  await worker.start({
+    onUnhandledRequest: 'bypass',
+    serviceWorker: {
+      url: `${import.meta.env.BASE_URL}mockServiceWorker.js`,
+    },
+  });
 }
 
 const queryClient = createQueryClient();

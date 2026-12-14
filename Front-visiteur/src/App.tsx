@@ -23,7 +23,6 @@ import ContactPage from './pages/ContactPage';
 import AgendaPage from './pages/AgendaPage';
 import AdhesionPage from './pages/AdhesionPage';
 import { AdhesionInfoPage } from './pages/adhesion/AdhesionInfoPage';
-import { ResumePage } from './pages/adhesion/ResumePage';
 import { TrackPage } from './pages/adhesion/TrackPage';
 import { WizardPage } from './pages/adhesion/WizardPage';
 import MembersPage from './pages/MembersPage';
@@ -126,7 +125,6 @@ export function AppRoutes() {
         <Route path={p.adhesion} element={<AdhesionPage />} />
         <Route path="/adherer/informations" element={<AdhesionInfoPage />} />
         <Route path={p['adhesion-form']} element={<WizardPage />} />
-        <Route path={p['adhesion-resume']} element={<ResumePage />} />
         <Route path={p['adhesion-track']} element={<TrackPage />} />
         <Route path="/annuaire" element={<DirectoryPage />} />
 <Route path="/annuaire/:id" element={<DirectoryDetailPage />} />

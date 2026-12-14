@@ -2,8 +2,8 @@ import { useState } from 'react';
 import PageHero from '../components/PageHero';
 import { useNavigation } from '../context/NavigationContext';
 import QueryState from '../components/QueryState';
-import { useDomains, useProjects } from '../hooks/queries';
-import type { Domain, Project } from '../types';
+import { useDomains, useDomain } from '../hooks/queries';
+import type { Domain, ApiDomainDetail } from '../types';
 
 import {
   Scale,
@@ -25,120 +25,206 @@ const domainIcons = {
   paix: HandHeart,
   developpement: UsersRound,
 };
-const domainDetails: Record<string, { tagline: string; commitments: string[] }> = {
-  droits: {
-    tagline: 'Faire respecter les droits et entendre les voix.',
-    commitments: ['Plaidoyer auprès des pouvoirs publics', 'Sensibilisation aux droits', 'Lutte contre les discriminations', 'Participation aux décisions qui concernent les personnes handicapées'],
-  },
-  emploi: {
-    tagline: 'Valoriser les compétences, créer des opportunités.',
-    commitments: ['Accès à la formation et à l’emploi', 'Accompagnement à l’entrepreneuriat', 'Autonomie financière', 'Promotion du recrutement inclusif auprès des entreprises'],
-  },
-  education: {
-    tagline: 'Donner à chacun la possibilité d’apprendre et de réussir.',
-    commitments: ['Accès à une éducation adaptée', 'Alphabétisation', 'Formation professionnelle', 'Amélioration de l’accueil des apprenants handicapés'],
-  },
-  sante: {
-    tagline: 'Faciliter l’accès aux soins et à un accompagnement adapté.',
-    commitments: ['Prévention et sensibilisation', 'Orientation vers les services de santé', 'Accès à la réadaptation', 'Protection sociale et dispositifs d’accompagnement'],
-  },
-  accessibilite: {
-    tagline: 'Rendre les espaces, les services et les déplacements accessibles à tous.',
-    commitments: ['Accessibilité des bâtiments', 'Transports et mobilité', 'Équipements et services accessibles', 'Accompagnement des organisations et institutions'],
-  },
-  numerique: {
-    tagline: 'Mettre les technologies au service de l’inclusion.',
-    commitments: ['Technologies adaptées', 'Formation aux compétences numériques', 'Solutions innovantes', 'Supports adaptés, langue des signes et communication accessible'],
-  },
-  paix: {
-    tagline: 'Rompre l’isolement et renforcer les solidarités.',
-    commitments: ['Écoute et orientation', 'Soutien social aux personnes et aux familles', 'Mobilisation communautaire', 'Participation culturelle, sportive et citoyenne'],
-  },
-  developpement: {
-    tagline: 'Des organisations plus fortes pour mieux défendre leurs membres.',
-    commitments: ['Renforcement de la gouvernance', 'Développement des compétences', 'Conseil et formation', 'Mise en réseau et capacité à conduire des projets'],
-  },
-};
+
 
 type Props = { detail?: boolean };
 
-function ActionsPageContent({ detail, domains, projects }: Props & { domains: Domain[]; projects: Project[] }) {
-  const { navigate, selectedId } = useNavigation();
-  const [selected, setSelected] = useState<string | null>(selectedId ?? null);
+function ActionsPageContent({
+  detail,
+  domains,
+  domainDetail,
+}: Props & {
+  domains: Domain[];
+  domainDetail?: ApiDomainDetail;
+}) {  
+  const { navigate } = useNavigation();
+const selectedDomain = domainDetail;
 
-  const selectedDomain = domains.find(d => d.id === selected);
-  const selectedDetails = selected ? domainDetails[selected] : null;
-const SelectedIcon = selectedDomain
-  ? domainIcons[selectedDomain.id as keyof typeof domainIcons] ?? Scale
-  : Scale;
+const SelectedIcon = domains.find(
+  (d) => d.slug === domainDetail?.slug
+)?.icon ?? Scale;
 
-  if (detail && selectedDomain && selectedDetails) {
-    return (
-      <>
-        <PageHero
-          title={selectedDomain.title}
-          subtitle={selectedDomain.description}
-          breadcrumbs={[{ label: 'Nos actions', page: 'actions' }, { label: selectedDomain.title }]}
-        />
-        <section className="py-16 bg-white">
-          <div className="max-w-7xl mx-auto px-4">
-            <div className="grid lg:grid-cols-3 gap-10">
-              <div className="lg:col-span-2 space-y-8">
-                <div>
-               
-         <div className="text-blue-600 mb-4" aria-hidden="true">
-  <SelectedIcon size={48} strokeWidth={1.8} />
-</div>
-                  <p className="text-xl font-bold text-blue-700 font-display mb-5">{selectedDetails.tagline}</p>
-                  <h2 className="text-2xl font-bold text-slate-900 font-display mb-4">Notre engagement</h2>
-                  <ul className="space-y-3">
-                    {selectedDetails.commitments.map(o => (
-                      <li key={o} className="flex gap-3 items-start">
-                        <span className="w-5 h-5 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center text-xs flex-shrink-0 mt-0.5" aria-hidden="true">✓</span>
-                        <span className="text-slate-600 text-sm">{o}</span>
-                      </li>
-                    ))}
-                  </ul>
+
+if (detail && selectedDomain) {
+  return (
+    <>
+     <PageHero
+  title={selectedDomain.titre}
+  subtitle={selectedDomain.resume ?? ''}
+  breadcrumbs={[
+    { label: 'Nos actions', page: 'actions' },
+    { label: selectedDomain.titre },
+  ]}
+/>
+
+      <section className="py-16 bg-white">
+        <div className="max-w-7xl mx-auto px-4">
+          <div className="grid lg:grid-cols-3 gap-10">
+
+            {/* Contenu principal */}
+            <div className="lg:col-span-2 space-y-8">
+
+              {/* Présentation du domaine */}
+              <div>
+                <div className="text-blue-600 mb-4" aria-hidden="true">
+                  <SelectedIcon size={48} strokeWidth={1.8} />
                 </div>
-                <div>
-                  <h2 className="text-xl font-bold text-slate-900 font-display mb-4">Projets dans ce domaine</h2>
-                  <div className="space-y-3">
-                    {projects.filter(p => p.domain === selectedDomain.title).map(p => (
-                      <button key={p.id} onClick={() => navigate('project-detail', p.id)} className="w-full text-left flex gap-4 p-4 rounded-lg border border-slate-200 hover:border-blue-300 hover:bg-blue-50/30 transition-colors group">
-                        <img src={p.image} alt={p.title} className="w-16 h-12 object-cover rounded flex-shrink-0" />
+
+                {selectedDomain.contenu && (
+                  <>
+                    <h2 className="text-2xl font-bold text-slate-900 font-display mb-4">
+                      Présentation du domaine
+                    </h2>
+
+                    <p className="text-slate-600 text-sm leading-relaxed whitespace-pre-line">
+                      {selectedDomain.contenu}
+                    </p>
+                  </>
+                )}
+              </div>
+
+              {/* Projets */}
+              <div>
+                <h2 className="text-xl font-bold text-slate-900 font-display mb-4">
+                  Projets dans ce domaine
+                </h2>
+
+                <div className="space-y-3">
+                  {selectedDomain.projets?.length ? (
+                    selectedDomain.projets.map((project) => (
+                      <div
+                        key={project.id}
+                        className="flex gap-4 p-4 rounded-lg border border-slate-200"
+                      >
+                        {project.imageUrl && (
+                          <img
+                            src={project.imageUrl}
+                            alt={project.titre}
+                            className="w-16 h-12 object-cover rounded flex-shrink-0"
+                          />
+                        )}
+
                         <div className="min-w-0">
-                          <div className="font-semibold text-slate-900 text-sm font-display line-clamp-1">{p.title}</div>
-                          <div className="text-slate-500 text-xs">{p.region} · {p.status}</div>
+                          <h3 className="font-semibold text-slate-900 text-sm">
+                            {project.titre}
+                          </h3>
+
+                          {project.resume && (
+                            <p className="text-slate-500 text-xs mt-1">
+                              {project.resume}
+                            </p>
+                          )}
                         </div>
-                        <span className="text-blue-600 text-xs ml-auto font-medium group-hover:underline whitespace-nowrap">Voir →</span>
-                      </button>
-                    ))}
-                    {projects.filter(p => p.domain === selectedDomain.title).length === 0 && (
-                      <p className="text-slate-400 text-sm">Aucun projet associé actuellement.</p>
-                    )}
-                  </div>
+                      </div>
+                    ))
+                  ) : (
+                    <p className="text-slate-400 text-sm">
+                      Aucun projet associé actuellement.
+                    </p>
+                  )}
                 </div>
               </div>
+
+              {/* Actualités */}
               <div>
-                <div className="sticky top-24 space-y-5">
-                  <div className="p-5 rounded-xl bg-blue-600 text-white">
-                    <h3 className="font-bold font-display mb-3">Principe d’action</h3>
-                    <p className="text-blue-100 text-sm leading-relaxed">Agir sur les obstacles, valoriser les capacités et ouvrir davantage d’opportunités aux personnes handicapées.</p>
-                  </div>
-                  <div className="p-5 rounded-xl border border-slate-200 space-y-3">
-                    <h3 className="font-bold font-display text-slate-900">Vous souhaitez agir ?</h3>
-                    <button onClick={() => navigate('partner')} className="w-full py-2.5 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700 transition-colors">Devenir partenaire</button>
-                    <button onClick={() => navigate('donate')} className="w-full py-2.5 border border-blue-600 text-blue-600 rounded-lg text-sm font-medium hover:bg-blue-50 transition-colors">Faire un don</button>
-                    <button onClick={() => navigate('contact')} className="w-full py-2.5 border border-slate-200 text-slate-600 rounded-lg text-sm font-medium hover:bg-slate-50 transition-colors">Nous contacter</button>
-                  </div>
+                <h2 className="text-xl font-bold text-slate-900 font-display mb-4">
+                  Actualités de ce domaine
+                </h2>
+
+                <div className="grid sm:grid-cols-2 gap-5">
+                  {selectedDomain.actualites?.length ? (
+                    selectedDomain.actualites.map((news) => (
+                      <article
+                        key={news.id}
+                        className="border border-slate-200 rounded-xl overflow-hidden"
+                      >
+                        {news.imageUrl && (
+                          <img
+                            src={news.imageUrl}
+                            alt={news.texteAlternatif ?? news.titre}
+                            className="w-full h-44 object-cover"
+                          />
+                        )}
+
+                        <div className="p-4">
+                          <span className="text-xs text-blue-600 font-semibold">
+                            {news.categorie.libelle}
+                          </span>
+
+                          <h3 className="font-bold text-slate-900 mt-2">
+                            {news.titre}
+                          </h3>
+
+                          {news.resume && (
+                            <p className="text-sm text-slate-500 mt-2">
+                              {news.resume}
+                            </p>
+                          )}
+
+                          <p className="text-xs text-slate-400 mt-3">
+                            {new Date(news.datePublication).toLocaleDateString('fr-FR')}
+                          </p>
+                        </div>
+                      </article>
+                    ))
+                  ) : (
+                    <p className="text-slate-400 text-sm">
+                      Aucune actualité publiée dans ce domaine.
+                    </p>
+                  )}
                 </div>
               </div>
             </div>
+
+            {/* Colonne latérale */}
+            <div>
+              <div className="sticky top-24 space-y-5">
+                <div className="p-5 rounded-xl bg-blue-600 text-white">
+                  <h3 className="font-bold font-display mb-3">
+                    Nos actions
+                  </h3>
+                  <p className="text-blue-100 text-sm leading-relaxed">
+                    {selectedDomain.resume ??
+                      'Découvrez nos actions en faveur de l’inclusion.'}
+                  </p>
+                </div>
+
+                <div className="p-5 rounded-xl border border-slate-200 space-y-3">
+                  <h3 className="font-bold font-display text-slate-900">
+                    Vous souhaitez agir ?
+                  </h3>
+
+                  <button
+                    onClick={() => navigate('partner')}
+                    className="w-full py-2.5 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700 transition-colors"
+                  >
+                    Devenir partenaire
+                  </button>
+
+                  <button
+                    onClick={() => navigate('donate')}
+                    className="w-full py-2.5 border border-blue-600 text-blue-600 rounded-lg text-sm font-medium hover:bg-blue-50 transition-colors"
+                  >
+                    Faire un don
+                  </button>
+
+                  <button
+                    onClick={() => navigate('contact')}
+                    className="w-full py-2.5 border border-slate-200 text-slate-600 rounded-lg text-sm font-medium hover:bg-slate-50 transition-colors"
+                  >
+                    Nous contacter
+                  </button>
+                </div>
+              </div>
+            </div>
+
           </div>
-        </section>
-      </>
-    );
-  }
+        </div>
+      </section>
+    </>
+  );
+}
+
 
   return (
     <>
@@ -158,8 +244,7 @@ const SelectedIcon = selectedDomain
     <button
       key={d.id}
       onClick={() => {
-        setSelected(d.id);
-        navigate('action-detail', d.id);
+        navigate('action-detail', d.slug);
       }}
       className="group text-left p-6 rounded-xl border border-slate-200 hover:border-blue-300 hover:shadow-md transition-all bg-white"
     >
@@ -204,12 +289,33 @@ const SelectedIcon = selectedDomain
   );
 }
 
-export default function ActionsPage(props: Omit<Parameters<typeof ActionsPageContent>[0], 'domains' | 'projects'>) {
-  const q_domains = useDomains();
-  const q_projects = useProjects();
+export default function ActionsPage({ detail }: Props) {
+  const { selectedId } = useNavigation();
+
+  const qDomains = useDomains();
+  const qDomain = useDomain(detail ? selectedId ?? '' : '');
+
+  if (detail) {
+    return (
+      <QueryState queries={[qDomains, qDomain]}>
+        {() => (
+          <ActionsPageContent
+            detail
+            domains={qDomains.data ?? []}
+            domainDetail={qDomain.data}
+          />
+        )}
+      </QueryState>
+    );
+  }
+
   return (
-    <QueryState queries={[q_domains, q_projects]}>
-      {() => <ActionsPageContent {...props} domains={q_domains.data!} projects={q_projects.data!} />}
+    <QueryState queries={[qDomains]}>
+      {() => (
+        <ActionsPageContent
+          domains={qDomains.data ?? []}
+        />
+      )}
     </QueryState>
   );
 }

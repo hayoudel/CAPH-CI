@@ -3,8 +3,9 @@ import { apiGet, apiPost, apiFetch } from './client';
 import type {
   AgendaEvent,
   ApiAgendaEvent,
-  Delegation,
   Domain,
+  ApiDomain,
+  ApiDomainDetail,
   FormReceipt,
   HomeData,
   MediaItem,
@@ -23,29 +24,62 @@ import type {
   MembershipRequirements,
   MembershipCategory,
   MembershipRequestView,
-  TrackResult,
+  SuiviDossier,
   DirectoryFilters,
-  PublicOrganization
+  PublicOrganization,
+  ApiConsultingExpertise,
+  ApiDelegation,
+  Delegation,
+  PiecesAdhesion
+  
 } from '../types/index';
-
-
+import { mapDelegations } from '../utils/delegationMapper';
+import { mapDomains } from '../utils/domainMapper';
 import type {
   ContactValues, DonationValues, FundingValues, LoginValues, MembershipValues, PartnershipValues, QuoteValues,
 } from '../schemas/forms';
 
 export type ListParams = { page?: number; pageSize?: number; q?: string };
+
 const mapNewsItem = (item: ApiNewsItem): NewsItem => ({
   id: String(item.id),
   slug: item.slug,
   title: item.titre,
   category: item.categorie?.libelle ?? 'Actualités',
   date: item.datePublication,
-  summary: item.resume,
+  summary: item.resume ?? '',
   image: item.imageUrl ?? '',
+  imageAlt: item.texteAlternatif ?? item.titre,
   content: item.contenu ?? '',
+  misEnAvant: item.misEnAvant,
+  domaine: item.domaine
+    ? {
+        id: item.domaine.id,
+        slug: item.domaine.slug,
+        title: item.domaine.titre,
+        icon: item.domaine.icone,
+      }
+    : null,
+  projet: item.projet
+    ? {
+        id: item.projet.id,
+        slug: item.projet.slug,
+        title: item.projet.titre,
+      }
+    : null,
+    organisation: item.adherent
+  ? {
+      denomination: item.adherent.denomination,
+      sigle: item.adherent.sigle,
+      logoUrl: item.adherent.logoUrl,
+    }
+  : null,
+
 });
+
 const mapAgendaEvent = (event: ApiAgendaEvent): AgendaEvent => ({
   id: String(event.id),
+  slug: event.slug,
   title: event.titre,
   type: event.type?.libelle ?? 'Événement',
 date: new Date(event.dateDebut).toLocaleDateString('fr-FR', {
@@ -68,9 +102,25 @@ date: new Date(event.dateDebut).toLocaleDateString('fr-FR', {
 export const api = {
   settings: () => apiGet<SiteSettings>('/settings'),
   home: () => apiGet<HomeData>('/home'),
-  domains: () => apiGet<Domain[]>('/domains'),
-  domain: (id: string) => apiGet<Domain>(`/domains/${id}`),
-  projects: (params?: ListParams) => apiGet<Paginated<Project>>('/projects', params),
+
+domains: async (): Promise<Domain[]> => {
+  const response = await apiFetch<ApiDomain[]>('/public/domains', {
+    method: 'GET',
+    auth: false,
+  });
+
+  return mapDomains(response);
+},
+
+domain: async (slug: string): Promise<ApiDomainDetail> => {
+  return apiFetch<ApiDomainDetail>(
+    `/public/domains/${encodeURIComponent(slug)}`,
+    {
+      method: 'GET',
+      auth: false,
+    },
+  );
+},  projects: (params?: ListParams) => apiGet<Paginated<Project>>('/projects', params),
   project: (id: string) => apiGet<Project>(`/projects/${id}`),
   news: async (params?: ListParams) => {
     const response = await apiGet<NewsApiResponse>('/public/news', {
@@ -102,9 +152,39 @@ export const api = {
 
     return events.map(mapAgendaEvent);
   }, 
-  agendaEvent: (id: string) => apiGet<AgendaEvent>(`/agenda/${id}`),
-  delegations: () => apiGet<Delegation[]>('/delegations'),
-  delegation: (id: string) => apiGet<Delegation>(`/delegations/${id}`),
+ agendaEvent: async (slug: string) => {
+  const event = await apiFetch<ApiAgendaEvent>(
+    `/public/events/${encodeURIComponent(slug)}`,
+    {
+      method: 'GET',
+      auth: false,
+    }
+  );
+
+  return mapAgendaEvent(event);
+},
+
+  delegations: async (): Promise<Delegation[]> => {
+    const response = await apiFetch<ApiDelegation[]>('/public/delegations', {
+      method: 'GET',
+      auth: false,
+    });
+
+    return mapDelegations(response);
+  },
+
+  delegation: async (id: string): Promise<Delegation> => {
+    const response = await apiFetch<ApiDelegation>(
+      `/public/delegations/${encodeURIComponent(id)}`,
+      {
+        method: 'GET',
+        auth: false,
+      },
+    );
+
+    return mapDelegations([response])[0];
+  },
+
   opportunities: () => apiGet<Opportunity[]>('/opportunities'),
   opportunity: (id: string) => apiGet<Opportunity>(`/opportunities/${id}`),
   organizations: () => apiGet<OPH[]>('/organizations'),
@@ -133,40 +213,24 @@ export const api = {
       method: 'POST',
       auth: false,
     }),
-  // Adhésion
-  membershipRequirements: (category = 'PM_ORGANISATION') =>
-    apiFetch<MembershipRequirements>('/adhesions/requirements', {
-      params: { category },
-      auth: false,
-    }),
+ 
 
-  membershipCategories: () =>
-    apiFetch<MembershipCategory[]>('/adhesions/categories', {
-      auth: false,
-    }),
-  // Récupérer un dossier
-  membershipRequest: (id: string, code: string) =>
-    apiFetch<MembershipRequestView>(`/adhesions/requests/${id}`, {
-      auth: false,
-      headers: { 'x-tracking-code': code },
-    }),
+// Ajouter une pièce jointe
+uploadAttachment: (id: string, formData: FormData) =>
+  apiFetch<void>(`/public/attachments/${id}`, {
+    method: 'POST',
+    auth: false,
+    body: formData,
+  }),
 
-  // Ajouter une pièce justificative
-  uploadMembershipDocument: (id: string, code: string, formData: FormData) =>
-    apiFetch<MembershipRequestView>(`/adhesions/requests/${id}/documents`, {
-      method: 'POST',
-      auth: false,
-      headers: { 'x-tracking-code': code },
-      body: formData,
-    }),
+// Supprimer une pièce jointe
+removeAttachment: (id: string, attachmentId: string | number) =>
+  apiFetch<void>(`/public/attachments/${id}/${attachmentId}`, {
+    method: 'DELETE',
+    auth: false,
+  }),
 
-  // Supprimer une pièce justificative
-  removeMembershipDocument: (id: string, docId: string, code: string) =>
-    apiFetch<void>(`/adhesions/requests/${id}/documents/${docId}`, {
-      method: 'DELETE',
-      auth: false,
-      headers: { 'x-tracking-code': code },
-    }),
+
 
   // Déposer définitivement le dossier
   submitMembershipRequest: (
@@ -186,16 +250,51 @@ export const api = {
       headers: { 'x-tracking-code': code },
       body: data,
     }),
-  trackMembership: (data: {
-    reference: string;
-    email: string;
-    code: string;
-  }) =>
-    apiFetch<TrackResult>('/adhesions/track', {
+  // Suivi d'une demande d'adhésion
+trackMembershipRequest: (data: {
+  numeroDossier: string;
+  email: string;
+}) =>
+  apiFetch<SuiviDossier>('/public/membership-requests/track', {
+    method: 'POST',
+    auth: false,
+    body: data,
+  }),
+
+// Envoyer un complément à une demande d'adhésion
+submitMembershipComplement: (data: {
+  numeroDossier: string;
+  email: string;
+  message?: string;
+  fichiers: File[];
+}) => {
+  const body = new FormData();
+
+  body.append('numeroDossier', data.numeroDossier);
+  body.append('email', data.email);
+
+  if (data.message) {
+    body.append('message', data.message);
+  }
+
+  body.append(
+    'typesPieces',
+    JSON.stringify(data.fichiers.map(() => 'Complément')),
+  );
+
+  data.fichiers.forEach((fichier) => {
+    body.append('pieces', fichier);
+  });
+
+  return apiFetch<SuiviDossier>(
+    '/public/membership-requests/complement',
+    {
       method: 'POST',
       auth: false,
-      body: data,
-    }),
+      body,
+    },
+  );
+},
   // Créer une nouvelle demande d'adhésion
   createMembershipRequest: (data: {
     categoryCode: string;
@@ -271,5 +370,22 @@ export const api = {
     apiFetch<PublicOrganization>(`/annuaire/organizations/${id}`, {
       auth: false,
     }),
+consulting: async () => {
+  const response = await apiFetch<{
+    expertises: ApiConsultingExpertise[];
+  }>('/public/consulting', {
+    method: 'GET',
+    auth: false,
+  });
 
+  return response.expertises;
+},
+// Récupérer les pièces justificatives des demandes d'adhésion
+membershipPieces: () =>
+  apiFetch<PiecesAdhesion>(
+    '/public/membership-requests/requirements',
+    {
+      auth: false,
+    },
+  ),
 };
