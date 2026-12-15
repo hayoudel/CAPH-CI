@@ -18,7 +18,7 @@ import { Modal } from '../../ui/Modal';
 import { Pager } from '../../ui/Pager';
 import { Spinner } from '../../ui/Spinner';
 import { BoutonsProposition, MesPropositions, Vues } from './MesPropositions';
-import { cheminProposition, enregistrerProposition, FLASHES, nettoyer, rafraichir, type Intent } from './propositions';
+import { cheminProposition, enregistrerProposition, flashEnregistrement, nettoyer, rafraichir, type Intent } from './propositions';
 
 function DocumentForm({ edit, onClose, onDone }: { edit?: DocumentPropose; onClose: () => void; onDone: (n: Notice) => void }) {
   const qc = useQueryClient();
@@ -49,7 +49,7 @@ function DocumentForm({ edit, onClose, onDone }: { edit?: DocumentPropose; onClo
         ...(depot ? { fichierUrl: depot.url, nomFichier: depot.nomFichier, mimeType: depot.mimeType, taille: depot.taille } : {}),
       }, intent, edit?.id);
       rafraichir(qc, 'documents');
-      onDone({ kind: 'success', ...FLASHES[intent] });
+      onDone({ kind: 'success', ...flashEnregistrement(intent, edit?.statutValidation === 'VALIDEE') });
     } catch (e) { setNotice(errorNotice(e, 'Enregistrement impossible')); setBusy(null); }
   }
 

@@ -260,13 +260,13 @@ export class MemberOrganizationService {
 }
 
 /** Communications destinées à un adhérent : à tous, à sa délégation ou à lui seul. Les archivées sont masquées. */
-export function filtreCommunications(a: { id: number; delegationId: number | null }): Prisma.CommunicationInterneWhereInput {
+export function filtreCommunications(a: { id: number }): Prisma.CommunicationInterneWhereInput {
     return {
         archiveeLe: null,
         publieeLe: { lte: new Date() },
         OR: [
             { cible: "TOUS" },
-            ...(a.delegationId ? [{ cible: "DELEGATION" as const, delegationId: a.delegationId }] : []),
+            { cible: "DELEGATION", delegation: { ophId: a.id } },
             { cible: "ADHERENT", adherentId: a.id },
         ],
     };

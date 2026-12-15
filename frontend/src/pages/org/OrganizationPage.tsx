@@ -89,13 +89,13 @@ export function OrganizationPage() {
           <dt>N° d’adhérent</dt><dd>{o.numeroAdherent}</dd>
           <dt>Statut</dt><dd><span className={o.statut === 'ACTIF' ? 'badge badge--green' : 'badge badge--orange'}>{STATUTS_ADHERENT[o.statut] ?? o.statut}</span>{o.membreHonoraire && <> <span className="badge badge--grey">Membre honoraire</span></>}</dd>
           <dt>N° de récépissé</dt><dd>{o.numeroRecepisse ?? 'Non renseigné'}</dd>
-          <dt>Délégation</dt><dd>{o.delegation?.nom ?? 'Non rattachée'}</dd>
+          <dt>Délégations</dt><dd>{o.delegationsOph.map((d) => d.nom).join(', ') || 'Aucune'}</dd>
           <dt>Région</dt><dd>{o.region?.libelle ?? 'Non renseignée'}</dd>
           <dt>Membre depuis le</dt><dd>{formatDate(o.dateAdhesion)}</dd>
           <dt>Comptes de l’équipe</dt><dd>{o.nombreComptes}</dd>
         </dl>
         <p className="item__meta" style={{ marginTop: 'var(--space-4)' }}>
-          La dénomination, le numéro d’adhérent, le récépissé et la délégation sont gérés par la CAPH-CI. Pour les corriger, contactez-nous.
+          La dénomination, le numéro d’adhérent, le récépissé et les délégations sont gérés par la CAPH-CI. Pour les corriger, contactez-nous.
         </p>
       </section>
 

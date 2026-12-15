@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { api } from '../../api/client';
 import type { Paginated, Proposition } from '../../api/types';
-import { formatDate, modifiable } from '../../lib/format';
+import { formatDate, modifiable, republiable } from '../../lib/format';
 import { useListParams } from '../../lib/useListParams';
 import { Alert } from '../../ui/Alert';
 import { Button } from '../../ui/Button';
@@ -72,6 +72,11 @@ export function MesPropositions<T extends Proposition>({ type, what, details, on
                     </Button>
                     <Button variant="secondary" className="btn--sm" aria-label={`Modifier « ${p.titre} »`} onClick={() => { setNotice(null); onEdit(p); }}>Modifier</Button>
                     <Button variant="ghost" className="btn--sm" aria-label={`Supprimer « ${p.titre} »`} onClick={() => { setNotice(null); setDeleting(p); }}>Supprimer</Button>
+                  </div>
+                )}
+                {republiable(p.statutValidation) && (
+                  <div className="form-actions item-actions">
+                    <Button variant="secondary" className="btn--sm" aria-label={`Modifier la publication « ${p.titre} »`} onClick={() => { setNotice(null); onEdit(p); }}>Modifier la publication</Button>
                   </div>
                 )}
               </article>

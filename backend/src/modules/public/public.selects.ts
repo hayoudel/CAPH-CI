@@ -145,7 +145,7 @@ export const SELECT_OPH = {
     publierEmail: true,
     publierAdresse: true,
     region: OPTION,
-    delegation: { select: { id: true, nom: true } },
+    delegationsOph: { select: { id: true, nom: true }, orderBy: { nom: "asc" } },
     typesHandicap: { select: { typeHandicap: OPTION } },
 } satisfies Prisma.AdherentSelect;
 

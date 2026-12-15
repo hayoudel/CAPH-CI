@@ -1,31 +1,41 @@
 import { Link, useNavigate } from "react-router-dom";
 import type { RefObject } from "react";
-import { LogOut, Menu as MenuIcon, UserRound, X } from "lucide-react";
+import { LogOut, Menu as MenuIcon, UserRound } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { Avatar } from "@/components/ui/Feedback";
 import { Menu } from "@/components/ui/Menu";
+import { Notifications } from "./Notifications";
 
-type Props = { boutonRef: RefObject<HTMLButtonElement | null>; menuOuvert: boolean; onBasculerMenu: () => void };
+type Props = {
+    boutonRef: RefObject<HTMLButtonElement | null>;
+    /** Bouton menu affiché sur mobile seulement : sur ordinateur, la barre latérale est toujours visible */
+    boutonMenu: boolean;
+    menuOuvert: boolean;
+    onOuvrirMenu: () => void;
+};
 
-export function Topbar({ boutonRef, menuOuvert, onBasculerMenu }: Props) {
+export function Topbar({ boutonRef, boutonMenu, menuOuvert, onOuvrirMenu }: Props) {
     const { user, logout } = useAuth();
     const navigate = useNavigate();
     if (!user) return null;
     const nom = `${user.prenoms} ${user.nom}`;
     return (
         <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-line bg-white/95 px-4 backdrop-blur sm:px-6 lg:px-8">
-            <button
-                ref={boutonRef}
-                type="button"
-                onClick={onBasculerMenu}
-                aria-controls="barre-laterale"
-                aria-expanded={menuOuvert}
-                aria-label={menuOuvert ? "Fermer le menu" : "Ouvrir le menu"}
-                className="flex size-11 items-center justify-center rounded-lg text-muted hover:bg-slate-100 hover:text-ink"
-            >
-                {menuOuvert ? <X className="size-5" /> : <MenuIcon className="size-5" />}
-            </button>
-            <div className="ml-auto">
+            {boutonMenu && (
+                <button
+                    ref={boutonRef}
+                    type="button"
+                    onClick={onOuvrirMenu}
+                    aria-controls="barre-laterale"
+                    aria-expanded={menuOuvert}
+                    aria-label="Ouvrir le menu"
+                    className="flex size-11 items-center justify-center rounded-lg text-muted hover:bg-slate-100 hover:text-ink"
+                >
+                    <MenuIcon className="size-5" />
+                </button>
+            )}
+            <div className="ml-auto flex items-center gap-2">
+                <Notifications />
                 <Menu
                     label="Mon compte"
                     trigger={

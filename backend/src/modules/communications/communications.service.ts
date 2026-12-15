@@ -151,7 +151,7 @@ export class CommunicationsService {
     /** Comptes membres concernés par une communication. */
     private filtreDestinataires(c: Pick<CommunicationInterne, "cible" | "delegationId" | "adherentId">): Prisma.UserWhereInput {
         const base = { role: { in: ROLES_MEMBRES }, adherentId: { not: null } };
-        if (c.cible === "DELEGATION") return { ...base, adherent: { delegationId: c.delegationId ?? -1 } };
+        if (c.cible === "DELEGATION") return { ...base, adherent: { delegationsOph: { some: { id: c.delegationId ?? -1 } } } };
         if (c.cible === "ADHERENT") return { ...base, adherentId: c.adherentId ?? -1 };
         return base;
     }

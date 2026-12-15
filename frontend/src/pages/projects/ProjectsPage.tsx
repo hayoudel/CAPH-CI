@@ -3,7 +3,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api, ApiError } from '../../api/client';
 import type { Paginated, Projet, ProjetPublie } from '../../api/types';
-import { formatDate, formatXof, modifiable, STATUTS_PROJET, toDateInput } from '../../lib/format';
+import { formatDate, formatXof, modifiable, republiable, STATUTS_PROJET, toDateInput } from '../../lib/format';
 import { useListParams } from '../../lib/useListParams';
 import { usePageTitle } from '../../lib/usePageTitle';
 import { useDomaines, useOptions } from '../../lib/useReferences';
@@ -19,7 +19,7 @@ import { NewFilesPicker, noFiles, uploadNewFiles, type NewFiles } from '../../ui
 import { Pager } from '../../ui/Pager';
 import { OPTIONS_VALIDATION, ValidationAlert, ValidationBadge } from '../../ui/Review';
 import { Spinner } from '../../ui/Spinner';
-import { cheminProposition, enregistrerProposition, FLASHES, nettoyer, rafraichir, type Intent } from '../content/propositions';
+import { cheminProposition, enregistrerProposition, FLASHES, flashEnregistrement, nettoyer, rafraichir, type Intent } from '../content/propositions';
 
 export interface ProjectValues {
   titre: string; resume: string; presentation: string; objectifs: string; activites: string; resultats: string; beneficiaires: string;
@@ -257,7 +257,7 @@ export function ProjectDetailPage() {
     try {
       const p = await enregistrerProposition<Projet>('projects', payload(v), intent, Number(id));
       qc.setQueryData(key, p); rafraichir(qc, 'projects'); setEditing(false);
-      setNotice({ kind: 'success', ...FLASHES[intent] });
+      setNotice({ kind: 'success', ...flashEnregistrement(intent, q.data?.statutValidation === 'VALIDEE') });
     } catch (e) { setNotice(errorNotice(e, 'Enregistrement impossible')); } finally { setBusy(null); }
   }
   async function submitNow() {
@@ -316,6 +316,11 @@ export function ProjectDetailPage() {
               <Button loading={busy === 'submit'} onClick={() => void submitNow()}>{p.statutValidation === 'REFUSEE' ? 'Soumettre de nouveau' : 'Soumettre à la validation'}</Button>
               <Button variant="secondary" onClick={() => { setNotice(null); setEditing(true); }}>Modifier le projet</Button>
               <Button variant="ghost" onClick={() => setDeleting(true)}>Supprimer</Button>
+            </div>
+          )}
+          {republiable(p.statutValidation) && (
+            <div className="form-actions" style={{ marginTop: 'var(--space-4)' }}>
+              <Button variant="secondary" onClick={() => { setNotice(null); setEditing(true); }}>Modifier la publication</Button>
             </div>
           )}
         </section>

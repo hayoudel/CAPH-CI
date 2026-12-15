@@ -19,6 +19,8 @@ export const STATUTS_VALIDATION: Record<string, string> = {
 export const badgeValidation = (s: string) =>
   s === 'VALIDEE' ? 'badge badge--green' : s === 'REFUSEE' ? 'badge badge--orange' : 'badge badge--grey';
 export const modifiable = (s: string) => s === 'BROUILLON' || s === 'REFUSEE';
+/** Une publication validée peut être modifiée : elle est retirée du site jusqu'à la validation de la nouvelle version. */
+export const republiable = (s: string) => s === 'VALIDEE';
 
 export const TYPES_RAPPORT: Record<string, string> = { ACTIVITE: 'Rapport d’activité', FINANCIER: 'Rapport financier' };
 export const STATUTS_RAPPORT: Record<string, string> = { SOUMIS: 'Transmis', EN_LECTURE: 'En lecture', VALIDE: 'Validé', A_COMPLETER: 'À compléter' };

@@ -137,7 +137,7 @@ async function main() {
         const a = existant ?? await prisma.adherent.create({
             data: {
                 numeroAdherent: numero, type: "PERSONNE_MORALE", statut: i === 9 ? "SUSPENDU" : "ACTIF", membreHonoraire: i === 7,
-                dateAdhesion: dans(-(400 - i * 30)), delegationId: delegations[o.commune], regionId: await ref("REGION", o.region), ville: o.ville,
+                dateAdhesion: dans(-(400 - i * 30)), regionId: await ref("REGION", o.region), ville: o.ville,
                 telephone: tel(200 + i), email: `contact@${o.sigle.toLowerCase()}.test`,
                 denomination: o.denomination, sigle: o.sigle, siege: `${o.commune}, ${o.ville}`, domaineZoneIntervention: o.domaine,
                 numeroRecepisse: `${1200 + i}/MIS/DGAT/DAG/SDVA`, description: `${o.denomination} (données de démonstration).`,
@@ -147,6 +147,8 @@ async function main() {
             },
         });
         ophs.push({ id: a.id, sigle: o.sigle });
+        // La délégation de la commune appartient à la première OPH qui s'y trouve
+        if (delegations[o.commune]) await prisma.delegation.updateMany({ where: { id: delegations[o.commune], ophId: null }, data: { ophId: a.id } });
     }
 
     // Adhérents personnes physiques
@@ -156,7 +158,7 @@ async function main() {
         const numero = `ADH-DEMO-P${i + 1}`;
         const a = (await prisma.adherent.findUnique({ where: { numeroAdherent: numero } })) ?? await prisma.adherent.create({
             data: {
-                numeroAdherent: numero, type: "PERSONNE_PHYSIQUE", dateAdhesion: dans(-200 + i * 40), delegationId: delegations[commune],
+                numeroAdherent: numero, type: "PERSONNE_PHYSIQUE", dateAdhesion: dans(-200 + i * 40),
                 telephone: tel(400 + i), email: `${slug(prenoms)}.${slug(nom)}@demo.test`, nom, prenoms, pays: "Côte d'Ivoire", ville: commune, commune,
                 profession: ["Couturier", "Étudiante", "Informaticien"][i], categoriePersonne: "PERSONNE_HANDICAPEE",
                 typesHandicap: { create: { typeHandicapId: await ref("TYPE_HANDICAP", handicap) } },

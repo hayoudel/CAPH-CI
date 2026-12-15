@@ -83,7 +83,7 @@ export type StatutRapport = "SOUMIS" | "EN_LECTURE" | "VALIDE" | "A_COMPLETER";
 export type Rapport = {
     id: number; type: TypeRapport; titre: string; periode: string; description: string | null; nomFichier: string; mimeType: string; taille: number;
     statut: StatutRapport; commentaire: string | null; traiteLe: string | null; createdAt: string; updatedAt: string;
-    adherent: AdherentRef & { delegation: { id: number; nom: string } | null };
+    adherent: AdherentRef & { delegationsOph: { id: number; nom: string }[] };
     soumisPar: Personne | null; traitePar: Personne | null; piecesJointes: PieceJointe[];
 };
 
@@ -109,14 +109,15 @@ export type FicheOph = {
     numeroRecepisse: string | null; description: string | null; ville: string | null; telephone: string | null; email: string | null;
     representantNom: string | null; representantFonction: string | null; representantTelephone: string | null; representantEmail: string | null;
     publierTelephone: boolean; publierEmail: boolean; publierAdresse: boolean;
-    region: OptionRef | null; delegation: { id: number; nom: string } | null; typesHandicap: { typeHandicap: OptionRef }[];
+    region: OptionRef | null; delegationsOph: { id: number; nom: string }[]; typesHandicap: { typeHandicap: OptionRef }[];
 };
 
 export type Delegation = {
     id: number; nom: string; region: OptionRef | null; regionId: number | null; commune: string | null; responsableNom: string | null;
     telephone: string | null; email: string | null; adresse: string | null; latitude: string | null; longitude: string | null;
-    description: string | null; statut: "ACTIVE" | "EN_CREATION" | "INACTIVE"; _count: { adherents: number };
-    adherents?: { id: number; denomination: string | null; sigle: string | null; ville: string | null }[];
+    description: string | null; statut: "ACTIVE" | "EN_CREATION" | "INACTIVE";
+    /** OPH à laquelle appartient la délégation */
+    ophId: number | null; oph: AdherentRef | null;
     users?: { id: number; nom: string; prenoms: string; email: string; telephone: string | null }[];
 };
 

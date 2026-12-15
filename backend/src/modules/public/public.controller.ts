@@ -112,7 +112,7 @@ export class PublicController {
     @ApiTags("Public · Délégations")
     @ApiOperation({
         summary: "Délégations régionales (carte)",
-        description: "Toutes les délégations actives avec région, responsable, contacts, coordonnées GPS (latitude/longitude) et nombre d'OPH membres.",
+        description: "Toutes les délégations actives avec région, responsable, contacts, coordonnées GPS (latitude/longitude) et OPH à laquelle appartient chaque délégation.",
     })
     @Get("delegations")
     delegations() {

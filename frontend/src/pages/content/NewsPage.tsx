@@ -3,7 +3,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api, ApiError } from '../../api/client';
 import type { Actualite, Paginated } from '../../api/types';
-import { formatDate, modifiable } from '../../lib/format';
+import { formatDate, modifiable, republiable } from '../../lib/format';
 import { useListParams } from '../../lib/useListParams';
 import { usePageTitle } from '../../lib/usePageTitle';
 import { useDomaines, useOptions } from '../../lib/useReferences';
@@ -19,7 +19,7 @@ import { NewFilesPicker, noFiles, uploadNewFiles, type NewFiles } from '../../ui
 import { Pager } from '../../ui/Pager';
 import { OPTIONS_VALIDATION, ValidationAlert, ValidationBadge } from '../../ui/Review';
 import { Spinner } from '../../ui/Spinner';
-import { cheminProposition, enregistrerProposition, FLASHES, nettoyer, rafraichir, type Intent } from './propositions';
+import { cheminProposition, enregistrerProposition, FLASHES, flashEnregistrement, nettoyer, rafraichir, type Intent } from './propositions';
 
 export const RESUME_MAX = 400;
 
@@ -160,6 +160,11 @@ export function NewsListPage() {
                   {n.resume && <p style={{ margin: 0 }}>{n.resume}</p>}
                   {n.statutValidation === 'REFUSEE' && <p style={{ margin: 0 }}><strong>Refusée :</strong> {n.motifRefus}</p>}
                   {modifiable(n.statutValidation) && <ItemActions title={n.titre} onEdit={() => navigate(`/espace/actualites/${n.id}`, { state: { edit: true } })} onDelete={() => { setNotice(null); setDeleting(n); }} />}
+                  {republiable(n.statutValidation) && (
+                    <div className="form-actions item-actions">
+                      <Button variant="secondary" className="btn--sm" aria-label={`Modifier la publication « ${n.titre} »`} onClick={() => navigate(`/espace/actualites/${n.id}`, { state: { edit: true } })}>Modifier la publication</Button>
+                    </div>
+                  )}
                 </article>
               </li>
             ))}
@@ -189,7 +194,7 @@ export function NewsDetailPage() {
     try {
       const a = await enregistrerProposition<Actualite>('news', payload(v), intent, Number(id));
       qc.setQueryData(key, a); rafraichir(qc, 'news'); setEditing(false);
-      setNotice({ kind: 'success', ...FLASHES[intent] });
+      setNotice({ kind: 'success', ...flashEnregistrement(intent, q.data?.statutValidation === 'VALIDEE') });
     } catch (e) { setNotice(errorNotice(e, 'Enregistrement impossible')); } finally { setBusy(null); }
   }
   async function submitNow() {
@@ -238,6 +243,11 @@ export function NewsDetailPage() {
               <Button loading={busy === 'submit'} onClick={() => void submitNow()}>{n.statutValidation === 'REFUSEE' ? 'Soumettre de nouveau' : 'Soumettre à la validation'}</Button>
               <Button variant="secondary" onClick={() => { setNotice(null); setEditing(true); }}>Modifier la proposition</Button>
               <Button variant="ghost" onClick={() => setDeleting(true)}>Supprimer</Button>
+            </div>
+          )}
+          {republiable(n.statutValidation) && (
+            <div className="form-actions" style={{ marginTop: 'var(--space-4)' }}>
+              <Button variant="secondary" onClick={() => { setNotice(null); setEditing(true); }}>Modifier la publication</Button>
             </div>
           )}
         </section>

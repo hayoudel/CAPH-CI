@@ -67,8 +67,14 @@ export const DROITS_PROPOSITION: Record<TypeProposition, Role[]> = {
     documents: MEMBRES.propositions,
 };
 
-/** Une proposition reste modifiable tant qu'elle n'est pas soumise, ou après un refus. */
+/** Une proposition peut être soumise ou supprimée tant qu'elle n'est pas soumise, ou après un refus. */
 export const STATUTS_MODIFIABLES = ["BROUILLON", "REFUSEE"] as const;
+
+/**
+ * Une proposition validée reste modifiable : elle repasse alors en brouillon (retirée du site)
+ * jusqu'à ce que la CAPH-CI valide la nouvelle version. Seul l'examen en cours (EN_ATTENTE) bloque la modification.
+ */
+export const STATUTS_EDITABLES = ["BROUILLON", "REFUSEE", "VALIDEE"] as const;
 
 /** Pièce jointe renvoyée au front : jamais le chemin du fichier sur le serveur. */
 export const SELECT_PIECE = { id: true, nomFichier: true, mimeType: true, taille: true, createdAt: true } satisfies Prisma.PieceJointeSelect;
