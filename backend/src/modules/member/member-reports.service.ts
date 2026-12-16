@@ -77,6 +77,7 @@ export class MemberReportsService {
             id,
         );
         if (actuel.statut === "A_COMPLETER") await this.alerter(a, rapport, user, true);
+        else if (actuel.statut === "EN_LECTURE" || actuel.statut === "VALIDE") await this.alerter(a, rapport, user, true, true);
         return rapport;
     }
 
@@ -127,16 +128,18 @@ export class MemberReportsService {
     // ─── Interne ───
 
     /** Prévient la CAPH-CI (Paramètres → Notifications « Espace OPH ») et le responsable de la délégation de l'OPH. */
-    private async alerter(a: Adherent, r: Pick<Rapport, "id" | "titre" | "periode" | "type">, user: UtilisateurConnecte, complement: boolean) {
+    private async alerter(a: Adherent, r: Pick<Rapport, "id" | "titre" | "periode" | "type">, user: UtilisateurConnecte, complement: boolean, modifie = false) {
         const oph = a.sigle ?? a.denomination ?? "Une OPH";
         this.notifications.service(
             "espace_oph",
-            complement ? `Rapport complété : « ${r.titre} » (${oph})` : `Nouveau rapport reçu : « ${r.titre} » (${oph})`,
+            modifie ? `Rapport modifié : « ${r.titre} » (${oph})` : complement ? `Rapport complété : « ${r.titre} » (${oph})` : `Nouveau rapport reçu : « ${r.titre} » (${oph})`,
             {
-                apercu: complement ? `${oph} a complété son rapport « ${r.titre} ».` : `${oph} a transmis un ${LIBELLES_TYPE[r.type]}.`,
-                titre: complement ? "Rapport complété" : "Nouveau rapport reçu",
+                apercu: modifie ? `${oph} a modifié son rapport « ${r.titre} ».` : complement ? `${oph} a complété son rapport « ${r.titre} ».` : `${oph} a transmis un ${LIBELLES_TYPE[r.type]}.`,
+                titre: modifie ? "Rapport modifié" : complement ? "Rapport complété" : "Nouveau rapport reçu",
                 paragraphes: [
-                    complement
+                    modifie
+                        ? `${oph} a modifié son rapport déjà lu ou validé. Le rapport est de nouveau « Soumis » et attend votre lecture.`
+                        : complement
                         ? `${oph} a répondu à votre demande de complément. Le rapport est de nouveau « Soumis » et attend votre lecture.`
                         : `${oph} a transmis un ${LIBELLES_TYPE[r.type]}. Il attend votre lecture dans le back-office.`,
                 ],
@@ -169,7 +172,7 @@ export class MemberReportsService {
     private async modifiable(id: number, user: UtilisateurConnecte) {
         const rapport = await this.trouver(id, user);
         if (!(STATUTS_RAPPORT_MODIFIABLES as readonly string[]).includes(rapport.statut)) {
-            throw new BadRequestException("Ce rapport est en cours de lecture ou déjà validé : il ne peut plus être modifié.");
+            throw new BadRequestException("Ce rapport ne peut pas être modifié.");
         }
         return rapport;
     }

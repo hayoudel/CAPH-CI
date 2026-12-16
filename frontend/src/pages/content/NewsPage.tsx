@@ -3,7 +3,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api, ApiError } from '../../api/client';
 import type { Actualite, Paginated } from '../../api/types';
-import { formatDate, modifiable, republiable } from '../../lib/format';
+import { enExamen, formatDate, modifiable, republiable } from '../../lib/format';
 import { useListParams } from '../../lib/useListParams';
 import { usePageTitle } from '../../lib/usePageTitle';
 import { useDomaines, useOptions } from '../../lib/useReferences';
@@ -160,9 +160,9 @@ export function NewsListPage() {
                   {n.resume && <p style={{ margin: 0 }}>{n.resume}</p>}
                   {n.statutValidation === 'REFUSEE' && <p style={{ margin: 0 }}><strong>Refusée :</strong> {n.motifRefus}</p>}
                   {modifiable(n.statutValidation) && <ItemActions title={n.titre} onEdit={() => navigate(`/espace/actualites/${n.id}`, { state: { edit: true } })} onDelete={() => { setNotice(null); setDeleting(n); }} />}
-                  {republiable(n.statutValidation) && (
+                  {(republiable(n.statutValidation) || enExamen(n.statutValidation)) && (
                     <div className="form-actions item-actions">
-                      <Button variant="secondary" className="btn--sm" aria-label={`Modifier la publication « ${n.titre} »`} onClick={() => navigate(`/espace/actualites/${n.id}`, { state: { edit: true } })}>Modifier la publication</Button>
+                      <Button variant="secondary" className="btn--sm" aria-label={`Modifier « ${n.titre} »`} onClick={() => navigate(`/espace/actualites/${n.id}`, { state: { edit: true } })}>{enExamen(n.statutValidation) ? 'Modifier la proposition' : 'Modifier la publication'}</Button>
                     </div>
                   )}
                 </article>
@@ -245,16 +245,16 @@ export function NewsDetailPage() {
               <Button variant="ghost" onClick={() => setDeleting(true)}>Supprimer</Button>
             </div>
           )}
-          {republiable(n.statutValidation) && (
+          {(republiable(n.statutValidation) || enExamen(n.statutValidation)) && (
             <div className="form-actions" style={{ marginTop: 'var(--space-4)' }}>
-              <Button variant="secondary" onClick={() => { setNotice(null); setEditing(true); }}>Modifier la publication</Button>
+              <Button variant="secondary" onClick={() => { setNotice(null); setEditing(true); }}>{enExamen(n.statutValidation) ? 'Modifier la proposition' : 'Modifier la publication'}</Button>
             </div>
           )}
         </section>
       )}
-      <CoverEditor url={n.imageUrl} alt={n.texteAlternatif ?? n.titre} editable={mayEdit}
+      <CoverEditor url={n.imageUrl} alt={n.texteAlternatif ?? n.titre} editable={mayEdit || republiable(n.statutValidation) || enExamen(n.statutValidation)}
         onChange={async (imageUrl) => { qc.setQueryData(key, await api<Actualite>(cheminProposition('news', n.id), { method: 'PATCH', body: { imageUrl } })); }} />
-      <Attachments basePath={cheminProposition('news', n.id)} queryKey={key} items={n.piecesJointes} editable={mayEdit} />
+      <Attachments basePath={cheminProposition('news', n.id)} queryKey={key} items={n.piecesJointes} editable={mayEdit || republiable(n.statutValidation) || enExamen(n.statutValidation)} />
       <p><Link to="/espace/actualites">Retour à mes actualités</Link></p>
     </div>
   );

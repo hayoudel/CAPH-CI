@@ -71,10 +71,11 @@ export const DROITS_PROPOSITION: Record<TypeProposition, Role[]> = {
 export const STATUTS_MODIFIABLES = ["BROUILLON", "REFUSEE"] as const;
 
 /**
- * Une proposition validée reste modifiable : elle repasse alors en brouillon (retirée du site)
- * jusqu'à ce que la CAPH-CI valide la nouvelle version. Seul l'examen en cours (EN_ATTENTE) bloque la modification.
+ * Une proposition reste toujours modifiable par l'OPH, quel que soit son état :
+ * - validée : elle repasse en brouillon (retirée du site) jusqu'à la validation de la nouvelle version ;
+ * - en attente : elle reste en examen, la CAPH-CI voit la version à jour.
  */
-export const STATUTS_EDITABLES = ["BROUILLON", "REFUSEE", "VALIDEE"] as const;
+export const STATUTS_EDITABLES = ["BROUILLON", "REFUSEE", "VALIDEE", "EN_ATTENTE"] as const;
 
 /** Pièce jointe renvoyée au front : jamais le chemin du fichier sur le serveur. */
 export const SELECT_PIECE = { id: true, nomFichier: true, mimeType: true, taille: true, createdAt: true } satisfies Prisma.PieceJointeSelect;
@@ -151,5 +152,5 @@ export const SELECT_RAPPORT = {
     piecesJointes: { select: SELECT_PIECE },
 } satisfies Prisma.RapportSelect;
 
-/** Un rapport reste modifiable tant qu'il n'est pas en lecture, ou quand la CAPH-CI demande un complément. */
-export const STATUTS_RAPPORT_MODIFIABLES = ["SOUMIS", "A_COMPLETER"] as const;
+/** Un rapport reste modifiable à tout moment : une modification le renvoie à l'état « Soumis » pour une nouvelle lecture. */
+export const STATUTS_RAPPORT_MODIFIABLES = ["SOUMIS", "A_COMPLETER", "EN_LECTURE", "VALIDE"] as const;

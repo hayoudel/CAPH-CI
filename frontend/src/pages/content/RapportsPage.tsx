@@ -22,7 +22,7 @@ import { Spinner } from '../../ui/Spinner';
 
 const BASE = '/member/reports';
 /** Un rapport se modifie avant sa lecture par la CAPH-CI, ou quand elle demande un complément. */
-const modifiable = (r: Rapport) => r.statut === 'SOUMIS' || r.statut === 'A_COMPLETER';
+const modifiable = (_r: Rapport) => true; // un rapport reste modifiable à tout moment (il repasse « Transmis »)
 
 export interface RapportValues { type: string; titre: string; periode: string; description: string }
 export const emptyRapport: RapportValues = { type: '', titre: '', periode: '', description: '' };
@@ -202,7 +202,7 @@ export function RapportDetailPage() {
       {deleting && <ConfirmDelete what="Rapport" title={r.titre} path={`${BASE}/${r.id}`} invalidate={['rapports']} onClose={() => setDeleting(false)} onDone={() => navigate('/espace/rapports', { replace: true })} note="Le rapport et ses pièces jointes seront définitivement supprimés." />}
       {r.statut === 'A_COMPLETER' && <Alert kind="error" title="La CAPH-CI demande un complément">{r.commentaire ?? 'Merci de compléter ce rapport.'} Modifiez le rapport : il sera renvoyé automatiquement à l’enregistrement.</Alert>}
       {r.statut === 'VALIDE' && <Alert kind="success" title="Rapport validé">La CAPH-CI a validé ce rapport{r.traiteLe ? ` le ${formatDate(r.traiteLe)}` : ''}.{r.commentaire ? ` ${r.commentaire}` : ''}</Alert>}
-      {r.statut === 'EN_LECTURE' && <Alert kind="info" title="Rapport en cours de lecture">Il ne peut plus être modifié.</Alert>}
+      {r.statut === 'EN_LECTURE' && <Alert kind="info" title="Rapport en cours de lecture">Vous pouvez encore le modifier : il repassera à « Transmis » pour une nouvelle lecture.</Alert>}
 
       {editing ? (
         <section className="panel" aria-labelledby="edit">

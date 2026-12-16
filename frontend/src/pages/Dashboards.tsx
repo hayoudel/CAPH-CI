@@ -23,10 +23,10 @@ function Panel({ title, children, more }: { title: string; children: ReactNode; 
 
 const MODULES = [
   { cle: 'news', libelle: 'Actualités', lien: '/espace/actualites', droit: 'redaction' },
-  { cle: 'events', libelle: 'Événements', lien: '/espace/evenements?vue=propositions', droit: 'redaction' },
+  { cle: 'events', libelle: 'Événements', lien: '/espace/evenements', droit: 'redaction' },
   { cle: 'projects', libelle: 'Projets', lien: '/espace/projets', droit: 'propositions' },
-  { cle: 'opportunities', libelle: 'Opportunités', lien: '/espace/opportunites?vue=propositions', droit: 'propositions' },
-  { cle: 'documents', libelle: 'Documents', lien: '/espace/documents?vue=propositions', droit: 'propositions' },
+  { cle: 'opportunities', libelle: 'Opportunités', lien: '/espace/opportunites', droit: 'propositions' },
+  { cle: 'documents', libelle: 'Documents', lien: '/espace/documents', droit: 'propositions' },
 ] as const;
 
 function Propositions({ d }: { d: TableauDeBord }) {
@@ -62,7 +62,7 @@ function MemberView({ d, prenoms }: { d: TableauDeBord; prenoms: string }) {
     <>
       <header className="page-head">
         <h1>Bonjour {prenoms}</h1>
-        <p>{nom}</p>
+        <p><strong className="org-name">{nom}</strong></p>
         <dl className="facts">
           <div><dt>N° d’adhérent</dt><dd>{a.numeroAdherent}</dd></div>
           <div><dt>Adhésion</dt><dd>{STATUTS_ADHERENT[a.statut] ?? a.statut}</dd></div>

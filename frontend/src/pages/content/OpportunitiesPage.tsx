@@ -15,7 +15,7 @@ import { errorNotice, Flash, type Notice } from '../../ui/Flash';
 import { Modal } from '../../ui/Modal';
 import { Pager } from '../../ui/Pager';
 import { Spinner } from '../../ui/Spinner';
-import { BoutonsProposition, MesPropositions, Vues } from './MesPropositions';
+import { BoutonsProposition, MesPropositions, ModifierPublication } from './MesPropositions';
 import { enregistrerProposition, flashEnregistrement, nettoyer, rafraichir, type Intent } from './propositions';
 
 const ouverte = (o: { dateLimite: string | null }) => !o.dateLimite || new Date(o.dateLimite) >= new Date(new Date().toDateString());
@@ -76,7 +76,7 @@ function OpportuniteForm({ edit, onClose, onDone }: { edit?: OpportuniteProposee
   );
 }
 
-function Publiees() {
+function Publiees({ onEdit }: { onEdit?: (p: OpportuniteProposee) => void }) {
   const f = useListParams();
   const types = useOptions('TYPE_OPPORTUNITE');
   const [text, setText] = useState(f.get('q'));
@@ -118,6 +118,7 @@ function Publiees() {
                   {o.adherent ? ` · Proposée par ${o.adherent.sigle ?? o.adherent.denomination}` : ''}
                 </p>
                 <p style={{ margin: 0 }}>{o.description.length > 280 ? `${o.description.slice(0, 280)}…` : o.description}</p>
+                {onEdit && <ModifierPublication<OpportuniteProposee> type="opportunities" id={o.id} adherentId={o.adherent?.id} titre={o.titre} onEdit={onEdit} />}
               </article>
             </li>
           ))}
@@ -132,8 +133,6 @@ export function OpportunitiesPage() {
   usePageTitle('Opportunités');
   const { can } = useAuth();
   const proposer = can('propositions');
-  const f = useListParams();
-  const vue = proposer && f.get('vue') === 'propositions' ? 'propositions' : 'publies';
   const [form, setForm] = useState<{ edit?: OpportuniteProposee } | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   return (
@@ -145,13 +144,19 @@ export function OpportunitiesPage() {
         </div>
         {proposer && <div className="page-head__actions"><Button onClick={() => { setNotice(null); setForm({}); }}>+ Proposer une opportunité</Button></div>}
       </header>
-      {form && <OpportuniteForm edit={form.edit} onClose={() => setForm(null)} onDone={(n) => { setForm(null); setNotice(n); f.set('vue', 'propositions'); }} />}
+      {form && <OpportuniteForm edit={form.edit} onClose={() => setForm(null)} onDone={(n) => { setForm(null); setNotice(n); }} />}
       <div className="stack">
-        {proposer && <Vues vue={vue} publies="Opportunités publiées" onChange={(v) => f.set('vue', v === 'publies' ? '' : v)} />}
-        {vue === 'publies' ? <Publiees /> : (
-          <MesPropositions<OpportuniteProposee> type="opportunities" what="Opportunité" notice={notice} setNotice={setNotice} onEdit={(p) => setForm({ edit: p })}
-            details={(p) => <p className="item__meta" style={{ margin: 0 }}>{p.type.libelle}{p.dateLimite ? ` · date limite : ${formatDate(p.dateLimite)}` : ''}</p>} />
+        {proposer && (
+          <section aria-labelledby="mes-props">
+            <h2 id="mes-props">Mes propositions</h2>
+            <MesPropositions<OpportuniteProposee> type="opportunities" what="Opportunité" notice={notice} setNotice={setNotice} onEdit={(p) => setForm({ edit: p })}
+              details={(p) => <p className="item__meta" style={{ margin: 0 }}>{p.type.libelle}{p.dateLimite ? ` · date limite : ${formatDate(p.dateLimite)}` : ''}</p>} />
+          </section>
         )}
+        <section aria-labelledby="publies">
+          <h2 id="publies">Opportunités publiées</h2>
+          <Publiees onEdit={proposer ? (p) => { setNotice(null); setForm({ edit: p }); } : undefined} />
+        </section>
       </div>
     </>
   );

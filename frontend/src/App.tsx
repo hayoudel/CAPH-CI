@@ -9,7 +9,7 @@ import { CommunicationDetailPage, CommunicationsPage } from './pages/content/Com
 import { CotisationsPage } from './pages/content/CotisationsPage';
 import { DocumentsPage } from './pages/content/DocumentsPage';
 import { NewsDetailPage, NewsListPage } from './pages/content/NewsPage';
-import { ProjectDetailPage, ProjectsPage } from './pages/projects/ProjectsPage';
+import { ProjectDetailPage, ProjectsPage, ProjetPubliePage } from './pages/projects/ProjectsPage';
 import { RapportDetailPage, RapportsPage } from './pages/content/RapportsPage';
 import { OpportunitiesPage, OpportunityDetailPage } from './pages/content/OpportunitiesPage';
 import { AccountPage } from './pages/org/AccountPage';
@@ -71,6 +71,7 @@ export function App() {
           </Route>
           <Route element={<RequireAuth droit="propositions" />}>
             <Route path="espace/projets" element={<ProjectsPage />} />
+            <Route path="espace/projets/publie/:slug" element={<ProjetPubliePage />} />
             <Route path="espace/projets/:id" element={<ProjectDetailPage />} />
           </Route>
           <Route element={<RequireAuth droit="redaction" />}>

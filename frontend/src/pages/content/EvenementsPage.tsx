@@ -14,7 +14,7 @@ import { errorNotice, Flash, type Notice } from '../../ui/Flash';
 import { Modal } from '../../ui/Modal';
 import { Pager } from '../../ui/Pager';
 import { Spinner } from '../../ui/Spinner';
-import { BoutonsProposition, MesPropositions, Vues } from './MesPropositions';
+import { BoutonsProposition, MesPropositions, ModifierPublication } from './MesPropositions';
 import { enregistrerProposition, flashEnregistrement, nettoyer, rafraichir, type Intent } from './propositions';
 
 const time = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' });
@@ -81,7 +81,7 @@ function EvenementForm({ edit, onClose, onDone }: { edit?: EvenementPropose; onC
   );
 }
 
-function Agenda() {
+function Agenda({ onEdit }: { onEdit?: (p: EvenementPropose) => void }) {
   const f = useListParams();
   const types = useOptions('TYPE_EVENEMENT');
   const passes = f.get('periode') === 'passes';
@@ -110,6 +110,7 @@ function Agenda() {
                 <p style={{ margin: '0 0 var(--space-2)' }}><strong>{when(e)}</strong></p>
                 {(e.lieu || e.delegation) && <p className="item__meta" style={{ margin: 0 }}>{e.lieu ?? ''}{e.delegation ? `${e.lieu ? ' · ' : ''}Délégation : ${e.delegation.nom}` : ''}</p>}
                 {e.description && <p style={{ marginBottom: 0 }}>{e.description}</p>}
+                {onEdit && <ModifierPublication<EvenementPropose> type="events" id={e.id} adherentId={e.adherent?.id} titre={e.titre} onEdit={onEdit} />}
               </article>
             </li>
           ))}
@@ -124,8 +125,6 @@ export function EvenementsPage() {
   usePageTitle('Événements');
   const { can } = useAuth();
   const proposer = can('redaction');
-  const f = useListParams();
-  const vue = proposer && f.get('vue') === 'propositions' ? 'propositions' : 'publies';
   const [form, setForm] = useState<{ edit?: EvenementPropose } | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   return (
@@ -137,13 +136,19 @@ export function EvenementsPage() {
         </div>
         {proposer && <div className="page-head__actions"><Button onClick={() => { setNotice(null); setForm({}); }}>+ Proposer un événement</Button></div>}
       </header>
-      {form && <EvenementForm edit={form.edit} onClose={() => setForm(null)} onDone={(n) => { setForm(null); setNotice(n); f.set('vue', 'propositions'); }} />}
+      {form && <EvenementForm edit={form.edit} onClose={() => setForm(null)} onDone={(n) => { setForm(null); setNotice(n); }} />}
       <div className="stack">
-        {proposer && <Vues vue={vue} publies="Agenda" onChange={(v) => f.set('vue', v === 'publies' ? '' : v)} />}
-        {vue === 'publies' ? <Agenda /> : (
-          <MesPropositions<EvenementPropose> type="events" what="Événement" notice={notice} setNotice={setNotice} onEdit={(p) => setForm({ edit: p })}
-            details={(p) => <p className="item__meta" style={{ margin: 0 }}>{p.type.libelle} · {when(p)}</p>} />
+        {proposer && (
+          <section aria-labelledby="mes-props">
+            <h2 id="mes-props">Mes propositions</h2>
+            <MesPropositions<EvenementPropose> type="events" what="Événement" notice={notice} setNotice={setNotice} onEdit={(p) => setForm({ edit: p })}
+              details={(p) => <p className="item__meta" style={{ margin: 0 }}>{p.type.libelle} · {when(p)}</p>} />
+          </section>
         )}
+        <section aria-labelledby="publies">
+          <h2 id="publies">Agenda</h2>
+          <Agenda onEdit={proposer ? (p) => { setNotice(null); setForm({ edit: p }); } : undefined} />
+        </section>
       </div>
     </>
   );

@@ -276,7 +276,7 @@ export class MemberProposalsService {
         if (!permis.includes(element.statutValidation as string)) {
             throw new BadRequestException(
                 element.statutValidation === "EN_ATTENTE"
-                    ? "Cette proposition est en cours de validation par la CAPH-CI : elle ne peut pas être modifiée pendant l'examen."
+                    ? "Cette proposition est en cours de validation par la CAPH-CI : elle ne peut être ni soumise de nouveau ni supprimée pendant l'examen."
                     : "Cette publication a été validée : modifiez-la, puis soumettez la nouvelle version à la CAPH-CI.",
             );
         }

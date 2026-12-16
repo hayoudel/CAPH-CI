@@ -10,7 +10,7 @@ export function ValidationBadge({ statut }: { statut: StatutValidation }) {
 /** Message d'état affiché sur la page d'une proposition. */
 export function ValidationAlert({ statut, motif, what }: { statut: StatutValidation; motif: string | null; what: string }) {
   if (statut === 'BROUILLON') return <Alert kind="info" title="Brouillon">Rien n’a encore été envoyé à la CAPH-CI. Soumettez {what} quand le contenu est prêt.</Alert>;
-  if (statut === 'EN_ATTENTE') return <Alert kind="info" title="En attente de validation">La CAPH-CI examine votre proposition. Elle ne peut plus être modifiée pendant l’examen.</Alert>;
+  if (statut === 'EN_ATTENTE') return <Alert kind="info" title="En attente de validation">La CAPH-CI examine votre proposition. Vous pouvez encore la modifier : la CAPH-CI verra la version à jour.</Alert>;
   if (statut === 'REFUSEE') return <Alert kind="error" title="Proposition refusée">{motif ?? 'La CAPH-CI n’a pas retenu cette proposition.'} Vous pouvez la corriger puis la soumettre de nouveau.</Alert>;
   return (
     <Alert kind="success" title="Validée et publiée">

@@ -9,20 +9,22 @@ import { Button } from '../ui/Button';
 
 import type { Droit } from '../lib/droits';
 
-interface NavItem { to: string; label: string; end?: boolean; droit?: Droit; unread?: boolean }
+interface NavItem { to: string; label: string; end?: boolean; droit?: Droit; unread?: boolean; masque?: boolean }
 
+// Ordre des onglets : celui de l'ancienne version.
+// `masque: true` cache l'onglet du menu (la page existe toujours). Pour le réafficher, supprimez cette option.
 const NAV: NavItem[] = [
   { to: '/espace', label: 'Tableau de bord', end: true },
   { to: '/espace/organisation', label: 'Mon organisation', droit: 'oph' },
   { to: '/espace/equipe', label: 'Mon équipe', droit: 'oph' },
   { to: '/espace/communications', label: 'Communications', unread: true },
-  { to: '/espace/actualites', label: 'Mes actualités', droit: 'redaction' },
-  { to: '/espace/projets', label: 'Projets', droit: 'propositions' },
-  { to: '/espace/rapports', label: 'Rapports', droit: 'rapports' },
+  { to: '/espace/documents', label: 'Documents', masque: true },
   { to: '/espace/opportunites', label: 'Opportunités' },
   { to: '/espace/evenements', label: 'Événements' },
-  { to: '/espace/documents', label: 'Documents' },
-  { to: '/espace/cotisations', label: 'Cotisations', droit: 'cotisations' },
+  { to: '/espace/projets', label: 'Projets', droit: 'propositions' },
+  { to: '/espace/rapports', label: 'Rapports', droit: 'rapports' },
+  { to: '/espace/actualites', label: 'Mes actualités', droit: 'redaction' },
+  { to: '/espace/cotisations', label: 'Cotisations', droit: 'cotisations', masque: true },
   { to: '/espace/annuaire', label: 'Annuaire public', droit: 'oph' },
   { to: '/espace/compte', label: 'Mon compte' },
 ];
@@ -75,7 +77,7 @@ export function AppShell() {
         <span className="tricolor" aria-hidden="true" />
         <nav aria-label="Navigation principale">
           <ul className="nav">
-            {NAV.filter((i) => !i.droit || can(i.droit)).map((i) => (
+            {NAV.filter((i) => !i.masque && (!i.droit || can(i.droit))).map((i) => (
               <li key={i.to}>
                 <NavLink to={i.to} end={i.end}>
                   {i.label}

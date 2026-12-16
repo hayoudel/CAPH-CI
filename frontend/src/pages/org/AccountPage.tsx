@@ -51,7 +51,7 @@ export function AccountPage() {
     <div className="stack">
       <div className="page-head">
         <h1>Mon compte</h1>
-        <p>{c.roleLibelle}{c.adherent ? ` · ${c.adherent.denomination ?? `${c.adherent.prenoms ?? ''} ${c.adherent.nom ?? ''}`}` : ''}</p>
+        <p>{c.roleLibelle}{c.adherent && <> · <strong className="org-name">{c.adherent.denomination ?? `${c.adherent.prenoms ?? ''} ${c.adherent.nom ?? ''}`}</strong></>}</p>
       </div>
       <form className="panel" onSubmit={(e) => { e.preventDefault(); setNotice(null); save.mutate(); }} noValidate aria-labelledby="profil">
         <h2 id="profil" className="panel__title">Mon profil</h2>

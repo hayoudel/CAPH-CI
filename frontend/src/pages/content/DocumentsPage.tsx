@@ -17,7 +17,7 @@ import { errorNotice, Flash, type Notice } from '../../ui/Flash';
 import { Modal } from '../../ui/Modal';
 import { Pager } from '../../ui/Pager';
 import { Spinner } from '../../ui/Spinner';
-import { BoutonsProposition, MesPropositions, Vues } from './MesPropositions';
+import { BoutonsProposition, MesPropositions, ModifierPublication } from './MesPropositions';
 import { cheminProposition, enregistrerProposition, flashEnregistrement, nettoyer, rafraichir, type Intent } from './propositions';
 
 function DocumentForm({ edit, onClose, onDone }: { edit?: DocumentPropose; onClose: () => void; onDone: (n: Notice) => void }) {
@@ -77,7 +77,7 @@ function DocumentForm({ edit, onClose, onDone }: { edit?: DocumentPropose; onClo
   );
 }
 
-function Bibliotheque() {
+function Bibliotheque({ onEdit }: { onEdit?: (p: DocumentPropose) => void }) {
   const f = useListParams();
   const categories = useOptions('CATEGORIE_DOCUMENT');
   const [text, setText] = useState(f.get('q'));
@@ -117,6 +117,7 @@ function Bibliotheque() {
                 </p>
                 {d.description && <p>{d.description}</p>}
                 <DownloadButton path={`/member/documents/${d.id}/download`} name={d.nomFichier} label={`Télécharger « ${d.titre} »`} />
+                {onEdit && <ModifierPublication<DocumentPropose> type="documents" id={d.id} adherentId={d.adherent?.id} titre={d.titre} onEdit={onEdit} />}
               </article>
             </li>
           ))}
@@ -131,8 +132,6 @@ export function DocumentsPage() {
   usePageTitle('Documents');
   const { can } = useAuth();
   const proposer = can('propositions');
-  const f = useListParams();
-  const vue = proposer && f.get('vue') === 'propositions' ? 'propositions' : 'publies';
   const [form, setForm] = useState<{ edit?: DocumentPropose } | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   return (
@@ -144,18 +143,24 @@ export function DocumentsPage() {
         </div>
         {proposer && <div className="page-head__actions"><Button onClick={() => { setNotice(null); setForm({}); }}>+ Proposer un document</Button></div>}
       </header>
-      {form && <DocumentForm edit={form.edit} onClose={() => setForm(null)} onDone={(n) => { setForm(null); setNotice(n); f.set('vue', 'propositions'); }} />}
+      {form && <DocumentForm edit={form.edit} onClose={() => setForm(null)} onDone={(n) => { setForm(null); setNotice(n); }} />}
       <div className="stack">
-        {proposer && <Vues vue={vue} publies="Bibliothèque" onChange={(v) => f.set('vue', v === 'publies' ? '' : v)} />}
-        {vue === 'publies' ? <Bibliotheque /> : (
-          <MesPropositions<DocumentPropose> type="documents" what="Document" notice={notice} setNotice={setNotice} onEdit={(p) => setForm({ edit: p })}
-            details={(p) => (
-              <>
-                <p className="item__meta" style={{ margin: 0 }}>{p.categorie.libelle} · {VISIBILITES[p.visibilite]} · {p.nomFichier} ({formatSize(p.taille)})</p>
-                <DownloadButton path={`${cheminProposition('documents', p.id)}/download`} name={p.nomFichier} label="Télécharger" />
-              </>
-            )} />
+        {proposer && (
+          <section aria-labelledby="mes-props">
+            <h2 id="mes-props">Mes propositions</h2>
+            <MesPropositions<DocumentPropose> type="documents" what="Document" notice={notice} setNotice={setNotice} onEdit={(p) => setForm({ edit: p })}
+              details={(p) => (
+                <>
+                  <p className="item__meta" style={{ margin: 0 }}>{p.categorie.libelle} · {VISIBILITES[p.visibilite]} · {p.nomFichier} ({formatSize(p.taille)})</p>
+                  <DownloadButton path={`${cheminProposition('documents', p.id)}/download`} name={p.nomFichier} label="Télécharger" />
+                </>
+              )} />
+          </section>
         )}
+        <section aria-labelledby="publies">
+          <h2 id="publies">Bibliothèque</h2>
+          <Bibliotheque onEdit={proposer ? (p) => { setNotice(null); setForm({ edit: p }); } : undefined} />
+        </section>
       </div>
     </>
   );
