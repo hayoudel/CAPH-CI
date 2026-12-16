@@ -18,6 +18,9 @@ export const queryKeys = {
   resources: ['resources'] as const,
   testimonials: ['testimonials'] as const,
   consulting: ['consulting'] as const,
+  indicators: ['indicators'] as const,
+  siteInfo: ['siteInfo'] as const,
+  partners: ['partners'] as const,
 
   // Adhésions
   membershipCategories: ['membership', 'categories'] as const,
@@ -75,6 +78,16 @@ export const useAgendaEvent = (slug?: string) =>
     queryFn: () => api.agendaEvent(slug!),
     enabled: Boolean(slug),
   });
+  export const useIndicators = () =>
+  useQuery({
+    queryKey: queryKeys.indicators,
+    queryFn: api.indicators,
+  });
+  export const usePartners = () =>
+  useQuery({
+    queryKey: queryKeys.partners,
+    queryFn: api.partners,
+  });
 
 export const useDelegations = () =>
   useQuery({ queryKey: queryKeys.delegations, queryFn: api.delegations });
@@ -100,82 +113,11 @@ export const useConsulting = () =>
     queryFn: api.consulting,
   });
 
-// ─── Hooks Adhésion ──────────────────────────────────
-
-// Récupérer les catégories d'adhésion
-export const useMembershipCategories = () =>
+export const useSiteInfo = () =>
   useQuery({
-    queryKey: queryKeys.membershipCategories,
-    queryFn: api.membershipCategories,
+    queryKey: queryKeys.siteInfo,
+    queryFn: api.siteInfo,
   });
-
-// Récupérer les exigences et les champs d'une catégorie
-export const useMembershipRequirements = (categoryCode: string) =>
-  useQuery({
-    queryKey: queryKeys.membershipRequirements(categoryCode),
-    queryFn: () => api.membershipRequirements(categoryCode),
-    enabled: Boolean(categoryCode),
-  });
-
-// Récupérer un brouillon ou un dossier avec son code de suivi
-export const useMembershipRequest = (
-  draft: { id: string; code: string } | null,
-) =>
-  useQuery<MembershipRequestView>({
-    queryKey: queryKeys.membershipRequest(draft?.id),
-    queryFn: () => api.membershipRequest(draft!.id, draft!.code),
-    enabled: Boolean(draft),
-    retry: false,
-  });
-
-// Créer un brouillon d'adhésion
-export const useCreateMembershipRequest = () =>
-  useMutation({
-    mutationFn: api.createMembershipRequest,
-  });
-
-// Modifier un brouillon d'adhésion
-export const useUpdateMembershipRequest = () =>
-  useMutation({
-    mutationFn: ({
-      id,
-      code,
-      data,
-    }: {
-      id: string;
-      code: string;
-      data: Record<string, unknown>;
-    }) => api.updateMembershipRequest(id, code, data),
-  });
-
-// Ajouter une pièce justificative
-export const useUploadMembershipDocument = () =>
-  useMutation({
-    mutationFn: ({
-      id,
-      code,
-      formData,
-    }: {
-      id: string;
-      code: string;
-      formData: FormData;
-    }) => api.uploadMembershipDocument(id, code, formData),
-  });
-
-// Supprimer une pièce justificative
-export const useRemoveMembershipDocument = () =>
-  useMutation({
-    mutationFn: ({
-      id,
-      docId,
-      code,
-    }: {
-      id: string;
-      docId: string;
-      code: string;
-    }) => api.removeMembershipDocument(id, docId, code),
-  });
-
 // Soumettre définitivement une demande
 export const useSubmitMembershipRequest = () =>
   useMutation({
@@ -196,11 +138,6 @@ export const useSubmitMembershipRequest = () =>
     }) => api.submitMembershipRequest(id, code, data),
   });
 
-// Suivre une demande d'adhésion
-export const useTrackMembership = () =>
-  useMutation({
-    mutationFn: api.trackMembership,
-  });
 
 // Abandonner un brouillon
 export const useWithdrawMembershipRequest = () =>

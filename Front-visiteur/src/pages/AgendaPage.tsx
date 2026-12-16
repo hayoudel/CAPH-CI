@@ -23,6 +23,15 @@ const typeBarColor: Record<string, string> = {
   'Forum': 'bg-orange-500',
   'Journée internationale': 'bg-green-500',
 };
+const isSameDay = (date: string, year: number, month: number, day: number) => {
+  const eventDate = new Date(date);
+
+  return (
+    eventDate.getFullYear() === year &&
+    eventDate.getMonth() === month &&
+    eventDate.getDate() === day
+  );
+};
 
 function AgendaPageContent({
   agendaEvents,
@@ -37,9 +46,37 @@ function AgendaPageContent({
   const routerNavigate = useNavigate();
   const selectedEventId = eventId ?? null;
   const setSelectedEventId = (id: string | null) => routerNavigate(id ? pagePath('agenda-detail', id) : pagePath('agenda'));
+const [currentMonth, setCurrentMonth] = useState(() => {
+  const firstEvent = agendaEvents[0];
 
+  return firstEvent
+    ? new Date(`${firstEvent.dateDebut.slice(0, 10)}T12:00:00`)
+    : new Date();
+});
   const types = Array.from(new Set(agendaEvents.map(e => e.type)));
   const filtered = typeFilter ? agendaEvents.filter(e => e.type === typeFilter) : agendaEvents;
+  const year = currentMonth.getFullYear();
+const month = currentMonth.getMonth();
+
+const firstDay = (new Date(year, month, 1).getDay() + 6) % 7;
+const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+const calendarDays = [
+  ...Array(firstDay).fill(null),
+  ...Array.from({ length: daysInMonth }, (_, i) => i + 1),
+];
+
+const getDayEvents = (day: number) => {
+  const dateKey = [
+    year,
+    String(month + 1).padStart(2, '0'),
+    String(day).padStart(2, '0'),
+  ].join('-');
+
+  return filtered.filter(
+    event => event.dateDebut.slice(0, 10) === dateKey
+  );
+};
 const selectedEvent =
   eventDetail ?? agendaEvents.find(e => e.slug === selectedEventId);
 
@@ -185,7 +222,7 @@ const selectedEvent =
               <span aria-hidden="true" className="mr-1.5">📅</span>Calendrier
             </button>
           </div>
-          <div className="flex gap-2 overflow-x-auto">
+          <div className="hidden sm:flex gap-2 overflow-x-auto">
             <button onClick={() => setTypeFilter('')} className={`px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors ${!typeFilter ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>Tous</button>
             {types.map(t => (
               <button key={t} onClick={() => setTypeFilter(t)} className={`px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors ${typeFilter === t ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>{t}</button>
@@ -245,65 +282,142 @@ const selectedEvent =
             </div>
           )}
 
-          {view === 'calendar' && (
-            <div>
-              <div className="text-center mb-6">
-                <h2 className="text-xl font-bold text-slate-900 font-display">Octobre – Décembre 2026</h2>
-              </div>
-              {/* Calendar grid */}
-              <div className="rounded-xl border border-slate-200 overflow-hidden mb-8">
-                <div className="grid grid-cols-7 bg-slate-50 border-b border-slate-200">
-                  {['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'].map(d => (
-                    <div key={d} className="py-2 text-center text-xs font-semibold text-slate-500">{d}</div>
-                  ))}
-                </div>
-                <div className="grid grid-cols-7">
-                  {/* October 2026: starts on Thursday */}
-                  {[...Array(3)].map((_, i) => <div key={`empty-${i}`} className="h-14 border-r border-b border-slate-100" />)}
-                  {[...Array(31)].map((_, i) => {
-                    const day = i + 1;
-                    const dayEvent = filtered.find(e => e.date.includes(String(day)));
-                    return (
-                      <button
-                        key={day}
-                        onClick={() => dayEvent && setSelectedEventId(dayEvent.slug)}
-                        className={`h-14 border-r border-b border-slate-100 p-1.5 text-left transition-colors ${dayEvent ? 'bg-blue-50 hover:bg-blue-100 cursor-pointer' : 'cursor-default'}`}
-                        disabled={!dayEvent}
-                      >
-                        <div className={`text-xs font-medium ${dayEvent ? 'text-blue-700 font-bold' : 'text-slate-500'}`}>{day}</div>
-                        {dayEvent && (
-                          <div className={`mt-0.5 text-xs px-1 rounded ${typeColors[dayEvent.type] ?? 'bg-slate-100 text-slate-600'} leading-tight line-clamp-1 hidden sm:block`}>
-                            {dayEvent.title.split(' ').slice(0, 2).join(' ')}…
-                          </div>
-                        )}
-                        {dayEvent && (
-                          <div className="w-2 h-2 rounded-full bg-blue-600 mt-0.5 sm:hidden" aria-label="Événement" />
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
+        {view === 'calendar' && (
+  <div>
+    {/* Navigation du calendrier */}
+  <div className="grid grid-cols-[auto_1fr_auto] items-center gap-2 mb-6">
+  <button
+    onClick={() =>
+      setCurrentMonth(new Date(year, month - 1, 1))
+    }
+    className="rounded-lg border border-slate-200 px-2 py-2 sm:px-4 text-xs sm:text-sm hover:bg-slate-50 whitespace-nowrap"
+  >
+    ← Précédent
+  </button>
+
+  <h2 className="text-center text-base sm:text-xl font-bold text-slate-900 font-display capitalize">
+    {currentMonth.toLocaleDateString('fr-FR', {
+      month: 'long',
+      year: 'numeric',
+    })}
+  </h2>
+
+  <button
+    onClick={() =>
+      setCurrentMonth(new Date(year, month + 1, 1))
+    }
+    className="rounded-lg border border-slate-200 px-2 py-2 sm:px-4 text-xs sm:text-sm hover:bg-slate-50 whitespace-nowrap"
+  >
+    Suivant →
+  </button>
+</div>
+
+    {/* Grille du calendrier */}
+    <div className="rounded-xl border border-slate-200 overflow-hidden mb-8">
+      <div className="grid grid-cols-7 bg-slate-50 border-b border-slate-200">
+        {['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'].map(day => (
+          <div
+            key={day}
+            className="py-3 text-center text-xs font-semibold text-slate-500"
+          >
+            {day}
+          </div>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-7">
+        {calendarDays.map((day, index) => {
+          if (day === null) {
+            return (
+              <div
+                key={`empty-${index}`}
+                className="min-h-24 border-r border-b border-slate-100 bg-slate-50/50"
+              />
+            );
+          }
+
+          const dayEvents = getDayEvents(day);
+
+          return (
+            <div
+              key={day}
+              className={`min-h-24 border-r border-b border-slate-100 p-1 sm:p-2 ${
+                dayEvents.length > 0 ? 'bg-blue-50/50' : ''
+              }`}
+            >
+              <div
+                className={`mb-1 text-xs font-semibold ${
+                  dayEvents.length > 0
+                    ? 'text-blue-700'
+                    : 'text-slate-500'
+                }`}
+              >
+                {day}
               </div>
 
-              <div className="space-y-3">
-                <h3 className="font-bold text-slate-900 font-display mb-4">Tous les événements</h3>
-                {filtered.map(event => (
+              <div className="space-y-1">
+                {dayEvents.map(event => (
                   <button
                     key={event.id}
                     onClick={() => setSelectedEventId(event.slug)}
-                    className="group w-full flex gap-4 p-4 rounded-xl border border-slate-200 hover:border-blue-300 hover:shadow-sm transition-all text-left"
+                    title={event.title}
+                    className={`block w-full rounded px-1 py-1 text-left text-[10px] sm:text-xs leading-tight hover:opacity-80 ${
+                      typeColors[event.type] ??
+                      'bg-slate-100 text-slate-700'
+                    }`}
                   >
-                    <div className={`w-1 rounded-full flex-shrink-0 ${typeBarColor[event.type] ?? 'bg-slate-400'}`} aria-hidden="true" />
-                    <div className="flex-1 min-w-0">
-                      <div className="font-semibold text-slate-900 text-sm font-display group-hover:text-blue-600 transition-colors">{event.title}</div>
-                      <div className="text-slate-500 text-xs mt-0.5">{event.date} · {event.time} · {event.location}</div>
-                    </div>
-                    <span className={`self-start px-2.5 py-1 rounded-full text-xs font-medium flex-shrink-0 ${typeColors[event.type] ?? 'bg-slate-100 text-slate-600'}`}>{event.type}</span>
+                    <span className="line-clamp-2">
+                      {event.title}
+                    </span>
                   </button>
                 ))}
               </div>
             </div>
-          )}
+          );
+        })}
+      </div>
+    </div>
+
+    {/* Liste des événements */}
+    <div className="space-y-3">
+      <h3 className="font-bold text-slate-900 font-display mb-4">
+        Tous les événements
+      </h3>
+
+      {filtered.map(event => (
+        <button
+          key={event.id}
+          onClick={() => setSelectedEventId(event.slug)}
+          className="group w-full flex gap-4 p-4 rounded-xl border border-slate-200 hover:border-blue-300 hover:shadow-sm transition-all text-left"
+        >
+          <div
+            className={`w-1 rounded-full flex-shrink-0 ${
+              typeBarColor[event.type] ?? 'bg-slate-400'
+            }`}
+          />
+
+          <div className="flex-1 min-w-0">
+            <div className="font-semibold text-slate-900 text-sm font-display group-hover:text-blue-600">
+              {event.title}
+            </div>
+
+            <div className="text-slate-500 text-xs mt-0.5">
+              {event.date} · {event.time} · {event.location}
+            </div>
+          </div>
+
+          <span
+            className={`self-start px-2.5 py-1 rounded-full text-xs font-medium ${
+              typeColors[event.type] ?? 'bg-slate-100 text-slate-600'
+            }`}
+          >
+            {event.type}
+          </span>
+        </button>
+      ))}
+    </div>
+  </div>
+)}
 
           {filtered.length === 0 && (
             <div className="text-center py-16 text-slate-400">

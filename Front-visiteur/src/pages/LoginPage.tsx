@@ -162,7 +162,7 @@ async function submit(e: FormEvent<HTMLFormElement>) {
 
     console.log('4. Redirection vers A');
 
-    window.location.href = 'http://localhost:5173/admin';
+    window.location.href = 'http://localhost:5174/admin';
 
   } catch (err) {
     console.error('Échec de connexion :', err);
@@ -235,7 +235,7 @@ async function submit(e: FormEvent<HTMLFormElement>) {
           Mot de passe oublié ?
         </Link>
 
-        <Link to="/adherer">
+        <Link to="/adherer/informations">
           Pas encore membre ?
         </Link>
       </div>

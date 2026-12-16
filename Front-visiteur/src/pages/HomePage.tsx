@@ -1,7 +1,21 @@
 import { useNavigation } from '../context/NavigationContext';
 import QueryState from '../components/QueryState';
-import { useDomains, useNews, useOpportunities, useProjects } from '../hooks/queries';
-import type { Domain, NewsItem, Opportunity, Project } from '../types';
+import {
+  useDomains,
+  useNews,
+  useOpportunities,
+  useProjects,
+  useHome,
+  usePartners
+} from '../hooks/queries';
+import type {
+  Domain,
+  NewsItem,
+  Opportunity,
+  Project,
+  ApiHomeData,
+  ApiPartner,
+} from '../types';
 import {
   Newspaper,
   Lightbulb,
@@ -48,36 +62,42 @@ const statusColor = (s: string) =>
 
 // ─── Impact stats (hardcoded per brief) ──────────────────────────────────────
 
-const impactStats = [
-  { value: '+50 000', label: 'Membres', sub: 'personnes représentées' },
-  { value: '45', label: 'Délégations', sub: 'régionales et communales' },
-  { value: '37', label: 'Organisations affiliées', sub: 'un réseau national' },
-  { value: '+3 millions', label: 'Personnes touchées', sub: 'par nos actions' },
-  { value: '+20', label: 'Projets réalisés', sub: 'dans des domaines essentiels' },
-  { value: 'Depuis 2011', label: 'Engagement', sub: 'pour les droits et la dignité' },
-];
-
-const officialAchievements = [
-  { value: '+500', label: 'personnes formées et accompagnées', detail: 'Vers l’auto-emploi et l’autonomie économique.' },
-  { value: '400', label: 'personnes formées en aviculture', detail: 'Dans dix villes de Côte d’Ivoire.' },
-  { value: '+1 000', label: 'fauteuils roulants distribués', detail: 'Pour faciliter les déplacements et l’autonomie.' },
-  { value: '+500', label: 'cannes anglaises et béquilles', detail: 'Distribuées pour améliorer la mobilité.' },
-  { value: '+300', label: 'cannes blanches remises', detail: 'Aux personnes déficientes visuelles.' },
-  { value: '+20', label: 'prothèses et orthèses réalisées', detail: 'Pour répondre à des besoins d’appareillage.' },
-  { value: '+5 000', label: 'prises en charge psychosociales', detail: 'Écoute, orientation, soutien et accompagnement.' },
-  { value: '200 000', label: 'masques distribués', detail: 'Pendant la pandémie de COVID-19.' },
-];
 
 // ─── Component ───────────────────────────────────────────────────────────────
-
-function HomePageContent({ domains, projects, newsItems, opportunities }: { domains: Domain[]; projects: Project[]; newsItems: NewsItem[]; opportunities: Opportunity[] }) {
+function HomePageContent({
+  newsItems,
+  opportunities,
+  home,
+  partners,
+}: {
+  domains: Domain[];
+  projects: Project[];
+  newsItems: NewsItem[];
+  opportunities: Opportunity[];
+  home: ApiHomeData;
+  partners: ApiPartner[];
+}) {
   const { navigate } = useNavigation();
+  const homeDomains = home.domaines;
+  const homeProjects = home.projetsPhares;
+  const homeNews = home.actualites;
+  const homeOpportunities = home.opportunites;
+
+
+  const officialAchievements = home.chiffres.map((item) => ({
+    value: `${item.prefixe ?? ''}${Number(item.valeur).toLocaleString('fr-FR')}${item.unite ? ` ${item.unite}` : ''}`,
+    label: item.libelle,
+    detail: item.description ?? '',
+  }));
+
+
 
   return (
     <>
       {/* ══════════════════════════════════════════
           HERO
       ══════════════════════════════════════════ */}
+
       <section
         className="relative min-h-[88vh] flex items-center bg-slate-900 overflow-hidden"
         aria-label="Présentation CAPH-CI"
@@ -160,9 +180,9 @@ function HomePageContent({ domains, projects, newsItems, opportunities }: { doma
             {[
               { icon: Newspaper, label: 'Dernières actualités', sub: newsItems[0]?.title, page: 'news' as const },
               { icon: Lightbulb, label: 'Opportunités disponibles', sub: `${opportunities.length} offres actives`, page: 'opportunities' as const },
-              { icon: MapPin, label: 'Trouver une délégation', sub: '45 délégations régionales et communales', page: 'delegations' as const },
+              { icon: MapPin, label: 'Trouver une délégation', sub: `${home.delegations} délégations régionales et communales`, page: 'delegations' as const },
               { icon: Building2, label: 'Annuaire des OPH membres', sub: '37 organisations affiliées', page: 'oph' as const },
-              { icon: ClipboardList, label: "Suivre ma demande d'adhésion", sub: 'Accès espace OPH', page: 'adhesion' as const },
+              { icon: ClipboardList, label: "Suivre ma demande d'adhésion", sub: 'Accès espace OPH', page: 'adhesion-track' as const },
             ].map(item => {
               const Icon = item.icon;
 
@@ -210,46 +230,6 @@ function HomePageContent({ domains, projects, newsItems, opportunities }: { doma
           </div>
         </div>
       </section>
-
-      {/* ══════════════════════════════════════════
-          IMPACT STATS
-      ══════════════════════════════════════════ */}
-      <section className="bg-[#F56600]" aria-label="Chiffres clés de la CAPH-CI">
-        <div className="max-w-7xl mx-auto px-6">
-          <div className="grid grid-cols-2 lg:grid-cols-3 divide-x divide-white/15 divide-y">
-            {impactStats.map((s, i) => (
-              <div key={i} className="py-8 px-6 text-center">
-                <div className="text-3xl sm:text-4xl font-bold text-white font-display mb-1">{s.value}</div>
-                <div className="text-blue-100 text-sm font-semibold mb-0.5">{s.label}</div>
-                <div className="text-blue text-xs">{s.sub}</div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="py-20 bg-slate-50" aria-labelledby="achievements-title">
-        <div className="max-w-7xl mx-auto px-6">
-          <div className="max-w-3xl mb-10">
-            <SectionLabel label="Notre impact" />
-            <h2 id="achievements-title" className="text-3xl sm:text-4xl font-bold text-slate-900 font-display mb-4">Des actions concrètes, des vies transformées</h2>
-            <p className="text-slate-600 leading-relaxed">Depuis 2011, les actions de la CAPH-CI facilitent l’accès à la formation, à l’autonomie, à la mobilité et à l’accompagnement psychosocial.</p>
-          </div>
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {officialAchievements.map(item => (
-              <div key={item.label} className="rounded-xl border border-slate-200 bg-white p-5">
-                <div className="text-2xl font-extrabold text-blue-700 font-display">{item.value}</div>
-                <h3 className="font-bold text-slate-900 text-sm mt-1">{item.label}</h3>
-                <p className="text-xs text-slate-500 leading-relaxed mt-3">{item.detail}</p>
-              </div>
-            ))}
-          </div>
-          <div className="mt-8 ">
-            <button onClick={() => navigate('transparency')} className="min-h-11 px-6 py-3 rounded-lg bg-blue-600 text-white font-bold hover:bg-blue-800 transition-colors cursor-pointer">Découvrir notre impact</button>
-          </div>
-        </div>
-      </section>
-
       {/* ══════════════════════════════════════════
           À PROPOS
       ══════════════════════════════════════════ */}
@@ -313,6 +293,51 @@ function HomePageContent({ domains, projects, newsItems, opportunities }: { doma
           </div>
         </div>
       </section>
+      {/* ══════════════════════════════════════════
+          IMPACT STATS
+      ══════════════════════════════════════════ */}
+
+
+      <section className="py-20 bg-slate-50" aria-labelledby="achievements-title">
+        <div className="max-w-7xl mx-auto px-6">
+          <div className="max-w-3xl mb-10">
+            <SectionLabel label="Notre impact" />
+            <h2 id="achievements-title" className="text-3xl sm:text-4xl font-bold text-slate-900 font-display mb-4">
+              Des actions concrètes, des vies transformées
+            </h2>
+            <p className="text-slate-600 leading-relaxed">
+              Depuis 2011, les actions de la CAPH-CI facilitent l’accès à la formation, à l’autonomie, à la mobilité et à l’accompagnement psychosocial.
+            </p>
+          </div>
+
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {officialAchievements.slice(0, 6).map((item) => (
+              <div key={item.label} className="rounded-xl border border-slate-200 bg-white p-5">
+                <div className="text-2xl font-extrabold text-blue-700 font-display">
+                  {item.value}
+                </div>
+                <h3 className="font-bold text-slate-900 text-sm mt-1">
+                  {item.label}
+                </h3>
+                <p className="text-xs text-slate-500 leading-relaxed mt-3">
+                  {item.detail}
+                </p>
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-8">
+            <button
+              onClick={() => navigate('transparency')}
+              className="min-h-11 px-6 py-3 rounded-lg bg-blue-600 text-white font-bold hover:bg-blue-800 transition-colors cursor-pointer"
+            >
+              Découvrir notre impact
+            </button>
+          </div>
+        </div>
+      </section>
+
+
 
       {/* ══════════════════════════════════════════
           DOMAINES D'INTERVENTION (8 cartes)
@@ -331,38 +356,27 @@ function HomePageContent({ domains, projects, newsItems, opportunities }: { doma
 
 
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {domains.map((d, i) => {
-              const Icon = domainIcons[d.id as keyof typeof domainIcons];
+            {homeDomains.map((d, i) => {
+              const Icon = domainIcons[d.slug as keyof typeof domainIcons] ?? Globe;
 
               return (
                 <button
                   key={d.id}
-                  onClick={() => navigate('action-detail', d.id)}
+                  onClick={() => navigate('action-detail', d.slug)}
                   className="group text-left p-5 rounded-xl bg-white border border-[#006B35] hover:border-[#006B35] hover:shadow-lg transition-all cursor-pointer"
                 >
                   <div className="flex items-start justify-between mb-4">
-                    <div
-                      className="w-12 h-12 rounded-xl bg-blue-50 flex items-center justify-center group-hover:bg-blue-100 transition-colors"
-                      aria-hidden="true"
-                    >
-                      <Icon
-                        size={26}
-                        strokeWidth={1.8}
-                        className="text-[#006B35] group-hover:scale-110 transition-transform"
-                      />
-                    </div>
-
                     <span className="text-xs font-bold text-slate-300 font-display">
                       0{i + 1}
                     </span>
                   </div>
 
                   <div className="font-bold text-slate-900 text-sm font-display mb-2 group-hover:text-[#006B35] transition-colors">
-                    {d.title}
+                    {d.titre}
                   </div>
 
                   <p className="text-slate-500 text-xs leading-relaxed line-clamp-2 mb-3">
-                    {d.description}
+                    {d.resume ?? ''}
                   </p>
 
                   <span className="text-[#006B35] text-xs font-semibold flex items-center gap-1">
@@ -480,7 +494,10 @@ function HomePageContent({ domains, projects, newsItems, opportunities }: { doma
       {/* ══════════════════════════════════════════
          PARTENARIATS 
       ══════════════════════════════════════════ */}
-      <PartnersMarquee onExplore={() => navigate("partner")} compact />
+   <PartnersMarquee
+  partners={partners}
+  onExplore={() => navigate('partner')}
+/>
 
 
       {/* ══════════════════════════════════════════
@@ -500,34 +517,67 @@ function HomePageContent({ domains, projects, newsItems, opportunities }: { doma
               </svg>
             </button>
           </div>
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {projects.slice(0, 3).map(p => (
-              <button
-                key={p.id}
-                onClick={() => navigate('project-detail', p.id)}
-                className="group text-left rounded-xl overflow-hidden border border-slate-200 bg-white hover:shadow-lg transition-all hover:-translate-y-0.5 cursor-pointer"
-              >
-                <div className="relative h-44 bg-slate-100 overflow-hidden">
-                  <img src={p.image} alt={p.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
-                  <div className="absolute top-3 left-3">
-                    <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${statusColor(p.status)}`}>{p.status}</span>
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            {homeProjects.slice(0, 4).map(p => {
+              const projectStatus =
+                p.statut === 'EN_COURS' ? 'En cours' : 'Terminé';
+
+              return (
+                <button
+                  key={p.id}
+                  onClick={() => navigate('project-detail', p.slug)}
+                  className="group text-left rounded-xl overflow-hidden border border-slate-200 bg-white hover:shadow-lg transition-all hover:-translate-y-0.5 cursor-pointer"
+                >
+                  <div className="relative h-44 bg-slate-100 overflow-hidden">
+                    <img
+                      src={p.imageUrl || '/placeholder-project.jpg'}
+                      alt={p.titre}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    />
+
+                    <div className="absolute top-3 left-3">
+                      <span
+                        className={`px-2.5 py-1 rounded-full text-xs font-semibold ${statusColor(projectStatus)}`}
+                      >
+                        {projectStatus}
+                      </span>
+                    </div>
                   </div>
-                </div>
-                <div className="p-5">
-                  <div className="flex items-center gap-2 mb-2">
-                    <span className="text-xs text-blue-600 font-medium">{p.domain}</span>
-                    <span className="text-slate-300">·</span>
-                    <span className="text-xs text-slate-500">{p.region}</span>
+
+                  <div className="p-5">
+                    <div className="flex items-center gap-2 mb-2">
+                      <span className="text-xs text-blue-600 font-medium">
+                        {p.domaine?.titre ?? 'Non renseigné'}
+                      </span>
+
+                      <span className="text-slate-300">·</span>
+
+                      <span className="text-xs text-slate-500">
+                        {p.region?.libelle ?? p.zone ?? 'Non renseigné'}
+                      </span>
+                    </div>
+
+                    <h3 className="font-bold text-slate-900 text-sm font-display line-clamp-2 mb-2">
+                      {p.titre}
+                    </h3>
+
+                    <p className="text-slate-500 text-xs leading-relaxed line-clamp-2 mb-4">
+                      {p.resume ?? ''}
+                    </p>
+
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs text-slate-400">
+                        {p.beneficiaires ?? 'Non renseigné'} bénéficiaires
+                      </span>
+
+                      <span className="text-blue-600 text-xs font-semibold group-hover:underline">
+                        Voir le projet →
+                      </span>
+                    </div>
                   </div>
-                  <h3 className="font-bold text-slate-900 text-sm font-display line-clamp-2 mb-2">{p.title}</h3>
-                  <p className="text-slate-500 text-xs leading-relaxed line-clamp-2 mb-4">{p.description}</p>
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs text-slate-400">{p.beneficiaries.toLocaleString('fr-FR')} bénéficiaires</span>
-                    <span className="text-blue-600 text-xs font-semibold group-hover:underline">Voir le projet →</span>
-                  </div>
-                </div>
-              </button>
-            ))}
+                </button>
+              );
+            })}
           </div>
         </div>
       </section>
@@ -547,12 +597,12 @@ function HomePageContent({ domains, projects, newsItems, opportunities }: { doma
               </h2>
 
               <p className="text-blue-100 mb-4 leading-relaxed text-sm">
-                La CAPH-CI dispose de 45 délégations statutaires qui assurent la présence et l'action de l'organisation au plus près des personnes handicapées, sur l'ensemble du territoire.
+                La CAPH-CI dispose de {home.delegations} délégations statutaires qui assurent la présence et l'action de l'organisation au plus près des personnes handicapées, sur l'ensemble du territoire.
               </p>
 
               <div className="flex items-end gap-3 mb-5">
                 <span className="text-5xl font-extrabold text-[#FFD600] font-display">
-                  45
+                  {home.delegations}
                 </span>
                 <span className="text-blue-100 font-semibold pb-2 text-sm">
                   délégations régionales et communales
@@ -579,7 +629,7 @@ function HomePageContent({ domains, projects, newsItems, opportunities }: { doma
           <div className="flex items-end justify-between mb-10">
             <div>
               <SectionLabel label="Actualités" />
-              <h2 className="text-3xl font-bold text-slate-900 font-display">Actualités & événements</h2>
+              <h2 className="text-3xl font-bold text-slate-900 font-display">Actualités </h2>
             </div>
             <button onClick={() => navigate('news')} className="hidden sm:flex items-center gap-1 text-blue-600 text-sm font-semibold hover:underline cursor-pointer">
               Toutes les actualités
@@ -588,24 +638,43 @@ function HomePageContent({ domains, projects, newsItems, opportunities }: { doma
               </svg>
             </button>
           </div>
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {newsItems.slice(0, 3).map(n => (
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            {homeNews.slice(0, 4).map(n => (
               <button
                 key={n.id}
-                onClick={() => navigate('news-detail', n.id)}
+                onClick={() => navigate('news-detail', n.slug)}
                 className="group text-left rounded-xl overflow-hidden border border-slate-200 hover:shadow-md transition-all hover:-translate-y-0.5 cursor-pointer"
               >
                 <div className="h-44 bg-slate-100 overflow-hidden">
-                  <img src={n.image} alt={n.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                  <img
+                    src={n.imageUrl || '/placeholder-news.jpg'}
+                    alt={n.texteAlternatif || n.titre}
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                  />
                 </div>
+
                 <div className="p-5">
                   <div className="flex items-center gap-2 mb-2">
-                    <span className="px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-600 text-xs font-semibold">{n.category}</span>
-                    <span className="text-xs text-slate-400">{n.date}</span>
+                    <span className="px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-600 text-xs font-semibold">
+                      {n.categorie?.libelle ?? 'Actualités'}
+                    </span>
+
+                    <span className="text-xs text-slate-400">
+                      {new Date(n.datePublication).toLocaleDateString('fr-FR')}
+                    </span>
                   </div>
-                  <h3 className="font-bold text-slate-900 text-sm font-display line-clamp-2 mb-2">{n.title}</h3>
-                  <p className="text-slate-500 text-xs line-clamp-2 mb-3">{n.summary}</p>
-                  <span className="text-blue-600 text-xs font-semibold group-hover:underline">Lire l'article →</span>
+
+                  <h3 className="font-bold text-slate-900 text-sm font-display line-clamp-2 mb-2">
+                    {n.titre}
+                  </h3>
+
+                  <p className="text-slate-500 text-xs line-clamp-2 mb-3">
+                    {n.resume ?? ''}
+                  </p>
+
+                  <span className="text-blue-600 text-xs font-semibold group-hover:underline">
+                    Lire l'article →
+                  </span>
                 </div>
               </button>
             ))}
@@ -621,7 +690,7 @@ function HomePageContent({ domains, projects, newsItems, opportunities }: { doma
           <div className="flex items-end justify-between mb-10">
             <div>
               <SectionLabel label="Opportunités" />
-              <h2 className="text-3xl font-bold text-slate-900 font-display">Emplois, Formations &amp; Financements</h2>
+              <h2 className="text-2xl font-bold text-slate-900 font-display">Emplois, Formations &amp; Financements</h2>
             </div>
             <button onClick={() => navigate('opportunities')} className="hidden sm:flex items-center gap-1 text-blue-600 text-sm font-semibold hover:underline cursor-pointer">
               Voir toutes
@@ -631,22 +700,37 @@ function HomePageContent({ domains, projects, newsItems, opportunities }: { doma
             </button>
           </div>
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {opportunities.slice(0, 4).map(o => (
+            {homeOpportunities.slice(0, 4).map(o => (
               <button
                 key={o.id}
-                onClick={() => navigate('opportunity-detail', o.id)}
+                onClick={() => navigate('opportunity-detail', o.slug)}
                 className="group text-left p-5 rounded-xl bg-white border border-slate-200 hover:border-blue-300 hover:shadow-md transition-all cursor-pointer"
               >
                 <div className="flex items-start justify-between gap-2 mb-3">
-                  <span className="px-2.5 py-1 rounded-full bg-blue-100 text-blue-700 text-xs font-semibold">{o.category}</span>
+                  <span className="px-2.5 py-1 rounded-full bg-blue-100 text-blue-700 text-xs font-semibold">
+                    {o.type?.libelle ?? 'Opportunité'}
+                  </span>
                 </div>
-                <h3 className="font-bold text-slate-900 text-sm font-display line-clamp-2 mb-2">{o.title}</h3>
-                <p className="text-slate-500 text-xs mb-3 font-medium">{o.organization}</p>
-                <div className="flex items-center justify-between">
+
+                <h3 className="font-bold text-slate-900 text-sm font-display line-clamp-2 mb-2">
+                  {o.titre}
+                </h3>
+
+                <p className="text-slate-500 text-xs mb-3 font-medium">
+                  {o.organisme}
+                </p>
+
+                <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1 text-xs text-slate-400">
-                    <span aria-hidden="true">📍</span><span>{o.region}</span>
+                    <span aria-hidden="true">📍</span>
+                    <span>{o.region?.libelle ?? 'Non précisée'}</span>
                   </div>
-                  <span className="text-xs text-red-500 font-medium">→ {o.deadline}</span>
+
+                  <span className="text-xs text-red-500 font-medium">
+                    {o.dateLimite
+                      ? `→ ${new Date(o.dateLimite).toLocaleDateString('fr-FR')}`
+                      : 'Sans date limite'}
+                  </span>
                 </div>
               </button>
             ))}
@@ -703,14 +787,43 @@ function HomePageContent({ domains, projects, newsItems, opportunities }: { doma
   );
 }
 
-export default function HomePage(props: Omit<Parameters<typeof HomePageContent>[0], 'domains' | 'projects' | 'newsItems' | 'opportunities'>) {
+export default function HomePage(
+  props: Omit<
+  Parameters<typeof HomePageContent>[0],
+  'domains' | 'projects' | 'newsItems' | 'opportunities' | 'home' | 'partners'
+>
+) {
+  const q_home = useHome();
+
   const q_domains = useDomains();
   const q_projects = useProjects();
   const q_newsItems = useNews();
   const q_opportunities = useOpportunities();
+  const q_partners = usePartners();
+  
+
   return (
-    <QueryState queries={[q_domains, q_projects, q_newsItems, q_opportunities]}>
-      {() => <HomePageContent {...props} domains={q_domains.data!} projects={q_projects.data!} newsItems={q_newsItems.data!} opportunities={q_opportunities.data!} />}
+    <QueryState
+      queries={[
+        q_home,
+        q_domains,
+        q_projects,
+        q_newsItems,
+        q_opportunities,
+        q_partners
+      ]}
+    >
+      {() => (
+       <HomePageContent
+  {...props}
+  home={q_home.data!}
+  domains={q_domains.data!}
+  projects={q_projects.data!}
+  newsItems={q_newsItems.data!}
+  opportunities={q_opportunities.data!}
+  partners={q_partners.data!}
+/>
+      )}
     </QueryState>
   );
 }

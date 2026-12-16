@@ -270,12 +270,11 @@ function NewsPageContent({
               className="w-full rounded-xl border border-slate-300 bg-white py-3 pl-12 pr-4 text-sm outline-none transition focus:border-[#008B3D] focus:ring-2 focus:ring-[#008B3D]/20"
             />
           </div>
-
-          <div
-            className="mt-5 flex gap-2 overflow-x-auto pb-1"
-            role="tablist"
-            aria-label="Catégories d'actualités"
-          >
+<div
+  className="mt-5 hidden sm:flex gap-2 overflow-x-auto pb-1"
+  role="tablist"
+  aria-label="Catégories d'actualités"
+>
             {categories.map(category => (
               <button
                 key={category}

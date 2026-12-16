@@ -7,7 +7,6 @@ import type {
   ApiDomain,
   ApiDomainDetail,
   FormReceipt,
-  HomeData,
   MediaItem,
   NewsItem,
   NewsApiResponse,
@@ -15,23 +14,28 @@ import type {
   OPH,
   Opportunity,
   Paginated,
+PaginatedNews,
+
   Project,
   Resource,
   SiteSettings,
   Testimonial,
+  ApiImpactStory,
   PartnershipStatus,
   SessionResponse,
-  MembershipRequirements,
-  MembershipCategory,
   MembershipRequestView,
   SuiviDossier,
-  DirectoryFilters,
-  PublicOrganization,
+  OphPublique,
   ApiConsultingExpertise,
   ApiDelegation,
   Delegation,
-  PiecesAdhesion
-  
+  PiecesAdhesion,
+  ApiIndicator,
+  Indicator,
+  ApiSiteInfo,
+  ApiHomeData,
+  ApiPartner
+
 } from '../types/index';
 import { mapDelegations } from '../utils/delegationMapper';
 import { mapDomains } from '../utils/domainMapper';
@@ -40,6 +44,31 @@ import type {
 } from '../schemas/forms';
 
 export type ListParams = { page?: number; pageSize?: number; q?: string };
+
+const mapImpactStory = (item: ApiImpactStory): Testimonial => ({
+  id: String(item.id),
+  author: item.nomTemoin,
+  role: item.fonctionTemoin,
+  quote: item.recit,
+  photoUrl: item.photoUrl,
+  texteAlternatif: item.texteAlternatif,
+  projectTitle: item.projet?.titre ?? null,
+});
+const mapIndicator = (item: ApiIndicator): Indicator => ({
+  id: String(item.id),
+  code: item.code,
+  label: item.libelle,
+  value: item.valeur,
+  prefix: item.prefixe ?? '',
+  unit: item.unite ?? '',
+  description: item.description ?? '',
+  icon: item.icone ?? '',
+  color: item.couleur ?? '',
+  history: item.historique.map((entry) => ({
+    period: entry.periode,
+    value: entry.valeur,
+  })),
+});
 
 const mapNewsItem = (item: ApiNewsItem): NewsItem => ({
   id: String(item.id),
@@ -54,26 +83,26 @@ const mapNewsItem = (item: ApiNewsItem): NewsItem => ({
   misEnAvant: item.misEnAvant,
   domaine: item.domaine
     ? {
-        id: item.domaine.id,
-        slug: item.domaine.slug,
-        title: item.domaine.titre,
-        icon: item.domaine.icone,
-      }
+      id: item.domaine.id,
+      slug: item.domaine.slug,
+      title: item.domaine.titre,
+      icon: item.domaine.icone,
+    }
     : null,
   projet: item.projet
     ? {
-        id: item.projet.id,
-        slug: item.projet.slug,
-        title: item.projet.titre,
-      }
+      id: item.projet.id,
+      slug: item.projet.slug,
+      title: item.projet.titre,
+    }
     : null,
-    organisation: item.adherent
-  ? {
+  organisation: item.adherent
+    ? {
       denomination: item.adherent.denomination,
       sigle: item.adherent.sigle,
       logoUrl: item.adherent.logoUrl,
     }
-  : null,
+    : null,
 
 });
 
@@ -82,46 +111,65 @@ const mapAgendaEvent = (event: ApiAgendaEvent): AgendaEvent => ({
   slug: event.slug,
   title: event.titre,
   type: event.type?.libelle ?? 'Événement',
-date: new Date(event.dateDebut).toLocaleDateString('fr-FR', {
-  day: '2-digit',
-  month: 'long',
-  year: 'numeric',
-}),  time: event.journeeEntiere
+
+  // On conserve les dates originales de l'API
+  dateDebut: event.dateDebut,
+  dateFin: event.dateFin,
+
+  date: new Date(event.dateDebut).toLocaleDateString('fr-FR', {
+    day: '2-digit',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'Africa/Abidjan',
+  }),
+
+  time: event.journeeEntiere
     ? 'Toute la journée'
     : `${new Date(event.dateDebut).toLocaleTimeString('fr-FR', {
       hour: '2-digit',
       minute: '2-digit',
+      timeZone: 'Africa/Abidjan',
     })} - ${new Date(event.dateFin).toLocaleTimeString('fr-FR', {
       hour: '2-digit',
       minute: '2-digit',
+      timeZone: 'Africa/Abidjan',
     })}`,
+
   location: event.lieu ?? 'Lieu à préciser',
   description: event.description ?? '',
   image: '',
 });
+
 export const api = {
   settings: () => apiGet<SiteSettings>('/settings'),
-  home: () => apiGet<HomeData>('/home'),
 
-domains: async (): Promise<Domain[]> => {
-  const response = await apiFetch<ApiDomain[]>('/public/domains', {
-    method: 'GET',
-    auth: false,
-  });
 
-  return mapDomains(response);
-},
-
-domain: async (slug: string): Promise<ApiDomainDetail> => {
-  return apiFetch<ApiDomainDetail>(
-    `/public/domains/${encodeURIComponent(slug)}`,
-    {
+  home: () =>
+    apiFetch<ApiHomeData>('/public/home', {
       method: 'GET',
       auth: false,
-    },
-  );
-},  projects: (params?: ListParams) => apiGet<Paginated<Project>>('/projects', params),
+    }),
+
+  domains: async (): Promise<Domain[]> => {
+    const response = await apiFetch<ApiDomain[]>('/public/domains', {
+      method: 'GET',
+      auth: false,
+    });
+
+    return mapDomains(response);
+  },
+
+  domain: async (slug: string): Promise<ApiDomainDetail> => {
+    return apiFetch<ApiDomainDetail>(
+      `/public/domains/${encodeURIComponent(slug)}`,
+      {
+        method: 'GET',
+        auth: false,
+      },
+    );
+  }, projects: (params?: ListParams) => apiGet<Paginated<Project>>('/projects', params),
   project: (id: string) => apiGet<Project>(`/projects/${id}`),
+  
   news: async (params?: ListParams) => {
     const response = await apiGet<NewsApiResponse>('/public/news', {
       page: params?.page,
@@ -129,13 +177,13 @@ domain: async (slug: string): Promise<ApiDomainDetail> => {
       q: params?.q,
     });
 
-    return {
-      items: response.items.map(mapNewsItem),
-      total: response.meta.total,
-      page: response.meta.page,
-      pageSize: response.meta.limit,
-      totalPages: response.meta.totalPages,
-    } satisfies Paginated<NewsItem>;
+return {
+  items: response.items.map(mapNewsItem),
+  total: response.meta.total,
+  page: response.meta.page,
+  pageSize: response.meta.limit,
+  totalPages: response.meta.totalPages,
+} satisfies PaginatedNews<NewsItem>;
   },
   newsItem: async (slug: string) => {
     const item = await apiGet<ApiNewsItem>(
@@ -151,18 +199,18 @@ domain: async (slug: string): Promise<ApiDomainDetail> => {
     });
 
     return events.map(mapAgendaEvent);
-  }, 
- agendaEvent: async (slug: string) => {
-  const event = await apiFetch<ApiAgendaEvent>(
-    `/public/events/${encodeURIComponent(slug)}`,
-    {
-      method: 'GET',
-      auth: false,
-    }
-  );
+  },
+  agendaEvent: async (slug: string) => {
+    const event = await apiFetch<ApiAgendaEvent>(
+      `/public/events/${encodeURIComponent(slug)}`,
+      {
+        method: 'GET',
+        auth: false,
+      }
+    );
 
-  return mapAgendaEvent(event);
-},
+    return mapAgendaEvent(event);
+  },
 
   delegations: async (): Promise<Delegation[]> => {
     const response = await apiFetch<ApiDelegation[]>('/public/delegations', {
@@ -185,6 +233,7 @@ domain: async (slug: string): Promise<ApiDomainDetail> => {
     return mapDelegations([response])[0];
   },
 
+
   opportunities: () => apiGet<Opportunity[]>('/opportunities'),
   opportunity: (id: string) => apiGet<Opportunity>(`/opportunities/${id}`),
   organizations: () => apiGet<OPH[]>('/organizations'),
@@ -192,9 +241,30 @@ domain: async (slug: string): Promise<ApiDomainDetail> => {
   media: () => apiGet<MediaItem[]>('/media'),
   resources: () => apiGet<Resource[]>('/resources'),
   resource: (id: string) => apiGet<Resource>(`/resources/${id}`),
-  testimonials: () => apiGet<Testimonial[]>('/testimonials'),
-  trackPartnership: (reference: string) => apiGet<PartnershipStatus>(`/forms/partnership/status/${encodeURIComponent(reference)}`),
 
+  testimonials: async (): Promise<Testimonial[]> => {
+    const response = await apiFetch<ApiImpactStory[]>('/public/impact-stories', {
+      method: 'GET',
+      auth: false,
+    });
+
+    return response.map(mapImpactStory);
+  },
+  partnershipRequests: (data: {
+    organisation: string;
+    responsable: string;
+    fonction: string;
+    telephone: string;
+    email: string;
+    domainePartenariat: string;
+    typeCollaboration: string;
+    message: string;
+  }) =>
+    apiFetch('/public/partnership-requests', {
+      method: 'POST',
+      auth: false,
+      body: data,
+    }),
   submitContact: (v: ContactValues) => apiPost<FormReceipt>('/forms/contact', v),
   submitMembership: (v: MembershipValues) => apiPost<FormReceipt>('/forms/membership', v),
   submitPartnership: (v: PartnershipValues) => apiPost<FormReceipt>('/forms/partnership', v),
@@ -213,22 +283,22 @@ domain: async (slug: string): Promise<ApiDomainDetail> => {
       method: 'POST',
       auth: false,
     }),
- 
 
-// Ajouter une pièce jointe
-uploadAttachment: (id: string, formData: FormData) =>
-  apiFetch<void>(`/public/attachments/${id}`, {
-    method: 'POST',
-    auth: false,
-    body: formData,
-  }),
 
-// Supprimer une pièce jointe
-removeAttachment: (id: string, attachmentId: string | number) =>
-  apiFetch<void>(`/public/attachments/${id}/${attachmentId}`, {
-    method: 'DELETE',
-    auth: false,
-  }),
+  // Ajouter une pièce jointe
+  uploadAttachment: (id: string, formData: FormData) =>
+    apiFetch<void>(`/public/attachments/${id}`, {
+      method: 'POST',
+      auth: false,
+      body: formData,
+    }),
+
+  // Supprimer une pièce jointe
+  removeAttachment: (id: string, attachmentId: string | number) =>
+    apiFetch<void>(`/public/attachments/${id}/${attachmentId}`, {
+      method: 'DELETE',
+      auth: false,
+    }),
 
 
 
@@ -251,50 +321,50 @@ removeAttachment: (id: string, attachmentId: string | number) =>
       body: data,
     }),
   // Suivi d'une demande d'adhésion
-trackMembershipRequest: (data: {
-  numeroDossier: string;
-  email: string;
-}) =>
-  apiFetch<SuiviDossier>('/public/membership-requests/track', {
-    method: 'POST',
-    auth: false,
-    body: data,
-  }),
-
-// Envoyer un complément à une demande d'adhésion
-submitMembershipComplement: (data: {
-  numeroDossier: string;
-  email: string;
-  message?: string;
-  fichiers: File[];
-}) => {
-  const body = new FormData();
-
-  body.append('numeroDossier', data.numeroDossier);
-  body.append('email', data.email);
-
-  if (data.message) {
-    body.append('message', data.message);
-  }
-
-  body.append(
-    'typesPieces',
-    JSON.stringify(data.fichiers.map(() => 'Complément')),
-  );
-
-  data.fichiers.forEach((fichier) => {
-    body.append('pieces', fichier);
-  });
-
-  return apiFetch<SuiviDossier>(
-    '/public/membership-requests/complement',
-    {
+  trackMembershipRequest: (data: {
+    numeroDossier: string;
+    email: string;
+  }) =>
+    apiFetch<SuiviDossier>('/public/membership-requests/track', {
       method: 'POST',
       auth: false,
-      body,
-    },
-  );
-},
+      body: data,
+    }),
+
+  // Envoyer un complément à une demande d'adhésion
+  submitMembershipComplement: (data: {
+    numeroDossier: string;
+    email: string;
+    message?: string;
+    fichiers: File[];
+  }) => {
+    const body = new FormData();
+
+    body.append('numeroDossier', data.numeroDossier);
+    body.append('email', data.email);
+
+    if (data.message) {
+      body.append('message', data.message);
+    }
+
+    body.append(
+      'typesPieces',
+      JSON.stringify(data.fichiers.map(() => 'Complément')),
+    );
+
+    data.fichiers.forEach((fichier) => {
+      body.append('pieces', fichier);
+    });
+
+    return apiFetch<SuiviDossier>(
+      '/public/membership-requests/complement',
+      {
+        method: 'POST',
+        auth: false,
+        body,
+      },
+    );
+  },
   // Créer une nouvelle demande d'adhésion
   createMembershipRequest: (data: {
     categoryCode: string;
@@ -339,53 +409,60 @@ submitMembershipComplement: (data: {
       }
     ),
 
-  // Annuaire public des organisations
-  directoryFilters: () =>
-    apiFetch<DirectoryFilters>('/annuaire/filters', {
-      auth: false,
-    }),
-
+  // Annuaire public des organisations (OPH)
   directoryOrganizations: (params?: {
-    q?: string;
-    regionId?: string;
-    domainId?: string;
-    typeHandicapId?: string;
-    page?: number;
-    limit?: number;
-  }) =>
-    apiFetch<{
-      data: PublicOrganization[];
-      meta: {
-        page: number;
-        limit: number;
-        total: number;
-        totalPages: number;
-      };
-    }>('/annuaire/organizations', {
-      auth: false,
-      params,
-    }),
+  q?: string;
+  regionId?: string;
+  typeHandicapId?: string;
+  delegationId?: string;
+  page?: number;
+  limit?: number;
+}) =>
+  apiFetch<Paginated<OphPublique>>('/public/oph', {
+    auth: false,
+    params,
+  }),
 
   directoryOrganization: (id: string) =>
-    apiFetch<PublicOrganization>(`/annuaire/organizations/${id}`, {
+    apiFetch<OphPublique>(`/public/oph/${id}`, {
       auth: false,
     }),
-consulting: async () => {
-  const response = await apiFetch<{
-    expertises: ApiConsultingExpertise[];
-  }>('/public/consulting', {
-    method: 'GET',
-    auth: false,
-  });
-
-  return response.expertises;
-},
-// Récupérer les pièces justificatives des demandes d'adhésion
-membershipPieces: () =>
-  apiFetch<PiecesAdhesion>(
-    '/public/membership-requests/requirements',
-    {
+  consulting: async () => {
+    const response = await apiFetch<{
+      expertises: ApiConsultingExpertise[];
+    }>('/public/consulting', {
+      method: 'GET',
       auth: false,
-    },
-  ),
+    });
+
+    return response.expertises;
+  },
+  // Récupérer les pièces justificatives des demandes d'adhésion
+  membershipPieces: () =>
+    apiFetch<PiecesAdhesion>(
+      '/public/membership-requests/requirements',
+      {
+        auth: false,
+      },
+    ),
+  indicators: async (): Promise<Indicator[]> => {
+    const response = await apiFetch<ApiIndicator[]>('/public/indicators', {
+      method: 'GET',
+      auth: false,
+    });
+
+    return response.map(mapIndicator);
+  },
+  siteInfo: () =>
+    apiFetch<ApiSiteInfo>('/public/site', {
+      method: 'GET',
+      auth: false,
+    }),
+  // Récupérer les partenaires publics
+  partners: () =>
+    apiFetch<ApiPartner[]>('/public/partners', {
+      method: 'GET',
+      auth: false,
+    }),
 };
+

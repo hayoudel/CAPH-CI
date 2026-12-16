@@ -21,13 +21,13 @@ export default function PageHero({ title, subtitle, breadcrumbs, compact, childr
           <nav aria-label="Fil d'Ariane" className="mb-2">
             <ol className="flex items-center gap-2 text-sm text-slate-700 flex-wrap">
               <li>
-                <button onClick={() => navigate('home')} className="hover:text-blue-100 transition-colors">Accueil</button>
+                <button onClick={() => navigate('home')} className="hover:text-blue-100 transition-colors cursor-pointer" >Accueil</button>
               </li>
               {breadcrumbs.map((crumb, i) => (
                 <li key={i} className="flex items-center gap-2">
                   <span aria-hidden="true">/</span>
                   {crumb.page ? (
-                    <button onClick={() => navigate(crumb.page as any)} className="hover:text-blue-400 transition-colors">{crumb.label}</button>
+                    <button onClick={() => navigate(crumb.page as any)} className="hover:text-blue-100 transition-colors cursor-pointer">{crumb.label}</button>
                   ) : (
                     <span className="text-white" aria-current="page">{crumb.label}</span>
                   )}

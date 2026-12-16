@@ -242,6 +242,30 @@ export type Opportunity = {
   deadline: string;
   summary: string;
 };
+export interface ApiOpportunity {
+  id: number;
+  titre: string;
+  slug: string;
+  typeId: number;
+  secteurId: number | null;
+  regionId: number | null;
+  organisme: string;
+  dateLimite: string | null;
+  description: string;
+  lienCandidature: string | null;
+  contactEmail: string | null;
+  reserveeMembres: boolean;
+  statut: string;
+  datePublication: string | null;
+  adherentId: number | null;
+  soumisParId: number | null;
+  statutValidation: string;
+  valideeParId: number | null;
+  valideeLe: string | null;
+  motifRefus: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
 
 export type OPH = {
   /** Donnée provisoire : affichée avec le bandeau « Prototype — à valider ». */
@@ -293,6 +317,8 @@ export type AgendaEvent = {
   title: string;
   type: string;
   date: string;
+  dateDebut: string;
+  dateFin: string;
   time: string;
   location: string;
   description: string;
@@ -336,17 +362,104 @@ export type SiteSettings = {
   hasPublicBankDetails: false;
 };
 
-export type HomeData = { stats: Stat[] };
+export interface ApiHomeProject {
+  id: number;
+  slug: string;
+  titre: string;
+  resume: string | null;
+  imageUrl: string | null;
+  zone: string | null;
+  dateDebut: string;
+  dateFin: string | null;
+  statut: string;
+  misEnAvant: boolean;
+  beneficiaires: string | null;
+  domaine: {
+    id: number;
+    slug: string;
+    titre: string;
+    icone: string;
+  } | null;
+  region: {
+    id: number;
+    libelle: string;
+  } | null;
+}
+
+export interface ApiHomeOpportunity {
+  id: number;
+  slug: string;
+  titre: string;
+  organisme: string;
+  dateLimite: string | null;
+  datePublication: string;
+  type: {
+    id: number;
+    libelle: string;
+  };
+  secteur: {
+    id: number;
+    libelle: string;
+  } | null;
+  region: {
+    id: number;
+    libelle: string;
+  } | null;
+}
+
+export interface ApiHomePartner {
+  id: number;
+  nom: string;
+  sigle: string;
+  logoUrl: string | null;
+  siteWeb: string | null;
+  pays: string;
+  type: {
+    id: number;
+    libelle: string;
+  };
+}
+
+export interface ApiHomeData {
+  site: ApiSiteInfo;
+  chiffres: ApiIndicator[];
+  domaines: ApiDomain[];
+  projetsPhares: ApiHomeProject[];
+  actualites: ApiNewsItem[];
+  opportunites: ApiHomeOpportunity[];
+  delegations: number;
+  partenaires: ApiHomePartner[];
+  histoires: ApiImpactStory[];
+  cabinet: {
+    expertises: ApiConsultingExpertise[];
+  };
+}
 
 export type Testimonial = {
   id: string;
   author: string;
   role: string;
   quote: string;
+  photoUrl?: string | null;
+  texteAlternatif?: string | null;
+  projectTitle?: string | null;
   isProvisional?: boolean;
 };
+export type ApiImpactStory = {
+  id: number;
+  titre: string;
+  nomTemoin: string;
+  fonctionTemoin: string;
+  recit: string;
+  photoUrl: string | null;
+  texteAlternatif: string | null;
+  projet: {
+    slug: string;
+    titre: string;
+  } | null;
+};
 
-export type Paginated<T> = { items: T[]; total: number; page: number; pageSize: number; totalPages: number };
+
 
 export type FormKind = 'contact' | 'membership' | 'partnership' | 'quote-request' | 'funding-interest' | 'donation-interest';
 
@@ -553,27 +666,47 @@ export interface TrackResult {
   } | null;
 }
 
-export interface DirectoryFilters {
-  regions: { id: string; name: string }[];
-  domains: RefItem[];
-  typesHandicap: RefItem[];
+export interface Option {
+  id: number;
+  libelle: string;
 }
 
-export interface PublicOrganization {
-  id: string;
-  name: string;
-  acronym: string | null;
-  region: { id: string; name: string } | null;
-  commune: string | null;
-  interventionZone: string | null;
-  domains: RefItem[];
-  typesHandicap: RefItem[];
-  contact: {
-    email: string | null;
-    phone: string | null;
-    website: string | null;
-    postalAddress: string | null;
+export interface OphPublique {
+  id: number;
+  denomination: string | null;
+  sigle: string | null;
+  logoUrl: string | null;
+  ville: string | null;
+  description: string | null;
+  domaineZoneIntervention: string | null;
+  membreHonoraire: boolean;
+  dateAdhesion: string;
+  region: Option | null;
+  delegationsOph: {
+    id: number;
+    nom: string;
+  }[];
+  typesHandicap: Option[];
+  telephone: string | null;
+  email: string | null;
+  adresse: string | null;
+}
+
+export interface Paginated<T> {
+  items: T[];
+  meta: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
   };
+}
+export interface PaginatedNews<T> {
+  items: T[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
 }
 export interface ApiConsultingExpertise {
   id: number;
@@ -650,3 +783,60 @@ export interface SuiviDossier {
   createdAt: string;
   updatedAt: string;
 }
+export type ApiIndicator = {
+  id: number;
+  code: string;
+  libelle: string;
+  valeur: number;
+  prefixe: string | null;
+  unite: string | null;
+  description: string | null;
+  icone: string | null;
+  couleur: string | null;
+  historique: {
+    periode: string;
+    valeur: number;
+  }[];
+};
+
+export type Indicator = {
+  id: string;
+  code: string;
+  label: string;
+  value: number;
+  prefix: string;
+  unit: string;
+  description: string;
+  icon: string;
+  color: string;
+  history: {
+    period: string;
+    value: number;
+  }[];
+};
+export type ApiSiteInfo = {
+  nom: string;
+  sigle: string;
+  slogan: string;
+  email: string;
+  telephone: string | null;
+  adresse: string;
+  whatsapp: string | null;
+  facebook: string | null;
+  twitter: string | null;
+  linkedin: string | null;
+  youtube: string | null;
+  logoUrl: string | null;
+};
+export type ApiPartner = {
+  id: number;
+  nom: string;
+  sigle: string;
+  logoUrl: string | null;
+  siteWeb: string | null;
+  pays: string;
+  type: {
+    id: number;
+    libelle: string;
+  };
+};

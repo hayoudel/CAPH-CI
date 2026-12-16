@@ -13,7 +13,7 @@ import TransparencyPage from './pages/TransparencyPage';
 import DelegationsPage from './pages/DelegationsPage';
 import NewsPage from './pages/NewsPage';
 import OpportunitiesPage from './pages/OpportunitiesPage';
-import OPHPage from './pages/OPHPage';
+
 import ResourcesPage from './pages/ResourcesPage';
 import MediaPage from './pages/MediaPage';
 import CabinetPage from './pages/CabinetPage';
@@ -114,8 +114,8 @@ export function AppRoutes() {
         <Route path={p['agenda-detail']} element={<AgendaPage />} />
         <Route path={p.opportunities} element={<OpportunitiesPage />} />
         <Route path={p['opportunity-detail']} element={<OpportunitiesPage detail />} />
-        <Route path={p.oph} element={<OPHPage />} />
-        <Route path={p['oph-detail']} element={<OPHPage detail />} />
+        <Route path="/oph" element={<DirectoryPage />} />
+        <Route path={p['oph-detail']} element={<DirectoryDetailPage />} />
         <Route path={p.media} element={<MediaPage />} />
         <Route path={p.resources} element={<ResourcesPage />} />
         <Route path={p['resource-detail']} element={<ResourcesPage detail />} />
@@ -126,8 +126,7 @@ export function AppRoutes() {
         <Route path="/adherer/informations" element={<AdhesionInfoPage />} />
         <Route path={p['adhesion-form']} element={<WizardPage />} />
         <Route path={p['adhesion-track']} element={<TrackPage />} />
-        <Route path="/annuaire" element={<DirectoryPage />} />
-<Route path="/annuaire/:id" element={<DirectoryDetailPage />} />
+
         <Route path={p.partner} element={<PartnerPage />} />
         <Route path={p.partnerPage} element={<PartnerPage />} />
         <Route path={p['partner-confirm']} element={<PartnerPage confirmed />} />

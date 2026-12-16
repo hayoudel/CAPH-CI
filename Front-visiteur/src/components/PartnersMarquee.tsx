@@ -1,6 +1,8 @@
-import { partners } from "../mocks/data/partners"
+import type { ApiPartner } from "../types"
+
 
 type PartnersMarqueeProps = {
+  partners: ApiPartner[]
   onExplore?: () => void
   compact?: boolean
 }
@@ -23,10 +25,13 @@ function PartnerLogo({
 }
 
 export default function PartnersMarquee({
+  partners,
   onExplore,
   compact = false,
 }: PartnersMarqueeProps) {
-  const repeatedPartners = [...partners, ...partners]
+
+const safePartners = Array.isArray(partners) ? partners : []
+const repeatedPartners = [...safePartners, ...safePartners]
 
   return (
     <section
@@ -79,25 +84,39 @@ export default function PartnersMarquee({
         <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-16 bg-gradient-to-l from-white to-transparent sm:w-32" />
         <div className="partner-marquee-track gap-4 px-2">
           {repeatedPartners.map((partner, index) => (
-            <div
-              key={`${partner.id}-${index}`}
-              className="flex w-72 flex-shrink-0 items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
-              aria-hidden={index >= partners.length ? true : undefined}
-            >
-              <PartnerLogo initials={partner.initials} name={partner.name} />
-              <div className="min-w-0">
-                <p className="font-bold text-slate-900 font-display">
-                  {partner.name}
-                </p>
-                <p className="mt-1 text-xs font-semibold text-blue-600">
-                  {partner.category}
-                </p>
-                <span className="mt-2 inline-flex rounded-full bg-slate-100 px-2 py-1 text-[0.65rem] font-bold uppercase tracking-wide text-slate-500">
-                  Logo à intégrer
-                </span>
-              </div>
-            </div>
-          ))}
+  <div
+    key={`${partner.id}-${index}`}
+    className="flex w-72 flex-shrink-0 items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+    aria-hidden={index >= safePartners.length ? true : undefined}
+  >
+    {partner.logoUrl ? (
+      <img
+        src={partner.logoUrl}
+        alt={`Logo ${partner.nom}`}
+        className="h-16 w-16 flex-shrink-0 rounded-2xl border border-slate-200 bg-white object-contain p-2"
+      />
+    ) : (
+      <PartnerLogo
+        initials={partner.sigle}
+        name={partner.nom}
+      />
+    )}
+
+    <div className="min-w-0">
+      <p className="font-bold text-slate-900 font-display">
+        {partner.nom}
+      </p>
+
+      <p className="mt-1 text-xs font-semibold text-blue-600">
+        {partner.type.libelle}
+      </p>
+
+      <p className="mt-2 text-xs text-slate-500">
+        {partner.pays}
+      </p>
+    </div>
+  </div>
+))}
         </div>
       </div>
 
