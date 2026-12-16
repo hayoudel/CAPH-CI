@@ -128,6 +128,38 @@ export const handlers = [
   ...list('organizations', data.organizations),
   http.get(`${BASE}/media`, async () => { await delay(LATENCY); return HttpResponse.json(data.media); }),
   ...list('resources', data.resources),
+  // Routes publiques réelles consommées par le site ; les fixtures restent au format du site.
+  http.get(`${BASE}/public/events`, async () => { await delay(LATENCY); return HttpResponse.json(data.agenda); }),
+  http.get(`${BASE}/public/events/:id`, async ({ params }) => {
+    await delay(LATENCY);
+    const item = data.agenda.find(e => e.id === params.id);
+    return item ? HttpResponse.json(item) : notFound('Événement');
+  }),
+  http.get(`${BASE}/public/projects`, async ({ request }) => {
+    await delay(LATENCY);
+    return HttpResponse.json(paginate(data.projects, new URL(request.url), ['title', 'description', 'region', 'domain']));
+  }),
+  http.get(`${BASE}/public/projects/:id`, async ({ params }) => {
+    await delay(LATENCY);
+    const item = data.projects.find(p => p.id === params.id);
+    return item ? HttpResponse.json(item) : notFound('Projet');
+  }),
+  http.get(`${BASE}/public/opportunities`, async ({ request }) => {
+    await delay(LATENCY);
+    return HttpResponse.json(paginate(data.opportunities, new URL(request.url), ['title', 'summary', 'organization']));
+  }),
+  http.get(`${BASE}/public/opportunities/:id`, async ({ params }) => {
+    await delay(LATENCY);
+    const item = data.opportunities.find(o => o.id === params.id);
+    return item ? HttpResponse.json(item) : notFound('Opportunité');
+  }),
+  http.get(`${BASE}/public/partners`, async () => { await delay(LATENCY); return HttpResponse.json([]); }),
+  http.post(`${BASE}/public/partnership-requests`, async ({ request }) => {
+    await delay(LATENCY);
+    const result = partnershipSchema.safeParse(await request.json().catch(() => null));
+    if (!result.success) return HttpResponse.json({ message: 'Les informations transmises sont invalides.', errors: result.error.flatten() }, { status: 422 });
+    return HttpResponse.json(receipt('partnership'), { status: 201 });
+  }),
   // Aucun témoignage réel n'est disponible : la liste reste vide (jamais de témoignage inventé).
   http.get(`${BASE}/testimonials`, async () => { await delay(LATENCY); return HttpResponse.json([]); }),
 http.get(`${BASE}/forms/partnership/status/:reference`, async ({ params }) => {

@@ -61,7 +61,7 @@ export type Opportunite = Validation & {
 
 export type Evenement = Validation & {
     id: number; titre: string; slug: string; type: OptionRef; typeId: number; dateDebut: string; dateFin: string | null; journeeEntiere: boolean;
-    lieu: string | null; description: string | null; delegation: { id: number; nom: string } | null; delegationId: number | null;
+    lieu: string | null; description: string | null; imageUrl: string | null; delegation: { id: number; nom: string } | null; delegationId: number | null;
     inscriptionOuverte: boolean; placesMax: number | null; statut: StatutPublication; validePar: Personne | null;
     _count?: { inscriptions: number }; createdAt: string;
 };
@@ -122,8 +122,8 @@ export type Delegation = {
 };
 
 export type Partenaire = {
-    id: number; nom: string; sigle: string | null; type: OptionRef; typeId: number; pays: string | null; logoUrl: string | null;
-    siteWeb: string | null; description: string | null; visibleAccueil: boolean; actif: boolean; ordre: number; _count: { projets: number };
+    id: number; nom: string; sigle: string | null; type: OptionRef | null; typeId: number | null; pays: string | null; logoUrl: string | null;
+    siteWeb: string | null; description: string | null; dateDebut: string | null; dateFin: string | null; visibleAccueil: boolean; actif: boolean; ordre: number; _count: { projets: number };
 };
 
 export type Visibilite = "PUBLIC" | "MEMBRES" | "INTERNE";

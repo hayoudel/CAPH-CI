@@ -500,7 +500,7 @@ export default function DonatePage({ confirmed }: Props) {
                   aria-busy={mutation.isPending}
                   className="flex-1 py-3.5 bg-blue-600 text-white rounded-xl font-semibold hover:bg-blue-700 transition-colors disabled:opacity-40"
                 >
-                  {mutation.isPending ? 'Envoi en cours…' : 'Confirmer '}
+                  {mutation.isPending ? 'Envoi en cours…' : 'Terminer la simulation'}
                 </button>
               </div>
               <div className="mt-4"><ApiErrorAlert message={mutation.error?.message} /></div>

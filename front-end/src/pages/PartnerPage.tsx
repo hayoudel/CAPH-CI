@@ -22,8 +22,8 @@ export default function PartnerPage({ confirmed }: Props) {
   const [step, setStep] = useState<'form' | 'confirm'>(confirmed ? 'confirm' : 'form');
   useEffect(() => { setStep(confirmed ? 'confirm' : 'form'); }, [confirmed]);
   const { register, handleSubmit, formState: { errors, submitCount } } = useZodForm(partnershipSchema, {
-    organisation: '', responsable: '', fonction: '', telephone: '', email: '',
-    typeOrg: '', domaine: '', collaboration: '', message: '',
+    organisation: '', typeOrganisation: '', responsable: '', fonction: '', telephone: '', email: '',
+    siteWeb: '', domainePartenariat: '', typeCollaboration: '', message: '',
   });
   const mutation = useMutation({
     mutationFn: api.submitPartnership,
@@ -90,26 +90,33 @@ export default function PartnerPage({ confirmed }: Props) {
 
           <div className="grid sm:grid-cols-2 gap-4">
             <div>
-              <label htmlFor="typeOrg" className="block text-sm font-medium text-slate-700 mb-1">Type d'organisation *</label>
-              <select {...register('typeOrg')} {...a11y(errors, 'typeOrg', 'typeOrg')} className="w-full px-3 py-2.5 rounded-lg border border-slate-300 text-sm focus:border-blue-500 outline-none bg-white">
+              <label htmlFor="typeOrganisation" className="block text-sm font-medium text-slate-700 mb-1">Type d'organisation *</label>
+              <select {...register('typeOrganisation')} {...a11y(errors, 'typeOrganisation', 'typeOrganisation')} className="w-full px-3 py-2.5 rounded-lg border border-slate-300 text-sm focus:border-blue-500 outline-none bg-white">
                 <option value="">Choisir...</option>
                 {['Entreprise privée', 'Administration publique', 'Collectivité territoriale', 'ONG', 'Fondation', 'Organisation internationale', 'Autre'].map(t => <option key={t} value={t}>{t}</option>)}
               </select>
-              <FieldError errors={errors} name="typeOrg" id="typeOrg" />
+              <FieldError errors={errors} name="typeOrganisation" id="typeOrganisation" />
             </div>
             <div>
-              <label htmlFor="collaboration" className="block text-sm font-medium text-slate-700 mb-1">Type de collaboration *</label>
-              <select {...register('collaboration')} {...a11y(errors, 'collaboration', 'collaboration')} className="w-full px-3 py-2.5 rounded-lg border border-slate-300 text-sm focus:border-blue-500 outline-none bg-white">
+              <label htmlFor="typeCollaboration" className="block text-sm font-medium text-slate-700 mb-1">Type de collaboration *</label>
+              <select {...register('typeCollaboration')} {...a11y(errors, 'typeCollaboration', 'typeCollaboration')} className="w-full px-3 py-2.5 rounded-lg border border-slate-300 text-sm focus:border-blue-500 outline-none bg-white">
                 <option value="">Choisir...</option>
                 {['Partenariat technique', 'Partenariat financier', 'Partenariat RSE', 'Partenariat de projet', 'Mécénat', 'Autre'].map(t => <option key={t} value={t}>{t}</option>)}
               </select>
-              <FieldError errors={errors} name="collaboration" id="collaboration" />
+              <FieldError errors={errors} name="typeCollaboration" id="typeCollaboration" />
             </div>
           </div>
 
           <div>
-            <label htmlFor="domaine" className="block text-sm font-medium text-slate-700 mb-1">Domaine de partenariat</label>
-            <input {...register('domaine')} id="domaine" type="text" placeholder="Ex : Emploi inclusif, accessibilité numérique..."
+            <label htmlFor="siteWeb" className="block text-sm font-medium text-slate-700 mb-1">Site internet</label>
+            <input {...register('siteWeb')} id="siteWeb" type="url" placeholder="https://www.mon-organisation.ci"
+              className="w-full px-3 py-2.5 rounded-lg border border-slate-300 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none" />
+            <FieldError errors={errors} name="siteWeb" id="siteWeb" />
+          </div>
+
+          <div>
+            <label htmlFor="domainePartenariat" className="block text-sm font-medium text-slate-700 mb-1">Domaine de partenariat</label>
+            <input {...register('domainePartenariat')} id="domainePartenariat" type="text" placeholder="Ex : Emploi inclusif, accessibilité numérique..."
               className="w-full px-3 py-2.5 rounded-lg border border-slate-300 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none" />
           </div>
 

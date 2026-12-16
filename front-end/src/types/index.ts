@@ -155,6 +155,16 @@ export type AgendaEvent = {
   practicalInfo?: string;
 };
 
+export type Partner = {
+  id: string;
+  nom: string;
+  sigle: string | null;
+  logoUrl: string | null;
+  siteWeb: string | null;
+  pays: string | null;
+  description: string | null;
+};
+
 export type Stat = { label: string; value: string; icon: string };
 
 export type SiteSettings = {
@@ -182,8 +192,8 @@ export type Paginated<T> = { items: T[]; total: number; page: number; pageSize: 
 export type FormKind = 'contact' | 'membership' | 'partnership' | 'quote-request' | 'funding-interest' | 'donation-interest';
 
 export type FormReceipt = {
-  /** Toujours vrai : aucune donnée n'est transmise ni stockée par le mock. */
-  simulated: true;
+  /** `true` uniquement avec le mock ; l'API réelle enregistre la demande. */
+  simulated?: boolean;
   reference: string;
   receivedAt: string;
   message: string;

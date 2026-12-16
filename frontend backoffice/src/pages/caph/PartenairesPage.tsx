@@ -7,6 +7,7 @@ import { useDebounce } from "@/hooks/useDebounce";
 import { useFormulaire } from "@/hooks/useFormulaire";
 import { useReferentiels } from "@/hooks/useReferentiels";
 import { fileUrl } from "@/lib/api";
+import { toInputDate } from "@/lib/format";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -55,7 +56,7 @@ export default function PartenairesPage() {
                                     <OrgLogo sigle={p.sigle ?? p.nom} src={p.logoUrl ? fileUrl(p.logoUrl) : null} size="lg" />
                                     <div className="min-w-0 flex-1">
                                         <p className="font-semibold leading-snug">{p.nom}{p.sigle && <span className="text-muted"> ({p.sigle})</span>}</p>
-                                        <p className="text-sm text-muted">{p.type.libelle}{p.pays ? ` · ${p.pays}` : ""}</p>
+                                        <p className="text-sm text-muted">{[p.type?.libelle, p.pays].filter(Boolean).join(" · ")}</p>
                                     </div>
                                 </div>
                                 <div className="mt-3 flex flex-wrap gap-2">
@@ -93,18 +94,18 @@ function FormulairePartenaire({ p, onClose }: { p: Partenaire | null; onClose: (
     const action = useAction(["/admin/partners"]);
     const f = useFormulaire({
         nom: p?.nom ?? "", sigle: p?.sigle ?? "", typeId: versChaine(p?.typeId), pays: p?.pays ?? "Côte d'Ivoire", logoUrl: p?.logoUrl ?? "",
-        siteWeb: p?.siteWeb ?? "", description: p?.description ?? "", visibleAccueil: p?.visibleAccueil ?? true,
+        siteWeb: p?.siteWeb ?? "", description: p?.description ?? "", dateDebut: toInputDate(p?.dateDebut), dateFin: toInputDate(p?.dateFin), visibleAccueil: p?.visibleAccueil ?? true,
     });
     const v = f.valeurs;
     const enregistrer = async () => {
         const ok = await f.soumettre(
             () => {
-                const corps = { ...v, typeId: Number(v.typeId), logoUrl: v.logoUrl || null, siteWeb: v.siteWeb || null };
+                const corps = { ...v, typeId: v.typeId ? Number(v.typeId) : null, logoUrl: v.logoUrl || null, siteWeb: v.siteWeb || null, dateDebut: v.dateDebut || null, dateFin: v.dateFin || null };
                 return p
                     ? action.mutateAsync({ method: "patch", path: `/admin/partners/${p.id}`, data: corps, succes: "Partenaire enregistré", silencieux: true })
                     : action.mutateAsync({ method: "post", path: "/admin/partners", data: corps, succes: "Partenaire ajouté", silencieux: true });
             },
-            () => ({ nom: v.nom.trim().length < 2 ? "Le nom est obligatoire." : "", typeId: !v.typeId ? "Choisissez un type." : "" }),
+            () => ({ nom: v.nom.trim().length < 2 ? "Le nom est obligatoire." : "" }),
         );
         if (ok) onClose();
     };
@@ -116,8 +117,8 @@ function FormulairePartenaire({ p, onClose }: { p: Partenaire | null; onClose: (
                     <Input label="Nom" required value={v.nom} onChange={(e) => f.set("nom", e.target.value)} error={f.erreurs.nom} data-autofocus />
                     <Input label="Sigle" value={v.sigle} onChange={(e) => f.set("sigle", e.target.value)} />
                     <div className="space-y-1.5">
-                        <Select label="Type" required options={refs.pourSaisie("TYPE_PARTENAIRE", p?.typeId)} placeholder="Choisir…" value={v.typeId} onChange={(e) => f.set("typeId", e.target.value)} error={f.erreurs.typeId} />
-                        <ValeurHistorique visible={!!p && String(p.typeId) === v.typeId && refs.estInactif("TYPE_PARTENAIRE", p.typeId)} libelle={p?.type.libelle ?? ""} />
+                        <Select label="Type" options={refs.pourSaisie("TYPE_PARTENAIRE", p?.typeId ?? undefined)} placeholder="Choisir…" value={v.typeId} onChange={(e) => f.set("typeId", e.target.value)} />
+                        <ValeurHistorique visible={!!p && p.typeId != null && String(p.typeId) === v.typeId && refs.estInactif("TYPE_PARTENAIRE", p.typeId)} libelle={p?.type?.libelle ?? ""} />
                     </div>
                     <Input label="Pays" value={v.pays} onChange={(e) => f.set("pays", e.target.value)} />
                 </Grille>
@@ -134,6 +135,10 @@ function FormulairePartenaire({ p, onClose }: { p: Partenaire | null; onClose: (
                     )}
                 </div>
                 <Textarea label="Description" rows={3} value={v.description} onChange={(e) => f.set("description", e.target.value)} />
+                <Grille>
+                    <Input label="Date de début" type="date" value={v.dateDebut} onChange={(e) => f.set("dateDebut", e.target.value)} />
+                    <Input label="Date de fin" type="date" value={v.dateFin} onChange={(e) => f.set("dateFin", e.target.value)} />
+                </Grille>
                 <Checkbox label="Afficher le logo dans « Nos partenaires » sur le site" checked={v.visibleAccueil} onChange={(c) => f.set("visibleAccueil", c)} />
             </div>
         </Modal>

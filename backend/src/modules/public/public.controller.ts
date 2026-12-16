@@ -202,7 +202,7 @@ export class PublicController {
     @ApiTags("Public · Agenda")
     @ApiOperation({
         summary: "Agenda des événements",
-        description: "Événements publiés sur une période (par défaut : aujourd'hui → +90 jours), pour la vue calendrier ou liste.",
+        description: "Événements publiés sur une période (par défaut : aujourd'hui → +90 jours). `periode=toutes` renvoie tous les événements publiés, sans limite de période.",
     })
     @Get("events")
     evenements(@Query() q: PublicEventsQueryDto) {

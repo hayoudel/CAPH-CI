@@ -36,7 +36,7 @@ const REFERENTIELS: Record<ListeReferentiel, string[]> = {
     ],
     TYPE_PARTENAIRE: [
         "Entreprise", "Administration publique", "Collectivité territoriale", "ONG", "Fondation",
-        "Organisation internationale", "Partenaire technique et financier",
+        "Organisation internationale", "Partenaire technique et financier", "Autre",
     ],
     CATEGORIE_DOCUMENT: [
         "Publications CAPH-CI", "Rapports", "Études", "Guides pratiques", "Textes juridiques et réglementaires",

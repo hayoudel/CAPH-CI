@@ -19,13 +19,14 @@ export type ContactValues = z.output<typeof contactSchema>;
 
 export const partnershipSchema = z.object({
   organisation: required('L’organisation'),
+  typeOrganisation: required('Le type d’organisation'),
   responsable: required('Le responsable'),
   fonction: required('La fonction'),
   telephone: phone(true),
   email,
-  typeOrg: required('Le type d’organisation'),
-  domaine: z.string().trim().optional().default(''),
-  collaboration: required('Le type de collaboration'),
+  siteWeb: z.string().trim().url('Saisissez une adresse valide (https://…).').optional().or(z.literal('')),
+  domainePartenariat: z.string().trim().optional().default(''),
+  typeCollaboration: required('Le type de collaboration'),
   message: required('Le message'),
 });
 export type PartnershipValues = z.infer<typeof partnershipSchema>;

@@ -25,7 +25,8 @@ export const useNews = (params?: ListParams) =>
   useQuery({ queryKey: queryKeys.news(params), queryFn: () => api.news(params), select: d => d.items });
 export const useAgenda = () => useQuery({ queryKey: queryKeys.agenda, queryFn: api.agenda });
 export const useDelegations = () => useQuery({ queryKey: queryKeys.delegations, queryFn: api.delegations });
-export const useOpportunities = () => useQuery({ queryKey: queryKeys.opportunities, queryFn: api.opportunities });
+export const useOpportunities = () =>
+  useQuery({ queryKey: queryKeys.opportunities, queryFn: () => api.opportunities(), select: d => d.items });
 export const useOrganizations = () => useQuery({ queryKey: queryKeys.organizations, queryFn: api.organizations });
 export const useMedia = () => useQuery({ queryKey: queryKeys.media, queryFn: api.media });
 export const useResources = () => useQuery({ queryKey: queryKeys.resources, queryFn: api.resources });

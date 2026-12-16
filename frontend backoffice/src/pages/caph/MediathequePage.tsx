@@ -169,6 +169,7 @@ function FormulaireMedia({ m, typeDefaut, albums, onClose }: { m: Media | null; 
                 titre: v.titre.trim().length < 2 ? "Le titre est obligatoire." : "",
                 url: !v.url ? (source === "lien" ? "Indiquez le lien de la vidéo." : "Déposez le fichier.") : source === "lien" && !/^https:\/\//.test(v.url) ? "Le lien doit commencer par https://" : "",
                 texteAlternatif: v.texteAlternatif.trim().length < 3 ? "Le texte alternatif est obligatoire (accessibilité)." : "",
+                legende: v.legende.trim().length < 2 ? "La légende est obligatoire." : "",
             }),
         );
         if (ok) onClose();
@@ -192,7 +193,7 @@ function FormulaireMedia({ m, typeDefaut, albums, onClose }: { m: Media | null; 
                 )}
                 <Input label="Titre" required value={v.titre} onChange={(e) => f.set("titre", e.target.value)} error={f.erreurs.titre} />
                 <Input label="Texte alternatif" required value={v.texteAlternatif} onChange={(e) => f.set("texteAlternatif", e.target.value)} error={f.erreurs.texteAlternatif} help="Décrivez ce que montre le média pour les personnes qui ne le voient pas." />
-                <Textarea label="Légende" rows={2} value={v.legende} onChange={(e) => f.set("legende", e.target.value)} />
+                <Textarea label="Légende" required rows={2} value={v.legende} onChange={(e) => f.set("legende", e.target.value)} error={f.erreurs.legende} />
                 <Select label="Galerie" options={albums.map((a) => ({ value: String(a.id), label: a.titre }))} placeholder="Aucune" value={v.albumId} onChange={(e) => f.set("albumId", e.target.value)} />
                 {!photo && (
                     <div className="space-y-2">

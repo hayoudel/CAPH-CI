@@ -461,18 +461,23 @@ export class PublicService {
     // ─── Agenda ───
 
     evenements(q: PublicEventsQueryDto) {
+        const toutes = q.periode === "toutes";
         const du = q.du ? new Date(q.du) : new Date(new Date().setHours(0, 0, 0, 0));
         const au = q.au ? new Date(q.au) : new Date(du.getTime() + 90 * 86_400_000);
         return this.prisma.evenement.findMany({
             where: {
                 ...this.evenementPublie,
                 typeId: q.typeId,
-                dateDebut: { lt: au },
-                OR: [{ dateFin: { gte: du } }, { dateFin: null, dateDebut: { gte: du } }],
+                ...(toutes
+                    ? {}
+                    : {
+                          dateDebut: { lt: au },
+                          OR: [{ dateFin: { gte: du } }, { dateFin: null, dateDebut: { gte: du } }],
+                      }),
             },
             select: PUB.evenement,
             orderBy: { dateDebut: "asc" },
-            take: 300,
+            ...(toutes ? {} : { take: 300 }),
         });
     }
 
@@ -515,6 +520,7 @@ export class PublicService {
                 logoUrl: true,
                 siteWeb: true,
                 pays: true,
+                description: true,
                 type: PUB.option,
             },
             orderBy: [{ ordre: "asc" }, { nom: "asc" }],

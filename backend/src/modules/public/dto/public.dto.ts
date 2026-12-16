@@ -43,6 +43,8 @@ export class PublicOpportunitiesQueryDto extends ListeQueryDto {
 }
 
 export class PublicEventsQueryDto {
+    /** `toutes` renvoie tous les ǸvǸnements publiǸs, sans limite de pǸriode. */
+    @IsOptional() @IsIn(["toutes"]) periode?: "toutes";
     /** Début de la période (par défaut : aujourd'hui) */
     @IsOptional() @IsDateString() du?: string;
     /** Fin de la période (par défaut : +90 jours) */
