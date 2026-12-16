@@ -131,7 +131,7 @@ export function AdhesionInfoPage() {
         <div className="flex flex-nowrap items-center gap-3 lg:justify-end">
           <Link
             to="/adherer/demande"
-            className="inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-lg border-2 border-orange-600 bg-orange-500 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-orange-600"
+            className="inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-lg border-2 border-orange-600 bg-orange-500 px-4 py-2.5 text-sm font-bold !text-white transition hover:bg-orange-600"
           >
             Déposer ma demande
           </Link>

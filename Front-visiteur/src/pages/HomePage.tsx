@@ -33,6 +33,8 @@ import {
   UsersRound, ScanSearch,
   Award, Plus, Handshake, Heart
 } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { api } from '../api';
 
 import PartnersMarquee from "../components/PartnersMarquee"
 const domainIcons = {
@@ -82,7 +84,20 @@ function HomePageContent({
   const homeProjects = home.projetsPhares;
   const homeNews = home.actualites;
   const homeOpportunities = home.opportunites;
+const [totalOPH, setTotalOPH] = useState(0);
 
+useEffect(() => {
+  api.directoryOrganizations({
+    page: 1,
+    limit: 1,
+  })
+    .then((response) => {
+      setTotalOPH(response.meta.total);
+    })
+    .catch((error) => {
+      console.error('Erreur lors du chargement du nombre d’OPH :', error);
+    });
+}, []);
 
   const officialAchievements = home.chiffres.map((item) => ({
     value: `${item.prefixe ?? ''}${Number(item.valeur).toLocaleString('fr-FR')}${item.unite ? ` ${item.unite}` : ''}`,
@@ -181,7 +196,12 @@ function HomePageContent({
               { icon: Newspaper, label: 'Dernières actualités', sub: newsItems[0]?.title, page: 'news' as const },
               { icon: Lightbulb, label: 'Opportunités disponibles', sub: `${opportunities.length} offres actives`, page: 'opportunities' as const },
               { icon: MapPin, label: 'Trouver une délégation', sub: `${home.delegations} délégations régionales et communales`, page: 'delegations' as const },
-              { icon: Building2, label: 'Annuaire des OPH membres', sub: '37 organisations affiliées', page: 'oph' as const },
+            {
+  icon: Building2,
+  label: 'Annuaire des OPH membres',
+  sub: `${totalOPH} organisations affiliées`,
+  page: 'oph' as const,
+},
               { icon: ClipboardList, label: "Suivre ma demande d'adhésion", sub: 'Accès espace OPH', page: 'adhesion-track' as const },
             ].map(item => {
               const Icon = item.icon;

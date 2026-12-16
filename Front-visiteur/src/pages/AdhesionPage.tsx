@@ -29,8 +29,8 @@ export default function AdhesionPage() {
             </p>
 
             <div className="row">
-              <LinkButton to="/connexion">
-                Se connecter
+              <LinkButton to="/adherer/suivi">
+                Suivre ma demande 
               </LinkButton>
 
               <LinkButton to="/adherer/informations" variant="secondary">

@@ -483,6 +483,34 @@ export type PartnershipStatus = {
   /** Toujours vrai : statut fictif, aucune demande réelle n'est consultée. */
   simulated: true;
 };
+
+// Utilisateur tel que le backend le renvoie après la connexion.
+export interface ApiLoginUser {
+  id: number;
+  nom: string;
+  prenoms: string;
+  email: string;
+  telephone: string | null;
+  fonction: string | null;
+  avatarUrl: string | null;
+  role: string;
+  roleLibelle: string;
+  espace: string;
+  adherentId: number | null;
+  delegationId: number | null;
+  derniereConnexion: string | null;
+  permissions: string[] | null;
+  validations: unknown[];
+}
+
+// Réponse exacte du backend pour /api/auth/login.
+export interface ApiLoginResponse {
+  etape: 'CONNECTE';
+  accessToken: string;
+  user: ApiLoginUser;
+}
+
+// Utilisateur utilisé dans le frontend.
 export interface SessionUser {
   id: string;
   email: string;
@@ -498,13 +526,16 @@ export interface SessionUser {
   } | null;
   delegationIds: string[];
   isGlobalScope: boolean;
+  espace: string;
 }
 
+// Session utilisée par le frontend.
 export interface SessionResponse {
   accessToken: string;
-  expiresIn: number;
+  expiresIn?: number;
   user: SessionUser;
 }
+
 
 // ── Adhésion (Lot F3) ──
 

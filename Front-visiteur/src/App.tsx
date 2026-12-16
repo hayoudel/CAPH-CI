@@ -25,13 +25,12 @@ import AdhesionPage from './pages/AdhesionPage';
 import { AdhesionInfoPage } from './pages/adhesion/AdhesionInfoPage';
 import { TrackPage } from './pages/adhesion/TrackPage';
 import { WizardPage } from './pages/adhesion/WizardPage';
-import MembersPage from './pages/MembersPage';
-import MemberDashboardPage from './pages/MemberDashboardPage';
 import InstitutionalTextPage from './pages/InstitutionalTextPage';
 import NotFoundPage from './pages/NotFoundPage';
 import CardReader from './components/CardReader';
 import useCardReader from './hooks/useCardReader';
 import LoginPage, { AuthLayout } from './pages/LoginPage';
+import ForgotPasswordPage from "./pages/ForgotPasswordPage";
 import { DirectoryDetailPage, DirectoryPage } from './pages/DirectoryPage';
 
 type FontSize = 'sm' | 'base' | 'lg' | 'xl';
@@ -96,6 +95,7 @@ export function AppRoutes() {
           path="/connexion"
           element={<LoginPage />}
         />
+             <Route path="mot-de-passe-oublie" element={<ForgotPasswordPage />} />
       </Route>
       <Route element={<Layout />}>
         <Route path={p.home} element={<HomePage />} />
@@ -133,10 +133,6 @@ export function AppRoutes() {
         <Route path={p.donate} element={<DonatePage />} />
         <Route path={p['donate-confirm']} element={<DonatePage confirmed />} />
         <Route path={p.contact} element={<ContactPage />} />
-        <Route path={p.members} element={<MembersPage />} />
-        <Route element={<ProtectedRoute />}>
-          <Route path={p['members-dashboard']} element={<MemberDashboardPage />} />
-        </Route>
         <Route path={p.legal} element={<InstitutionalTextPage kind="legal" />} />
         <Route path={p.privacy} element={<InstitutionalTextPage kind="privacy" />} />
         <Route path={p.accessibility} element={<InstitutionalTextPage kind="accessibility" />} />

@@ -15,7 +15,7 @@ import type {
   Opportunity,
   Paginated,
 PaginatedNews,
-
+ApiLoginResponse,
   Project,
   Resource,
   SiteSettings,
@@ -271,12 +271,18 @@ return {
   submitQuoteRequest: (v: QuoteValues) => apiPost<FormReceipt>('/forms/quote-request', v),
   submitFundingInterest: (v: FundingValues) => apiPost<FormReceipt>('/forms/funding-interest', v),
   submitDonationInterest: (v: DonationValues) => apiPost<FormReceipt>('/forms/donation-interest', v),
-  login: (v: LoginValues, rememberMe = false) =>
-    apiFetch<SessionResponse>('/auth/login', {
-      method: 'POST',
-      body: { ...v, rememberMe },
-      auth: false,
-    }),
+
+login: (v: LoginValues) =>
+  apiFetch<ApiLoginResponse>('/auth/login?espace=membres', {
+    method: 'POST',
+    body: {
+      email: v.email,
+      motDePasse: v.password,
+    },
+    auth: false,
+  }),
+
+
 
   logout: () =>
     apiFetch<{ ok: true }>('/auth/logout', {
