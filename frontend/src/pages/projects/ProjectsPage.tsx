@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api, ApiError } from '../../api/client';
 import type { Paginated, Projet, ProjetPublie } from '../../api/types';
@@ -11,6 +11,7 @@ import { Alert } from '../../ui/Alert';
 import { Attachments } from '../../ui/Attachments';
 import { Button } from '../../ui/Button';
 import { ConfirmDelete } from '../../ui/ConfirmDelete';
+import { ActionsEtape, Progression, ResumeErreurs, sansVides, TitreEtape } from '../../ui/Etapes';
 import { CoverEditor } from '../../ui/CoverEditor';
 import { SelectField, TextAreaField, TextField } from '../../ui/Field';
 import { errorNotice, Flash, type Notice } from '../../ui/Flash';
@@ -55,6 +56,14 @@ const payload = (v: ProjectValues) => ({
   domaineId: v.domaineId ? Number(v.domaineId) : null, regionId: v.regionId ? Number(v.regionId) : null, publicCibleId: v.publicCibleId ? Number(v.publicCibleId) : null,
 });
 
+/** Étapes de la proposition : les erreurs renvoient à l'étape du champ concerné. */
+const ETAPES_PROJET = ['Description', 'Calendrier et budget', 'État et documents'];
+const ETAPE_CHAMP: Record<string, number> = { regionId: 1, zone: 1, dateDebut: 1, dateFin: 1, budget: 1, statut: 2 };
+const etapeProjet = (k: string) => ETAPE_CHAMP[k] ?? 0;
+const LIBELLES_PROJET: Record<string, string> = {
+  titre: 'Nom du projet', resume: 'Résumé', beneficiaires: 'Bénéficiaires ciblés', zone: 'Zone d’intervention', dateFin: 'Date de fin prévisionnelle', budget: 'Budget estimatif',
+};
+
 function ProjectForm({ initial, creating, busy, onSave, onCancel }: {
   initial: ProjectValues; creating: boolean; busy: Intent | null; onSave: (v: ProjectValues, i: Intent, f: NewFiles) => void; onCancel: () => void;
 }) {
@@ -63,44 +72,99 @@ function ProjectForm({ initial, creating, busy, onSave, onCancel }: {
   const publics = useOptions('PUBLIC_CIBLE');
   const [v, setV] = useState(initial);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [resume, setResume] = useState<Record<string, string>>({});
   const [files, setFiles] = useState<NewFiles>(noFiles);
-  const set = <K extends keyof ProjectValues>(k: K, val: string) => setV((p) => ({ ...p, [k]: val }));
+  const [etape, setEtape] = useState(0);
+  const titre = useRef<HTMLHeadingElement>(null);
+  const resumeRef = useRef<HTMLDivElement>(null);
+  const premierRendu = useRef(true);
+  const [focusResume, setFocusResume] = useState(0);
+  /** Verrou synchrone contre les doubles soumissions ; libéré quand l'enregistrement se termine. */
+  const envoi = useRef(false);
+  useEffect(() => { if (busy === null) envoi.current = false; }, [busy]);
+  useEffect(() => { if (premierRendu.current) { premierRendu.current = false; return; } titre.current?.focus(); }, [etape]);
+  useEffect(() => { if (focusResume) resumeRef.current?.focus(); }, [focusResume]);
+
+  const set = <K extends keyof ProjectValues>(k: K, val: string) => {
+    const next = { ...v, [k]: val };
+    setV(next);
+    if (errors[k] && !validateProject(next)[k]) setErrors((e) => sansVides({ ...e, [k]: undefined }));
+  };
+  /** Validation à la sortie du champ (pas à la prise de focus), seulement s'il a été rempli ou s'il est déjà en erreur. */
+  const sortie = (k: keyof ProjectValues) => {
+    if (!v[k].trim() && !errors[k]) return;
+    setErrors((e) => sansVides({ ...e, [k]: validateProject(v)[k] }));
+  };
+  const montrer = (err: Record<string, string>) => {
+    setErrors(err); setResume(err);
+    setEtape(Math.min(...Object.keys(err).map(etapeProjet)));
+    setFocusResume((n) => n + 1);
+  };
   function go(intent: Intent) {
     const e = validateProject(v);
-    setErrors(e);
-    if (Object.keys(e).length) { setTimeout(() => document.getElementById('form-errors')?.focus(), 0); return; }
+    if (Object.keys(e).length) { montrer(e); return; }
+    if (envoi.current) return;
+    envoi.current = true;
+    setResume({});
     onSave(v, intent, files);
   }
+  function continuer(ev: FormEvent) {
+    ev.preventDefault();
+    if (etape === 2) { go('submit'); return; }
+    const err = Object.fromEntries(Object.entries(validateProject(v)).filter(([k]) => etapeProjet(k) === etape));
+    if (Object.keys(err).length) { montrer(err); return; }
+    setResume({}); setEtape(etape + 1);
+  }
+  const aller = (n: number) => { setResume({}); setEtape(n); };
   const area = (k: keyof ProjectValues, label: string, rows = 4, hint?: string) =>
-    <TextAreaField label={label} rows={rows} value={v[k]} error={errors[k]} hint={hint} onChange={(e) => set(k, e.target.value)} />;
+    <TextAreaField name={k} label={label} optional rows={rows} value={v[k]} error={errors[k]} hint={hint} onChange={(e) => set(k, e.target.value)} onBlur={() => sortie(k)} />;
+  const occupe = busy !== null;
   return (
-    <form onSubmit={(ev: FormEvent) => { ev.preventDefault(); go('submit'); }} noValidate className="stack">
-      {Object.keys(errors).length > 0 && (
-        <div id="form-errors" tabIndex={-1}><Alert kind="error" title="Le formulaire contient des erreurs"><ul>{Object.values(errors).map((m) => <li key={m}>{m}</li>)}</ul></Alert></div>
+    <form onSubmit={continuer} noValidate className="stack">
+      <Progression etapes={ETAPES_PROJET} courante={etape} onAller={aller} />
+      <ResumeErreurs ref={resumeRef} erreurs={resume} libelles={LIBELLES_PROJET} />
+      {etape === 0 && (
+        <div>
+          <TitreEtape ref={titre}>Description</TitreEtape>
+          <TextField name="titre" label="Nom du projet" required value={v.titre} error={errors.titre} onChange={(e) => set('titre', e.target.value)} onBlur={() => sortie('titre')} />
+          <TextField name="beneficiaires" label="Bénéficiaires ciblés" optional value={v.beneficiaires} error={errors.beneficiaires} onChange={(e) => set('beneficiaires', e.target.value)} onBlur={() => sortie('beneficiaires')} />
+          <SelectField name="domaineId" label="Domaine d’intervention" optional value={v.domaineId} placeholder="Non précisé" options={domaines} onChange={(e) => set('domaineId', e.target.value)} />
+          <SelectField name="publicCibleId" label="Public cible" optional value={v.publicCibleId} placeholder="Non précisé" options={publics} onChange={(e) => set('publicCibleId', e.target.value)} />
+          {area('resume', 'Résumé', 3, 'Affiché dans la liste des projets. 500 caractères au maximum.')}
+          {area('presentation', 'Présentation et contexte', 5)}
+          {area('objectifs', 'Objectifs')}
+          {area('activites', 'Activités prévues')}
+          {area('resultats', 'Résultats attendus')}
+        </div>
       )}
-      <TextField label="Nom du projet" required value={v.titre} error={errors.titre} onChange={(e) => set('titre', e.target.value)} />
-      {area('resume', 'Résumé', 3, 'Affiché dans la liste des projets. 500 caractères au maximum.')}
-      {area('presentation', 'Présentation et contexte', 5)}
-      {area('objectifs', 'Objectifs')}
-      {area('activites', 'Activités prévues')}
-      {area('resultats', 'Résultats attendus')}
-      <TextField label="Bénéficiaires ciblés" value={v.beneficiaires} error={errors.beneficiaires} onChange={(e) => set('beneficiaires', e.target.value)} />
-      <div className="grid-2">
-        <SelectField label="Domaine d’intervention" value={v.domaineId} placeholder="Non précisé" options={domaines} onChange={(e) => set('domaineId', e.target.value)} />
-        <SelectField label="Public cible" value={v.publicCibleId} placeholder="Non précisé" options={publics} onChange={(e) => set('publicCibleId', e.target.value)} />
-        <SelectField label="Région" value={v.regionId} placeholder="Non précisée" options={regions} onChange={(e) => set('regionId', e.target.value)} />
-        <TextField label="Zone d’intervention" value={v.zone} error={errors.zone} onChange={(e) => set('zone', e.target.value)} hint="Ville, commune…" />
-        <TextField label="Date de début" type="date" value={v.dateDebut} onChange={(e) => set('dateDebut', e.target.value)} />
-        <TextField label="Date de fin prévisionnelle" type="date" value={v.dateFin} error={errors.dateFin} onChange={(e) => set('dateFin', e.target.value)} />
-        <TextField label="Budget estimatif (F CFA)" inputMode="numeric" value={v.budget} error={errors.budget} onChange={(e) => set('budget', e.target.value)} hint="Facultatif. Un nombre entier, par exemple 3500000." />
-        <SelectField label="État d’avancement" value={v.statut} options={Object.entries(STATUTS_PROJET).map(([value, label]) => ({ value, label }))} onChange={(e) => set('statut', e.target.value)} />
-      </div>
-      {creating && <NewFilesPicker files={files} onChange={setFiles} label="Documents complémentaires (facultatif)" />}
-      <div className="form-actions">
-        <Button variant="secondary" loading={busy === 'draft'} disabled={busy !== null} onClick={() => go('draft')}>Enregistrer comme brouillon</Button>
-        <Button type="submit" loading={busy === 'submit'} disabled={busy === 'draft'}>Soumettre à la validation</Button>
-        <Button variant="ghost" onClick={onCancel}>Annuler</Button>
-      </div>
+      {etape === 1 && (
+        <div>
+          <TitreEtape ref={titre}>Calendrier et budget</TitreEtape>
+          <SelectField name="regionId" label="Région" optional value={v.regionId} placeholder="Non précisée" options={regions} onChange={(e) => set('regionId', e.target.value)} />
+          <TextField name="zone" label="Zone d’intervention" optional value={v.zone} error={errors.zone} onChange={(e) => set('zone', e.target.value)} onBlur={() => sortie('zone')} hint="Ville, commune…" />
+          <TextField name="dateDebut" label="Date de début" optional type="date" value={v.dateDebut} onChange={(e) => set('dateDebut', e.target.value)} />
+          <TextField name="dateFin" label="Date de fin prévisionnelle" optional type="date" value={v.dateFin} error={errors.dateFin} onChange={(e) => set('dateFin', e.target.value)} onBlur={() => sortie('dateFin')} />
+          <TextField name="budget" label="Budget estimatif (F CFA)" optional inputMode="numeric" value={v.budget} error={errors.budget} onChange={(e) => set('budget', e.target.value)} onBlur={() => sortie('budget')}
+            hint="Un nombre entier, par exemple 3500000." />
+        </div>
+      )}
+      {etape === 2 && (
+        <div>
+          <TitreEtape ref={titre}>État et documents</TitreEtape>
+          <SelectField name="statut" label="État d’avancement" value={v.statut} options={Object.entries(STATUTS_PROJET).map(([value, label]) => ({ value, label }))} onChange={(e) => set('statut', e.target.value)} />
+          {creating && <NewFilesPicker files={files} onChange={setFiles} label="Documents complémentaires (facultatif)" />}
+        </div>
+      )}
+      <ActionsEtape
+        onPrecedent={etape > 0 ? () => aller(etape - 1) : undefined}
+        principale={etape < 2
+          ? <Button type="submit" disabled={occupe}>Continuer</Button>
+          : <Button type="submit" loading={busy === 'submit'} disabled={busy === 'draft'}>Soumettre à la validation</Button>}
+        autres={<>
+          <Button variant="secondary" loading={busy === 'draft'} disabled={occupe} onClick={() => go('draft')}>Enregistrer comme brouillon</Button>
+          <Button variant="ghost" onClick={onCancel}>Annuler</Button>
+        </>}
+      />
     </form>
   );
 }

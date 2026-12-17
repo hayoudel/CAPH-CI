@@ -298,7 +298,7 @@ export class PublicController {
     @ApiTags("Public · Cabinet de conseil")
     @ApiOperation({
         summary: "Cabinet de conseil et formation",
-        description: "Domaines d'expertise, catalogue des formations publiées et brochure téléchargeable.",
+        description: "Informations du cabinet (infos), services actifs (expertises), formations publiées, catalogue le plus récent (catalogue) et tous les catalogues publiés (catalogues).",
     })
     @Get("consulting")
     cabinet() {

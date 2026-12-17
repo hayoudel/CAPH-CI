@@ -35,10 +35,21 @@ export const quoteSchema = z.object({
   organisation: required('L’organisation'),
   contact: required('Le nom du contact'),
   email,
+  telephone: z.string().trim().min(8, 'Le téléphone est obligatoire (8 chiffres minimum).'),
   service: required('Le service souhaité'),
-  message: required('La description du besoin'),
+  message: z.string().trim().min(10, 'Décrivez votre besoin (10 caractères minimum).'),
 });
 export type QuoteValues = z.infer<typeof quoteSchema>;
+
+/** Inscription à une formation du cabinet. */
+export const trainingRegistrationSchema = z.object({
+  nomPrenoms: required('Le nom et les prénoms'),
+  email,
+  telephone: z.string().trim().optional(),
+  organisation: z.string().trim().optional(),
+  besoinsAccessibilite: z.string().trim().optional(),
+});
+export type TrainingRegistrationValues = z.infer<typeof trainingRegistrationSchema>;
 
 /** Demande de soutien/don : AUCUNE donnée bancaire n'est modélisée ni transmise. */
 export const donationSchema = z.object({

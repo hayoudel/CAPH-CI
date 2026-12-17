@@ -25,11 +25,25 @@ import type { DocumentItem, FichierEnvoye, StatutPublication, Visibilite } from 
 export default function DocumentsPage() {
     const { user } = useAuth();
     const gestion = peutModifier(user, "documents");
+    const [edition, setEdition] = useState<DocumentItem | "nouveau" | null>(null);
+    return (
+        <Page titre="Documents & Ressources" fil={[FIL_CAPH, { label: "Documents & Ressources" }]} actions={gestion && <Button icon={<Plus className="size-4" />} onClick={() => setEdition("nouveau")}>Ajouter un document</Button>}>
+            <ListeDocuments edition={edition} setEdition={setEdition} />
+        </Page>
+    );
+}
+
+/**
+ * Liste + formulaire des documents. Réutilisée telle quelle par Cabinet de conseil → Catalogue
+ * avec une catégorie imposée (categorieFixe).
+ */
+export function ListeDocuments({ edition, setEdition, categorieFixe }: { edition: DocumentItem | "nouveau" | null; setEdition: (e: DocumentItem | "nouveau" | null) => void; categorieFixe?: number }) {
+    const { user } = useAuth();
+    const gestion = peutModifier(user, "documents");
     const toast = useToast();
     const [q, setQ] = useState("");
-    const [filtres, setFiltres] = useState({ categorieId: "", statut: "", visibilite: "" });
+    const [filtres, setFiltres] = useState({ categorieId: categorieFixe ? String(categorieFixe) : "", statut: "", visibilite: "" });
     const [page, setPage] = useState(1);
-    const [edition, setEdition] = useState<DocumentItem | "nouveau" | null>(null);
     const dq = useDebounce(q);
     const refs = useReferentiels();
     const { data, isLoading, error, refetch } = useListe<DocumentItem>("/admin/documents", { q: dq, ...filtres, page });
@@ -39,11 +53,11 @@ export default function DocumentsPage() {
     const telecharger = (d: DocumentItem) => downloadFile(`/admin/documents/${d.id}/download`, undefined, d.nomFichier).catch((e) => toast.error("Téléchargement impossible", apiError(e).message));
 
     return (
-        <Page titre="Documents & Ressources" fil={[FIL_CAPH, { label: "Documents & Ressources" }]} actions={gestion && <Button icon={<Plus className="size-4" />} onClick={() => setEdition("nouveau")}>Ajouter un document</Button>}>
+        <>
             <Card padded={false}>
                 <Barre>
                     <SearchInput value={q} onChange={(v) => (setQ(v), setPage(1))} className="sm:w-72" label="Rechercher un document" />
-                    <Select label="Catégorie" options={refs.pourFiltre("CATEGORIE_DOCUMENT")} placeholder="Toutes" value={filtres.categorieId} onChange={filtre("categorieId")} className="sm:w-60" />
+                    {!categorieFixe && <Select label="Catégorie" options={refs.pourFiltre("CATEGORIE_DOCUMENT")} placeholder="Toutes" value={filtres.categorieId} onChange={filtre("categorieId")} className="sm:w-60" />}
                     <Select label="Statut" options={STATUTS.publication.filter((s) => s.value !== "PLANIFIEE")} placeholder="Tous" value={filtres.statut} onChange={filtre("statut")} className="sm:w-40" />
                     <Select label="Accès" options={STATUTS.visibilite} placeholder="Tous" value={filtres.visibilite} onChange={filtre("visibilite")} className="sm:w-48" />
                 </Barre>
@@ -83,18 +97,18 @@ export default function DocumentsPage() {
                 )}
                 <Pagination meta={data?.meta} onPage={setPage} />
             </Card>
-            {edition && <FormulaireDocument d={edition === "nouveau" ? null : edition} onClose={() => setEdition(null)} />}
+            {edition && <FormulaireDocument d={edition === "nouveau" ? null : edition} categorieFixe={categorieFixe} onClose={() => setEdition(null)} />}
             {dialog}
-        </Page>
+        </>
     );
 }
 
-function FormulaireDocument({ d, onClose }: { d: DocumentItem | null; onClose: () => void }) {
+function FormulaireDocument({ d, categorieFixe, onClose }: { d: DocumentItem | null; categorieFixe?: number; onClose: () => void }) {
     const refs = useReferentiels();
     const action = useAction(["/admin/documents"]);
     const [fichier, setFichier] = useState<FichierEnvoye | null>(null);
     const f = useFormulaire({
-        titre: d?.titre ?? "", description: d?.description ?? "", categorieId: versChaine(d?.categorieId),
+        titre: d?.titre ?? "", description: d?.description ?? "", categorieId: versChaine(d?.categorieId ?? categorieFixe),
         visibilite: (d?.visibilite ?? "PUBLIC") as Visibilite, statut: (d?.statut === "PLANIFIEE" ? "BROUILLON" : (d?.statut ?? "BROUILLON")) as StatutPublication,
         annee: d?.annee ? String(d.annee) : "",
     });

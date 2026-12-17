@@ -63,9 +63,15 @@ function ResourcesPageContent({ detail, resources }: Props & { resources: Resour
                     <div className="font-bold text-slate-900 font-display">{resource.title}</div>
                     <div className="text-slate-500 text-sm">{resource.type} {resource.size ? `· ${resource.size}` : ''}</div>
                   </div>
-                  <button className="px-5 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700 transition-colors flex-shrink-0">
-                    Télécharger
-                  </button>
+                  {resource.downloadUrl ? (
+                    <a href={resource.downloadUrl} download className="px-5 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700 transition-colors flex-shrink-0">
+                      Télécharger
+                    </a>
+                  ) : (
+                    <button className="px-5 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700 transition-colors flex-shrink-0">
+                      Télécharger
+                    </button>
+                  )}
                 </div>
               </div>
               <div className="space-y-4">
@@ -177,7 +183,10 @@ function ResourcesPageContent({ detail, resources }: Props & { resources: Resour
                         </div>
                         <div className="flex-shrink-0 flex flex-col items-end justify-between">
                           <span className="text-blue-600 text-xs font-semibold group-hover:underline">Voir →</span>
-                          <div className="mt-2 px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600 text-xs font-medium hover:bg-blue-100 hover:text-blue-600 transition-colors">
+                          <div
+                            className="mt-2 px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600 text-xs font-medium hover:bg-blue-100 hover:text-blue-600 transition-colors"
+                            onClick={(e) => { if (r.downloadUrl) { e.stopPropagation(); window.location.assign(r.downloadUrl); } }}
+                          >
                             Télécharger
                           </div>
                         </div>

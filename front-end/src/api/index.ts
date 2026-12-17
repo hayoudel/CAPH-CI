@@ -1,10 +1,10 @@
-import { apiGet, apiPost } from './client';
+import { API_BASE_URL, apiGet, apiPost } from './client';
 import type {
-  AgendaEvent, AuthSession, Delegation, Domain, FormReceipt, HomeData, MediaItem, NewsItem, OPH,
+  AgendaEvent, AuthSession, ConsultingData, ConsultingTraining, Delegation, Domain, FormReceipt, HomeData, MediaItem, NewsItem, OPH,
   Opportunity, Paginated, Partner, Project, Resource, SiteSettings, Testimonial, PartnershipStatus,
 } from '../types';
 import type {
-  ContactValues, DonationValues, FundingValues, LoginValues, MembershipValues, PartnershipValues, QuoteValues,
+  ContactValues, DonationValues, FundingValues, LoginValues, MembershipValues, PartnershipValues, QuoteValues, TrainingRegistrationValues,
 } from '../schemas/forms';
 
 export type ListParams = { page?: number; pageSize?: number; q?: string };
@@ -116,11 +116,75 @@ function partenaireDepuisApi(p: Raw): Partner {
   };
 }
 
+function domaineDepuisApi(d: Raw): Domain {
+  if (d.title !== undefined) return d as Domain; // fixtures MSW
+  return {
+    id: d.slug ?? String(d.id),
+    icon: d.icone ?? '',
+    title: d.titre ?? '',
+    description: d.resume ?? '',
+    color: d.couleur ?? 'blue',
+    content: d.contenu ?? undefined,
+  };
+}
+
+const taille = (o?: number | null) => (o ? (o > 1_048_576 ? `${(o / 1_048_576).toFixed(1)} Mo` : `${Math.max(1, Math.round(o / 1024))} Ko`) : undefined);
+const TYPES_FICHIER: Record<string, string> = { 'application/pdf': 'PDF', 'application/msword': 'Word', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'Word', 'application/vnd.ms-excel': 'Excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'Excel', 'application/vnd.ms-powerpoint': 'PowerPoint', 'application/vnd.openxmlformats-officedocument.presentationml.presentation': 'PowerPoint', 'application/zip': 'ZIP', 'text/csv': 'CSV' };
+/** URL absolue de téléchargement d'un document public. */
+export const documentDownloadUrl = (id: string | number) => `${API_BASE_URL}/public/documents/${id}/download`;
+
+function documentDepuisApi(d: Raw): Resource {
+  if (d.title !== undefined) return d as Resource; // fixtures MSW
+  return {
+    id: String(d.id),
+    title: d.titre ?? '',
+    category: libelle(d.categorie),
+    type: TYPES_FICHIER[d.mimeType] ?? (d.nomFichier?.split('.').pop()?.toUpperCase() || 'Fichier'),
+    date: d.annee ? String(d.annee) : dateJour(d.updatedAt),
+    author: 'CAPH-CI',
+    description: d.description ?? '',
+    size: taille(d.taille),
+    downloadUrl: documentDownloadUrl(d.id),
+  };
+}
+
+const fcfa = (n?: number | null) => (n == null ? 'Sur devis' : `${new Intl.NumberFormat('fr-FR').format(n)} FCFA`);
+function formationDepuisApi(f: Raw): ConsultingTraining {
+  if (f.title !== undefined) return f as ConsultingTraining; // fixtures MSW
+  return {
+    id: String(f.id),
+    title: f.titre ?? '',
+    duration: f.duree ?? '—',
+    level: f.publicVise ?? 'Tous publics',
+    price: fcfa(f.prix),
+    format: f.modalite ?? '—',
+    description: f.description ?? '',
+    objectives: [],
+    audience: f.publicVise ?? '—',
+    certification: false,
+    service: f.expertise?.titre ?? undefined,
+    dateSession: f.dateSession ? dateJour(f.dateSession) : undefined,
+    lieu: f.lieu ?? undefined,
+    inscriptionOuverte: !!f.inscriptionOuverte,
+    placesRestantes: f.placesRestantes ?? null,
+  };
+}
+
+function cabinetDepuisApi(c: Raw): ConsultingData {
+  if (c.services !== undefined && c.trainings !== undefined) return c as ConsultingData; // fixtures MSW
+  return {
+    infos: c.infos ?? {},
+    services: (c.expertises ?? []).map((e: Raw) => ({ id: String(e.id), icon: e.icone ?? '', title: e.titre ?? '', description: e.description ?? '' })),
+    trainings: (c.formations ?? []).map(formationDepuisApi),
+    catalogue: c.catalogue ? documentDepuisApi(c.catalogue) : null,
+  };
+}
+
 export const api = {
   settings: () => apiGet<SiteSettings>('/settings'),
   home: () => apiGet<HomeData>('/home'),
-  domains: () => apiGet<Domain[]>('/domains'),
-  domain: (id: string) => apiGet<Domain>(`/domains/${id}`),
+  domains: async () => (await apiGet<Raw[]>('/public/domains')).map(domaineDepuisApi),
+  domain: async (id: string) => domaineDepuisApi(await apiGet<Raw>(`/public/domains/${id}`)),
   projects: async (params?: ListParams) =>
     listePublique(
       await apiGet<Raw>('/public/projects', { page: params?.page, limit: params?.pageSize, q: params?.q }),
@@ -143,8 +207,16 @@ export const api = {
   organization: (id: string) => apiGet<OPH>(`/organizations/${id}`),
   partners: async () => (await apiGet<Raw[]>('/public/partners')).map(partenaireDepuisApi),
   media: () => apiGet<MediaItem[]>('/media'),
-  resources: () => apiGet<Resource[]>('/resources'),
-  resource: (id: string) => apiGet<Resource>(`/resources/${id}`),
+  // Documents rendus publics par le back-office (accès Public, publiés, validés) : tous, sans pagination côté site
+  resources: async () => listePublique(await apiGet<Raw>('/public/documents', { limit: 100 }), documentDepuisApi).items,
+  resource: async (id: string) => {
+    const tous = await listePublique(await apiGet<Raw>('/public/documents', { limit: 100 }), documentDepuisApi).items;
+    const r = tous.find((x) => x.id === id);
+    if (!r) throw new Error('Document introuvable.');
+    return r;
+  },
+  consulting: async () => cabinetDepuisApi(await apiGet<Raw>('/public/consulting')),
+  consultingTraining: async (id: string) => formationDepuisApi(await apiGet<Raw>(`/public/consulting/trainings/${id}`)),
   testimonials: () => apiGet<Testimonial[]>('/testimonials'),
   trackPartnership: (reference: string) => apiGet<PartnershipStatus>(`/forms/partnership/status/${encodeURIComponent(reference)}`),
 
@@ -170,7 +242,25 @@ export const api = {
       message: r.message ?? 'Votre demande a bien été envoyée.',
     } as FormReceipt;
   },
-  submitQuoteRequest: (v: QuoteValues) => apiPost<FormReceipt>('/forms/quote-request', v),
+  /** Demande de devis → Espace CAPH-CI › Cabinet de conseil › Devis. `serviceId` : id du service s'il a été choisi dans la liste. */
+  submitQuoteRequest: async (v: QuoteValues & { serviceId?: string }) => {
+    const r = await apiPost<Raw>('/public/consulting/quote-requests', {
+      organisation: v.organisation,
+      nomContact: v.contact,
+      telephone: v.telephone,
+      email: v.email,
+      expertiseId: v.serviceId && /^\d+$/.test(v.serviceId) ? Number(v.serviceId) : undefined,
+      besoin: `Service souhaité : ${v.service}\n\n${v.message}`,
+    });
+    return { simulated: false, reference: r.reference ?? '', receivedAt: r.createdAt ?? new Date().toISOString(), message: r.message ?? 'Votre demande a bien été envoyée.' } as FormReceipt;
+  },
+  /** Inscription à une formation publiée (inscriptions ouvertes) → Formulaire › Inscriptions. */
+  registerTraining: async (id: string, v: TrainingRegistrationValues) => {
+    const r = await apiPost<Raw>(`/public/consulting/trainings/${id}/registrations`, {
+      nomPrenoms: v.nomPrenoms, email: v.email, telephone: v.telephone || undefined, organisation: v.organisation || undefined, besoinsAccessibilite: v.besoinsAccessibilite || undefined,
+    });
+    return { simulated: false, reference: String(r.id ?? ''), receivedAt: r.createdAt ?? new Date().toISOString(), message: r.message ?? 'Votre inscription a bien été enregistrée.' } as FormReceipt;
+  },
   submitFundingInterest: (v: FundingValues) => apiPost<FormReceipt>('/forms/funding-interest', v),
   submitDonationInterest: (v: DonationValues) => apiPost<FormReceipt>('/forms/donation-interest', v),
 

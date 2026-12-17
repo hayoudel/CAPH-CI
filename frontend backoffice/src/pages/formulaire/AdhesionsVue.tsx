@@ -82,12 +82,20 @@ function DetailAdhesion({ id, onClose }: { id: number; onClose: () => void }) {
     const morale = d.typeDemandeur === "PERSONNE_MORALE";
     const etape = (statut: "VERIFICATION" | "VALIDATION_EN_COURS") =>
         action.mutate({ method: "post", path: `/admin/forms/memberships/${id}/step`, data: { statut }, succes: `Dossier passé à l'étape « ${labelOf(STATUTS.adhesion, statut)} »` });
+    const piecesRestantes = (() => {
+        const deja = new Set(d.pieces.map((p) => p.typePiece));
+        const AUTRES = "Autres pièces (facultatif)";
+        const base = ["Statuts de l'association","Règlement intérieur","Récépissé de déclaration","Procès-verbal de l'assemblée générale constitutive","Liste des membres du bureau"] as const;
+        return [...base.filter((p) => !deja.has(p)), AUTRES];
+    })();
     const complement = () =>
         confirm({
             title: "Demander un complément",
-            message: d.email ? `Le message sera envoyé à ${d.email}.` : "Aucun e-mail : contactez le demandeur par téléphone (" + d.telephone + ").",
+            message: (piecesRestantes.length <= 1
+                ? "Tous les documents demandables ont déjà été reçus. Vous pouvez uniquement demander des « Autres pièces » en précisant lesquelles."
+                : d.email ? `Le message sera envoyé à ${d.email}.` : "Aucun e-mail : contactez le demandeur par téléphone (" + d.telephone + ")."),
             confirmLabel: "Envoyer la demande",
-            requirePieces: true,
+            requirePieces: piecesRestantes,
             onConfirm: (payload: any) => action.mutateAsync({ method: "post", path: `/admin/forms/memberships/${id}/step`, data: { statut: "COMPLEMENT_DEMANDE", ...payload }, succes: "Complément demandé" }),
         });
     const comptes = morale ? [d.representantEmail, d.secretaireEmail, d.tresorierEmail].filter(Boolean).length : d.email ? 1 : 0;

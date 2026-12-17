@@ -2,6 +2,7 @@ import { useNavigation } from '../context/NavigationContext';
 import QueryState from '../components/QueryState';
 import { useDomains, useNews, useOpportunities, useProjects } from '../hooks/queries';
 import type { Domain, NewsItem, Opportunity, Project } from '../types';
+import DomainIcon from '../components/DomainIcon';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -266,8 +267,8 @@ function HomePageContent({ domains, projects, newsItems, opportunities }: { doma
                 className="group text-left p-5 rounded-xl bg-white border border-[#006B35] hover:border-[#006B35] hover:shadow-lg transition-all  cursor-pointer"
               >
                 <div className="flex items-start justify-between mb-4">
-                  <div className="w-12 h-12 rounded-xl bg-blue-50 flex items-center justify-center text-2xl group-hover:bg-blue-100 transition-colors" aria-hidden="true">
-                    {d.icon}
+                  <div className="w-12 h-12 rounded-xl bg-blue-50 flex items-center justify-center text-2xl text-[#006B35] group-hover:bg-blue-100 transition-colors" aria-hidden="true">
+                    <DomainIcon icon={d.icon} />
                   </div>
                   <span className="text-xs font-bold text-slate-300 font-display">0{i + 1}</span>
                 </div>

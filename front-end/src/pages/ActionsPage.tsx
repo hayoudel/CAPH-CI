@@ -4,6 +4,7 @@ import { useNavigation } from '../context/NavigationContext';
 import QueryState from '../components/QueryState';
 import { useDomains, useProjects } from '../hooks/queries';
 import type { Domain, Project } from '../types';
+import DomainIcon from '../components/DomainIcon';
 
 const domainDetails: Record<string, { tagline: string; commitments: string[] }> = {
   droits: {
@@ -47,7 +48,10 @@ function ActionsPageContent({ detail, domains, projects }: Props & { domains: Do
   const [selected, setSelected] = useState<string | null>(selectedId ?? null);
 
   const selectedDomain = domains.find(d => d.id === selected);
-  const selectedDetails = selected ? domainDetails[selected] : null;
+  // Domaines du back-office : accroche = résumé, engagements = lignes du contenu de la page
+  const selectedDetails = selected
+    ? (domainDetails[selected] ?? (selectedDomain ? { tagline: selectedDomain.description, commitments: (selectedDomain.content ?? '').split(/\r?\n/).map(x => x.replace(/^[-•*]\s*/, '').trim()).filter(Boolean) } : null))
+    : null;
 
   if (detail && selectedDomain && selectedDetails) {
     return (
@@ -62,7 +66,7 @@ function ActionsPageContent({ detail, domains, projects }: Props & { domains: Do
             <div className="grid lg:grid-cols-3 gap-10">
               <div className="lg:col-span-2 space-y-8">
                 <div>
-                  <div className="text-5xl mb-4" aria-hidden="true">{selectedDomain.icon}</div>
+                  <div className="text-5xl mb-4 text-blue-700" aria-hidden="true"><DomainIcon icon={selectedDomain.icon} className="w-12 h-12" /></div>
                   <p className="text-xl font-bold text-blue-700 font-display mb-5">{selectedDetails.tagline}</p>
                   <h2 className="text-2xl font-bold text-slate-900 font-display mb-4">Notre engagement</h2>
                   <ul className="space-y-3">
@@ -130,7 +134,7 @@ function ActionsPageContent({ detail, domains, projects }: Props & { domains: Do
                 onClick={() => { setSelected(d.id); navigate('action-detail', d.id); }}
                 className="group text-left p-6 rounded-xl border border-slate-500 hover:border-blue-300 hover:shadow-md transition-all bg-white"
               >
-                <div className="text-3xl mb-3" aria-hidden="true">{d.icon}</div>
+                <div className="text-3xl mb-3 text-blue-700" aria-hidden="true"><DomainIcon icon={d.icon} className="w-8 h-8" /></div>
                 <div className="text-xs text-blue-600 font-bold mb-2 font-display tracking-wider">DOMAINE 0{i + 1}</div>
                 <h3 className="font-bold text-slate-900 font-display mb-3">{d.title}</h3>
                 <p className="text-slate-500 text-xs leading-relaxed mb-4">{d.description}</p>
