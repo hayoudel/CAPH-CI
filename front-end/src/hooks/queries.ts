@@ -13,6 +13,7 @@ export const queryKeys = {
   organizations: ['organizations'] as const,
   media: ['media'] as const,
   resources: ['resources'] as const,
+  consulting: ['consulting'] as const,
   testimonials: ['testimonials'] as const,
 };
 
@@ -30,4 +31,5 @@ export const useOpportunities = () =>
 export const useOrganizations = () => useQuery({ queryKey: queryKeys.organizations, queryFn: api.organizations });
 export const useMedia = () => useQuery({ queryKey: queryKeys.media, queryFn: api.media });
 export const useResources = () => useQuery({ queryKey: queryKeys.resources, queryFn: api.resources });
+export const useConsulting = () => useQuery({ queryKey: queryKeys.consulting, queryFn: api.consulting });
 export const useTestimonials = () => useQuery({ queryKey: queryKeys.testimonials, queryFn: api.testimonials });

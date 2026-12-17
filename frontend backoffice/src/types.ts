@@ -26,7 +26,7 @@ export type StatutValidation = "EN_ATTENTE" | "VALIDEE" | "REFUSEE";
 export type ListeReferentiel = "REGION" | "CATEGORIE_ACTUALITE" | "TYPE_OPPORTUNITE" | "SECTEUR" | "TYPE_EVENEMENT" | "TYPE_HANDICAP" | "TYPE_PARTENAIRE" | "CATEGORIE_DOCUMENT" | "PUBLIC_CIBLE";
 export type Referentiel = OptionRef & { liste: ListeReferentiel; ordre: number };
 export type ListeRef = { liste: ListeReferentiel; libelle: string; module: string; actives: number; options: Referentiel[] };
-export type Domaine = { id: number; slug: string; titre: string; icone: string | null; resume: string | null; actif: boolean; ordre: number };
+export type Domaine = { id: number; slug: string; titre: string; icone: string | null; resume: string | null; contenu?: string | null; actif: boolean; ordre: number };
 
 type Validation = {
     adherent: AdherentRef | null; adherentId: number | null; soumisPar: Personne | null;
@@ -194,3 +194,18 @@ export type RoleInfo = { value: Role; label: string; description: string; espace
 export type EntreeJournal = { id: number; horodatage: string; userId: number | null; utilisateurNom: string; module: string; action: string };
 
 export type FichierEnvoye = { url: string; nomFichier: string; mimeType: string; taille: number };
+
+// ─── Cabinet de conseil ───
+export type CabinetService = { id: number; slug: string; titre: string; description: string | null; icone: string | null; ordre: number; actif: boolean; _count: { formations: number; devis: number } };
+export type CabinetFormation = {
+    id: number; slug: string; titre: string; expertiseId: number | null; expertise: { id: number; titre: string } | null; description: string | null;
+    duree: string | null; publicVise: string | null; modalite: string | null; prix: number | null; dateSession: string | null; lieu: string | null;
+    inscriptionOuverte: boolean; placesMax: number | null; statut: StatutPublication; createdAt: string; updatedAt: string; _count: { inscriptions: number };
+};
+export type StatutDevis = "NOUVELLE" | "EN_ETUDE" | "DEVIS_ENVOYE" | "ACCEPTE" | "REFUSE";
+export type DemandeDevis = {
+    id: number; reference: string; organisation: string; nomContact: string; fonction: string | null; telephone: string; email: string;
+    expertiseId: number | null; expertise: { id: number; titre: string } | null; besoin: string; delaiSouhaite: string | null; statut: StatutDevis;
+    noteInterne: string | null; traiteePar: { id: number; nom: string; prenoms: string } | null; createdAt: string; updatedAt: string;
+};
+export type CabinetInfos = { presentation?: string; mission?: string; adresse?: string; telephone?: string; email?: string | null; horaires?: string; imageUrl?: string | null; siteWeb?: string | null };

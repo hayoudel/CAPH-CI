@@ -3,6 +3,7 @@ import {
   agendaEvents, delegations, domains, mediaItems, newsItems, ophList, opportunities, projects, resources, stats,
 } from '../data/fixtures';
 import { flagProvisional } from '../data/provisional';
+import { consultingServices, consultingTrainings } from '../data/consulting';
 import {
   contactSchema, donationSchema, fundingSchema, loginSchema, membershipSchema, partnershipSchema, quoteSchema,
 } from '../../schemas/forms';
@@ -154,6 +155,26 @@ export const handlers = [
     return item ? HttpResponse.json(item) : notFound('Opportunité');
   }),
   http.get(`${BASE}/public/partners`, async () => { await delay(LATENCY); return HttpResponse.json([]); }),
+  // Domaines, documents et cabinet : mêmes routes que l'API (fixtures au format du site, converties par les adaptateurs)
+  ...list('public/domains', data.domains),
+  http.get(`${BASE}/public/documents`, async () => {
+    await delay(LATENCY);
+    return HttpResponse.json({ items: data.resources, meta: { total: data.resources.length, page: 1, limit: 100 } });
+  }),
+  http.get(`${BASE}/public/consulting`, async () => {
+    await delay(LATENCY);
+    return HttpResponse.json({
+      infos: {},
+      services: consultingServices.map((x, i) => ({ id: String(i + 1), ...x })),
+      trainings: consultingTrainings,
+      catalogue: null,
+    });
+  }),
+  http.post(`${BASE}/public/consulting/quote-requests`, async () => { await delay(LATENCY); return HttpResponse.json(receipt('quote-request'), { status: 201 }); }),
+  http.post(`${BASE}/public/consulting/trainings/:id/registrations`, async () => {
+    await delay(LATENCY);
+    return HttpResponse.json({ id: 0, message: 'Simulation — aucune donnée n’a été transmise ni conservée.', createdAt: new Date().toISOString() }, { status: 201 });
+  }),
   http.post(`${BASE}/public/partnership-requests`, async ({ request }) => {
     await delay(LATENCY);
     const result = partnershipSchema.safeParse(await request.json().catch(() => null));

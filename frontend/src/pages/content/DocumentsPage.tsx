@@ -1,5 +1,6 @@
+import { FileText, FolderOpen, Plus } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useId, useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { api } from '../../api/client';
 import type { DocumentMembre, DocumentPropose, Paginated } from '../../api/types';
 import { useAuth } from '../../auth/AuthContext';
@@ -77,7 +78,7 @@ function DocumentForm({ edit, onClose, onDone }: { edit?: DocumentPropose; onClo
   );
 }
 
-function Bibliotheque() {
+function Bibliotheque({ onglets }: { onglets?: ReactNode }) {
   const f = useListParams();
   const categories = useOptions('CATEGORIE_DOCUMENT');
   const [text, setText] = useState(f.get('q'));
@@ -88,6 +89,8 @@ function Bibliotheque() {
   return (
     <>
       <form className="panel" role="search" aria-label="Rechercher un document" onSubmit={(e) => { e.preventDefault(); f.set('q', text.trim()); }}>
+        {onglets && <div className="panel__onglets">{onglets}</div>}
+        <p className="filtres__titre">Rechercher un document</p>
         <div className="filters">
           <TextField label="Titre ou description" type="search" value={text} onChange={(e) => setText(e.target.value)} />
           <SelectField label="Catégorie" value={f.get('categorieId')} placeholder="Toutes les catégories" options={categories} onChange={(e) => f.set('categorieId', e.target.value)} />
@@ -97,26 +100,31 @@ function Bibliotheque() {
           <Button type="submit">Rechercher</Button>
         </div>
       </form>
-      <div aria-live="polite">
-        {list.isLoading && <Spinner />}
-        {list.isError && <Alert kind="error" title="Chargement impossible">{list.error.message}</Alert>}
-        {list.data && <p><strong>{total}</strong> {total > 1 ? 'documents trouvés' : 'document trouvé'}</p>}
+      <div className="section-head" aria-live="polite">
+        <h2>Bibliothèque</h2>
+        {list.data && <p>{total} {total > 1 ? 'documents trouvés' : 'document trouvé'}</p>}
       </div>
+      {list.isLoading && <Spinner />}
+      {list.isError && <Alert kind="error" title="Chargement impossible">{list.error.message}</Alert>}
       {list.data && total === 0 && <p className="empty">{hasFilter ? 'Aucun document ne correspond à votre recherche.' : 'Aucun document n’est disponible pour le moment.'}</p>}
       {list.data && total > 0 && (
         <ul className="stack-list">
           {list.data.items.map((d) => (
             <li key={d.id}>
-              <article className="panel">
-                <h2 className="panel__title">{d.titre}</h2>
-                <p className="item__meta">
-                  <span className="badge badge--grey">{d.categorie.libelle}</span>{' '}
-                  {d.visibilite === 'MEMBRES' && <><span className="badge badge--orange">Réservé aux membres</span>{' '}</>}
-                  {d.annee ? `${d.annee} · ` : ''}Mis en ligne le {formatDate(d.createdAt)} — {d.nomFichier} ({formatSize(d.taille)})
-                  {d.adherent ? ` · Proposé par ${d.adherent.sigle ?? d.adherent.denomination}` : ''}
-                </p>
-                {d.description && <p>{d.description}</p>}
-                <DownloadButton path={`/member/documents/${d.id}/download`} name={d.nomFichier} label={`Télécharger « ${d.titre} »`} />
+              <article className="panel ligne">
+                <span className="icon-tile" aria-hidden="true"><FileText size={20} /></span>
+                <div className="ligne__corps">
+                  <h3 className="carte__titre">{d.titre}</h3>
+                  <p className="carte__meta">
+                    {d.categorie.libelle} · {d.annee ? `${d.annee} · ` : ''}Mis en ligne le {formatDate(d.createdAt)} — {d.nomFichier} ({formatSize(d.taille)})
+                    {d.adherent ? ` · Proposé par ${d.adherent.sigle ?? d.adherent.denomination}` : ''}
+                  </p>
+                  {d.description && <p className="carte__meta" style={{ marginTop: 'var(--space-1)' }}>{d.description}</p>}
+                </div>
+                <div className="ligne__fin">
+                  {d.visibilite === 'MEMBRES' && <span className="badge badge--orange">Réservé aux membres</span>}
+                  <DownloadButton path={`/member/documents/${d.id}/download`} name={d.nomFichier} label={`Télécharger « ${d.titre} »`} />
+                </div>
               </article>
             </li>
           ))}
@@ -135,6 +143,7 @@ export function DocumentsPage() {
   const vue = proposer && f.get('vue') === 'propositions' ? 'propositions' : 'publies';
   const [form, setForm] = useState<{ edit?: DocumentPropose } | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
+  const onglets = proposer ? <Vues vue={vue} publies="Bibliothèque" onChange={(v) => f.set('vue', v === 'publies' ? '' : v)} /> : undefined;
   return (
     <>
       <header className="page-head page-head--actions">
@@ -142,13 +151,12 @@ export function DocumentsPage() {
           <h1>Documents</h1>
           <p>Guides, formulaires, comptes rendus et ressources mis à disposition des membres.</p>
         </div>
-        {proposer && <div className="page-head__actions"><Button onClick={() => { setNotice(null); setForm({}); }}>+ Proposer un document</Button></div>}
+        {proposer && <div className="page-head__actions"><Button onClick={() => { setNotice(null); setForm({}); }}><Plus aria-hidden="true" size={18} />Proposer un document</Button></div>}
       </header>
       {form && <DocumentForm edit={form.edit} onClose={() => setForm(null)} onDone={(n) => { setForm(null); setNotice(n); f.set('vue', 'propositions'); }} />}
       <div className="stack">
-        {proposer && <Vues vue={vue} publies="Bibliothèque" onChange={(v) => f.set('vue', v === 'publies' ? '' : v)} />}
-        {vue === 'publies' ? <Bibliotheque /> : (
-          <MesPropositions<DocumentPropose> type="documents" what="Document" notice={notice} setNotice={setNotice} onEdit={(p) => setForm({ edit: p })}
+        {vue === 'publies' ? <Bibliotheque onglets={onglets} /> : (
+          <MesPropositions<DocumentPropose> type="documents" onglets={onglets} icon={FolderOpen} what="Document" notice={notice} setNotice={setNotice} onEdit={(p) => setForm({ edit: p })}
             details={(p) => (
               <>
                 <p className="item__meta" style={{ margin: 0 }}>{p.categorie.libelle} · {VISIBILITES[p.visibilite]} · {p.nomFichier} ({formatSize(p.taille)})</p>

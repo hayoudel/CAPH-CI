@@ -2,93 +2,31 @@ import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import PageHero from '../components/PageHero';
 import { api } from '../api';
+import { useConsulting } from '../hooks/queries';
+import DomainIcon from '../components/DomainIcon';
+import TrainingRegistration from '../components/TrainingRegistration';
 import { quoteSchema } from '../schemas/forms';
 import { useZodForm } from '../components/forms/useZodForm';
 import { a11y, ApiErrorAlert, ErrorSummary, FieldError } from '../components/forms/FormKit';
 import { useNavigation } from '../context/NavigationContext';
 
-const services = [
-  { icon: '💼', title: 'Emploi inclusif & RSE', description: 'Accompagnement des entreprises dans leur démarche d\'inclusion professionnelle des personnes handicapées. Audit, stratégie RSE/ESG, recrutement inclusif, maintien dans l\'emploi.' },
-  { icon: '🌐', title: 'Accessibilité numérique', description: 'Audit d\'accessibilité web (WCAG 2.2), recommandations, formation des équipes techniques, certification et mise en conformité des sites et applications.' },
-  { icon: '♿', title: 'Accessibilité physique', description: 'Audit d\'accessibilité des locaux, bâtiments et espaces publics. Recommandations de mise en conformité selon les normes nationales et internationales.' },
-  { icon: '🎓', title: 'Formation & Sensibilisation', description: 'Modules de formation sur mesure : sensibilisation au handicap, management inclusif, communication accessible, diversité et inclusion en milieu professionnel.' },
-  { icon: '📋', title: 'Certification & Gouvernance', description: 'Accompagnement à la certification Emploi Inclusif, développement de politiques inclusion, formation des dirigeants et DRH, indicateurs RSE handicap.' },
-  { icon: '🚀', title: 'Innovation & Technologies', description: 'Conseil en technologies d\'assistance, accessibilité des produits numériques, design universel, accompagnement de startups inclusives.' },
-  { icon: '🏢', title: 'Développement organisationnel', description: 'Renforcement des capacités des OPH, structuration organisationnelle, gouvernance, planification stratégique, mobilisation de ressources.' },
-  { icon: '💬', title: 'Communication accessible', description: 'Audit de communication, production de contenus accessibles (LSF, FALC, audiodescription, sous-titrage), formation aux bonnes pratiques.' },
-];
-
-const trainings = [
-  {
-    id: 't1',
-    title: 'Sensibilisation au handicap en milieu professionnel',
-    duration: '1 jour',
-    level: 'Tous niveaux',
-    price: 'Sur devis',
-    format: 'Présentiel / Distanciel',
-    description: 'Module clé en main pour sensibiliser les collaborateurs et managers au handicap : représentations, types de handicap, communication adaptée, bonnes pratiques RH.',
-    objectives: ['Démystifier les représentations sur le handicap', 'Acquérir un vocabulaire approprié', 'Identifier les ajustements raisonnables possibles', 'Savoir accueillir et intégrer un collaborateur handicapé'],
-    audience: 'Tous collaborateurs, managers, DRH',
-    certification: false,
-  },
-  {
-    id: 't2',
-    title: 'Accessibilité numérique — standards WCAG 2.2',
-    duration: '5 jours',
-    level: 'Développeurs & UX',
-    price: 'Sur devis',
-    format: 'Présentiel / En ligne',
-    description: 'Formation intensive sur les standards d\'accessibilité web : WCAG 2.2, ARIA, tests avec lecteurs d\'écran, outils d\'audit automatique, mise en conformité.',
-    objectives: ['Maîtriser les 4 principes WCAG (POUR)', 'Utiliser les technologies d\'assistance en test', 'Auditer et corriger l\'accessibilité d\'une interface', 'Obtenir la certification d\'auditeur accessibilité'],
-    audience: 'Développeurs web, designers UX/UI, chefs de projet digital',
-    certification: true,
-  },
-  {
-    id: 't3',
-    title: 'Manager inclusif — Intégrer le handicap en équipe',
-    duration: '2 jours',
-    level: 'Managers & DRH',
-    price: 'Sur devis',
-    format: 'Présentiel',
-    description: 'Formation pratique pour les managers et DRH : comment accueillir, maintenir dans l\'emploi et manager efficacement un collaborateur en situation de handicap.',
-    objectives: ['Comprendre le cadre légal de l\'emploi des PH', 'Mener un entretien d\'intégration adapté', 'Identifier et mettre en place des aménagements de poste', 'Gérer les situations délicates avec bienveillance'],
-    audience: 'Managers de proximité, DRH, responsables d\'équipe',
-    certification: false,
-  },
-  {
-    id: 't4',
-    title: 'Communication accessible et inclusive',
-    duration: '2 jours',
-    level: 'Communicants',
-    price: 'Sur devis',
-    format: 'Présentiel / Distanciel',
-    description: 'Apprenez à produire des contenus accessibles : documents Word et PDF, présentations, réseaux sociaux, vidéos avec sous-titres, langage simple (FALC).',
-    objectives: ['Rédiger des documents accessibles', 'Créer des visuels conformes aux standards d\'accessibilité', 'Produire des vidéos accessibles (sous-titres, audiodescription)', 'Appliquer le FALC dans les communications institutionnelles'],
-    audience: 'Chargés de communication, graphistes, community managers',
-    certification: false,
-  },
-  {
-    id: 't5',
-    title: 'Stratégie RSE/ESG et handicap',
-    duration: '1 jour',
-    level: 'Dirigeants & DRH',
-    price: 'Sur devis',
-    format: 'Présentiel',
-    description: 'Formation stratégique pour les dirigeants : comment intégrer le handicap dans la politique RSE/ESG, les reporting extra-financiers et la marque employeur.',
-    objectives: ['Comprendre les enjeux RSE liés au handicap', 'Structurer un plan d\'action inclusion handicap', 'Piloter les indicateurs et le reporting handicap', 'Valoriser l\'engagement inclusion dans la communication externe'],
-    audience: 'Dirigeants, DG, Directeurs RSE, DRH',
-    certification: false,
-  },
-];
-
 type Props = { showDevis?: boolean };
 
 export default function CabinetPage({ showDevis }: Props) {
   const { navigate } = useNavigation();
+  // Données publiées depuis le back-office (Espace CAPH-CI › Cabinet de conseil)
+  const q_cabinet = useConsulting();
+  const services = q_cabinet.data?.services ?? [];
+  const trainings = q_cabinet.data?.trainings ?? [];
+  const catalogueUrl = q_cabinet.data?.catalogue?.downloadUrl;
+  const infos = q_cabinet.data?.infos ?? {};
   const [showForm, setShowForm] = useState(showDevis ?? false);
   const [submitted, setSubmitted] = useState(false);
-  const { register, handleSubmit, reset, formState: { errors, submitCount } } = useZodForm(quoteSchema, { organisation: '', contact: '', email: '', service: '', message: '' });
-  const mutation = useMutation({ mutationFn: api.submitQuoteRequest, onSuccess: () => setSubmitted(true) });
+  const { register, handleSubmit, reset, formState: { errors, submitCount } } = useZodForm(quoteSchema, { organisation: '', contact: '', email: '', telephone: '', service: '', message: '' });
+  const mutation = useMutation({
+    mutationFn: (v: Parameters<typeof api.submitQuoteRequest>[0]) => api.submitQuoteRequest({ ...v, serviceId: services.find(s => s.title === v.service)?.id }),
+    onSuccess: () => setSubmitted(true),
+  });
   const onSubmit = handleSubmit(values => mutation.mutateAsync(values).catch(() => undefined));
   const [selectedTraining, setSelectedTraining] = useState<string | null>(null);
 
@@ -127,7 +65,7 @@ export default function CabinetPage({ showDevis }: Props) {
 
                 <p className="text-slate-700 leading-relaxed mb-8 text-lg">{training.description}</p>
 
-                <div className="mb-8">
+                {training.objectives.length > 0 && <div className="mb-8">
                   <h2 className="text-xl font-bold text-slate-900 font-display mb-4">Objectifs pédagogiques</h2>
                   <ul className="space-y-3">
                     {training.objectives.map((obj, i) => (
@@ -137,7 +75,7 @@ export default function CabinetPage({ showDevis }: Props) {
                       </li>
                     ))}
                   </ul>
-                </div>
+                </div>}
 
                 <div className="bg-blue-50 border border-blue-200 rounded-xl p-6">
                   <h3 className="font-bold text-slate-900 font-display mb-2">Public cible</h3>
@@ -153,6 +91,9 @@ export default function CabinetPage({ showDevis }: Props) {
                     { label: 'Format', value: training.format },
                     { label: 'Public', value: training.level },
                     { label: 'Tarif', value: training.price },
+                    ...(training.dateSession ? [{ label: 'Session', value: new Date(training.dateSession).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) }] : []),
+                    ...(training.lieu ? [{ label: 'Lieu', value: training.lieu }] : []),
+                    ...(training.placesRestantes != null ? [{ label: 'Places restantes', value: String(training.placesRestantes) }] : []),
                   ].map(i => (
                     <div key={i.label}>
                       <div className="text-xs text-slate-500">{i.label}</div>
@@ -160,6 +101,7 @@ export default function CabinetPage({ showDevis }: Props) {
                     </div>
                   ))}
                 </div>
+                {training.inscriptionOuverte && training.placesRestantes !== 0 && <TrainingRegistration trainingId={training.id} />}
                 <button
                   onClick={() => { setSelectedTraining(null); setShowForm(true); }}
                   className="w-full py-3 bg-blue-600 text-white rounded-xl font-semibold hover:bg-blue-700 transition-colors text-sm"
@@ -198,10 +140,11 @@ export default function CabinetPage({ showDevis }: Props) {
           <div className="flex gap-3 flex-wrap">
             <button onClick={() => setShowForm(true)} className="px-5 py-2.5 bg-white text-blue-600 rounded-lg font-semibold hover:bg-blue-50 transition-colors text-sm">Demander un devis</button>
             <a
-              href="https://caph-ci.org/catalogue-2026.pdf"
+              href={catalogueUrl ?? '#'}
+              aria-disabled={!catalogueUrl}
               download
               className="px-5 py-2.5 border border-white/30 text-white rounded-lg font-medium hover:bg-white/10 transition-colors text-sm flex items-center gap-2"
-              onClick={e => e.preventDefault()}
+              onClick={e => { if (!catalogueUrl) e.preventDefault(); }}
             >
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
@@ -212,15 +155,35 @@ export default function CabinetPage({ showDevis }: Props) {
         </div>
       </div>
 
+      {/* Informations du cabinet (back-office › Cabinet de conseil › Cabinet) */}
+      {(infos.presentation || infos.mission || infos.adresse || infos.telephone || infos.email || infos.horaires) && (
+        <section className="py-12 bg-white border-b border-slate-100">
+          <div className="max-w-7xl mx-auto px-4 grid lg:grid-cols-3 gap-8">
+            <div className="lg:col-span-2 space-y-4">
+              {infos.imageUrl && <img src={infos.imageUrl} alt="" className="w-full max-h-64 object-cover rounded-xl" />}
+              {infos.presentation && <p className="text-slate-700 leading-relaxed whitespace-pre-line">{infos.presentation}</p>}
+              {infos.mission && <div><h2 className="text-lg font-bold text-slate-900 font-display mb-2">Notre mission</h2><p className="text-slate-600 text-sm leading-relaxed whitespace-pre-line">{infos.mission}</p></div>}
+            </div>
+            <div className="p-5 rounded-xl bg-slate-50 border border-slate-200 space-y-3 text-sm h-fit">
+              <h2 className="font-bold text-slate-900 font-display">Nous joindre</h2>
+              {infos.adresse && <p><span className="block text-xs text-slate-500">Adresse</span>{infos.adresse}</p>}
+              {infos.telephone && <p><span className="block text-xs text-slate-500">Téléphone</span><a href={`tel:${infos.telephone}`} className="text-blue-600 hover:underline">{infos.telephone}</a></p>}
+              {infos.email && <p><span className="block text-xs text-slate-500">E-mail</span><a href={`mailto:${infos.email}`} className="text-blue-600 hover:underline">{infos.email}</a></p>}
+              {infos.horaires && <p><span className="block text-xs text-slate-500">Horaires</span>{infos.horaires}</p>}
+              {infos.siteWeb && <p><a href={infos.siteWeb} target="_blank" rel="noreferrer" className="text-blue-600 hover:underline">Site internet</a></p>}
+            </div>
+          </div>
+        </section>
+      )}
       {/* Services */}
       <section className="py-16 bg-white">
         <div className="max-w-7xl mx-auto px-4">
           <h2 className="text-2xl font-bold text-slate-900 font-display mb-2">Nos domaines d'expertise</h2>
-          <p className="text-slate-500 mb-8">Le Cabinet CAPH-CI Conseil propose 8 domaines d'expertise complémentaires pour accompagner votre organisation vers l'inclusion.</p>
+          <p className="text-slate-500 mb-8">Le Cabinet CAPH-CI Conseil propose des domaines d'expertise complémentaires pour accompagner votre organisation vers l'inclusion.</p>
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
             {services.map(s => (
               <div key={s.title} className="p-5 rounded-xl border border-slate-200 hover:border-blue-200 hover:shadow-sm transition-all">
-                <div className="text-2xl mb-3" aria-hidden="true">{s.icon}</div>
+                <div className="text-2xl mb-3 text-blue-600" aria-hidden="true"><DomainIcon icon={s.icon} /></div>
                 <h3 className="font-bold text-slate-900 font-display text-sm mb-2">{s.title}</h3>
                 <p className="text-slate-500 text-xs leading-relaxed">{s.description}</p>
               </div>
@@ -238,10 +201,11 @@ export default function CabinetPage({ showDevis }: Props) {
               <p className="text-slate-500 text-sm mt-1">Toutes nos formations sont disponibles en présentiel et en distanciel</p>
             </div>
             <a
-              href="/catalogue-formations-2026.pdf"
+              href={catalogueUrl ?? '#'}
+              aria-disabled={!catalogueUrl}
               download
               className="flex items-center gap-2 px-4 py-2 rounded-lg border border-blue-600 text-blue-600 text-sm font-medium hover:bg-blue-50 transition-colors"
-              onClick={e => e.preventDefault()}
+              onClick={e => { if (!catalogueUrl) e.preventDefault(); }}
             >
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
@@ -329,10 +293,11 @@ export default function CabinetPage({ showDevis }: Props) {
           </p>
           <div className="flex gap-4 justify-center flex-wrap">
             <a
-              href="/catalogue-formations-2026.pdf"
+              href={catalogueUrl ?? '#'}
+              aria-disabled={!catalogueUrl}
               download
               className="inline-flex items-center gap-2.5 px-6 py-3 bg-blue-600 text-white rounded-lg font-semibold hover:bg-blue-500 transition-colors"
-              onClick={e => e.preventDefault()}
+              onClick={e => { if (!catalogueUrl) e.preventDefault(); }}
             >
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
@@ -420,6 +385,7 @@ export default function CabinetPage({ showDevis }: Props) {
                   { id: 'organisation', label: 'Organisation *', type: 'text', placeholder: 'Nom de votre organisation', key: 'organisation' as const },
                   { id: 'contact', label: 'Nom & Prénom *', type: 'text', placeholder: 'Votre nom', key: 'contact' as const },
                   { id: 'email', label: 'Email *', type: 'email', placeholder: 'votre@email.com', key: 'email' as const },
+                  { id: 'telephone', label: 'Téléphone *', type: 'tel', placeholder: '07 00 00 00 00', key: 'telephone' as const },
                 ].map(f => (
                   <div key={f.id}>
                     <label htmlFor={f.id} className="block text-sm font-medium text-slate-700 mb-1">{f.label}</label>

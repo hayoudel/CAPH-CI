@@ -1,3 +1,4 @@
+import { Building2, Check, MapPin } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, ApiError } from '../../api/client';
@@ -83,18 +84,23 @@ export function OrganizationPage() {
       </div>
 
       <section className="panel" aria-labelledby="ident">
-        <h2 id="ident" className="panel__title">Identité</h2>
-        <dl className="dl">
-          <dt>Dénomination</dt><dd>{o.denomination ?? '—'}</dd>
-          <dt>N° d’adhérent</dt><dd>{o.numeroAdherent}</dd>
-          <dt>Statut</dt><dd><span className={o.statut === 'ACTIF' ? 'badge badge--green' : 'badge badge--orange'}>{STATUTS_ADHERENT[o.statut] ?? o.statut}</span>{o.membreHonoraire && <> <span className="badge badge--grey">Membre honoraire</span></>}</dd>
-          <dt>N° de récépissé</dt><dd>{o.numeroRecepisse ?? 'Non renseigné'}</dd>
-          <dt>Délégations</dt><dd>{o.delegationsOph.map((d) => d.nom).join(', ') || 'Aucune'}</dd>
-          <dt>Région</dt><dd>{o.region?.libelle ?? 'Non renseignée'}</dd>
-          <dt>Membre depuis le</dt><dd>{formatDate(o.dateAdhesion)}</dd>
-          <dt>Comptes de l’équipe</dt><dd>{o.nombreComptes}</dd>
+        <div className="carte__haut">
+          <h2 id="ident" className="stat__tete"><span className="icon-tile icon-tile--sm" aria-hidden="true"><Building2 size={18} /></span>Identité</h2>
+          <p className="tags" style={{ margin: 0 }}>
+            <span className={o.statut === 'ACTIF' ? 'badge badge--green' : 'badge badge--orange'}>{o.statut === 'ACTIF' && <Check aria-hidden="true" size={14} />}{STATUTS_ADHERENT[o.statut] ?? o.statut}</span>
+            {o.membreHonoraire && <> <span className="badge badge--grey">Membre honoraire</span></>}
+          </p>
+        </div>
+        <dl className="fiche">
+          <div><dt>Dénomination</dt><dd>{o.denomination ?? '—'}</dd></div>
+          <div><dt>N° d’adhérent</dt><dd>{o.numeroAdherent}</dd></div>
+          <div><dt>N° de récépissé</dt><dd>{o.numeroRecepisse ?? 'Non renseigné'}</dd></div>
+          <div><dt>Délégations</dt><dd>{o.delegationsOph.map((d) => d.nom).join(', ') || 'Aucune'}</dd></div>
+          <div><dt>Région</dt><dd>{o.region?.libelle ?? 'Non renseignée'}</dd></div>
+          <div><dt>Membre depuis le</dt><dd>{formatDate(o.dateAdhesion)}</dd></div>
+          <div><dt>Comptes de l’équipe</dt><dd>{o.nombreComptes}</dd></div>
         </dl>
-        <p className="item__meta" style={{ marginTop: 'var(--space-4)' }}>
+        <p className="item__meta" style={{ margin: 0 }}>
           La dénomination, le numéro d’adhérent, le récépissé et les délégations sont gérés par la CAPH-CI. Pour les corriger, contactez-nous.
         </p>
       </section>
@@ -103,7 +109,7 @@ export function OrganizationPage() {
         onChange={async (logoUrl) => { await enregistrer({ logoUrl }); await qc.invalidateQueries({ queryKey: ['org'] }); }} />
 
       <form onSubmit={submit} noValidate className="panel" aria-labelledby="coord">
-        <h2 id="coord" className="panel__title">Coordonnées et activités</h2>
+        <h2 id="coord" className="stat__tete" style={{ marginBottom: 'var(--space-4)' }}><span className="icon-tile icon-tile--sm" aria-hidden="true"><MapPin size={18} /></span>Coordonnées et activités</h2>
         <Flash notice={notice} />
         <div className="form-grid">
           <TextField label="Sigle" value={form.sigle} disabled={!editable} maxLength={40} onChange={(e) => set('sigle', e.target.value)} error={errors.sigle} />
@@ -118,7 +124,7 @@ export function OrganizationPage() {
           hint="Affichée sur la fiche de l’organisation dans l’annuaire." />
         <CheckGroup legend="Types de handicap concernés" items={handicaps.map((h) => ({ id: h.value, label: h.label }))} selected={form.typeHandicapIds}
           onChange={(v) => set('typeHandicapIds', v)} disabled={!editable} />
-        <h3>Représentant légal</h3>
+        <h3 className="fiche__soustitre sous-section">Représentant légal</h3>
         <div className="form-grid">
           <TextField label="Nom et prénoms" value={form.representantNom} disabled={!editable} onChange={(e) => set('representantNom', e.target.value)} error={errors.representantNom} />
           <TextField label="Fonction" value={form.representantFonction} disabled={!editable} onChange={(e) => set('representantFonction', e.target.value)} error={errors.representantFonction} />

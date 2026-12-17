@@ -6,6 +6,8 @@ export type Domain = {
   title: string;
   description: string;
   color: string;
+  /** Texte détaillé de la page du domaine (back-office → Domaines). */
+  content?: string;
 };
 
 export type ProjectMedia = {
@@ -123,6 +125,8 @@ export type Resource = {
   description: string;
   pages?: number;
   size?: string;
+  /** Lien de téléchargement (API publique). */
+  downloadUrl?: string;
 };
 
 export type MediaItem = {
@@ -211,3 +215,15 @@ export type PartnershipStatus = {
   /** Toujours vrai : statut fictif, aucune demande réelle n'est consultée. */
   simulated: true;
 };
+/** Cabinet de conseil (GET /public/consulting). */
+export type ConsultingService = { id: string; icon: string; title: string; description: string };
+export type ConsultingTraining = {
+  id: string; title: string; duration: string; level: string; price: string; format: string; description: string;
+  objectives: string[]; audience: string; certification: boolean; service?: string;
+  dateSession?: string; lieu?: string; inscriptionOuverte?: boolean; placesRestantes?: number | null;
+};
+export type ConsultingInfos = {
+  presentation?: string; mission?: string; adresse?: string; telephone?: string; email?: string | null;
+  horaires?: string; imageUrl?: string | null; siteWeb?: string | null;
+};
+export type ConsultingData = { infos: ConsultingInfos; services: ConsultingService[]; trainings: ConsultingTraining[]; catalogue: Resource | null };

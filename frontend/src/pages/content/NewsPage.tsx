@@ -1,3 +1,5 @@
+import { LienFleche } from '../../ui/LienFleche';
+import { Newspaper, Plus } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
@@ -124,7 +126,7 @@ export function NewsListPage() {
           <h1>Mes actualités</h1>
           <p>Proposez une actualité de votre organisation et suivez son traitement. La CAPH-CI la valide avant publication sur le site.</p>
         </div>
-        <div className="page-head__actions"><Button onClick={() => { setFormNotice(null); setAdding(true); }}>+ Proposer une actualité</Button></div>
+        <div className="page-head__actions"><Button onClick={() => { setFormNotice(null); setAdding(true); }}><Plus aria-hidden="true" size={18} />Proposer une actualité</Button></div>
       </header>
       <Flash notice={notice} />
       {adding && (
@@ -137,34 +139,35 @@ export function NewsListPage() {
       {deleting && <ConfirmDelete what="Actualité" title={deleting.titre} path={cheminProposition('news', deleting.id)} invalidate={['news']} onClose={() => setDeleting(null)} onDone={(n) => { setDeleting(null); setNotice(n); }} />}
       <div className="stack">
         <div className="panel">
+          <p className="filtres__titre">Filtres</p>
           <div className="filters">
             <SelectField label="État" value={f.get('statut')} placeholder="Tous les états" options={OPTIONS_VALIDATION} onChange={(e) => f.set('statut', e.target.value)} />
           </div>
         </div>
-        <div aria-live="polite">
-          {list.isLoading && <Spinner />}
-          {list.isError && <Alert kind="error" title="Chargement impossible">{list.error.message}</Alert>}
-          {list.data && <p><strong>{total}</strong> {total > 1 ? 'propositions' : 'proposition'}</p>}
+        <div className="section-head" aria-live="polite">
+          <h2>Mes propositions d’actualités</h2>
+          {list.data && <p>{total} {total > 1 ? 'propositions' : 'proposition'}</p>}
         </div>
+        {list.isLoading && <Spinner />}
+        {list.isError && <Alert kind="error" title="Chargement impossible">{list.error.message}</Alert>}
         {list.data && total === 0 && <p className="empty">{f.get('statut') ? 'Aucune proposition dans cet état.' : 'Vous n’avez pas encore proposé d’actualité. Utilisez « + Proposer une actualité » pour commencer.'}</p>}
         {list.data && total > 0 && (
-          <ul className="stack-list">
+          <ul className="card-grid">
             {list.data.items.map((n) => (
               <li key={n.id}>
-                <article className="panel">
-                  <h2 className="panel__title"><Link to={`/espace/actualites/${n.id}`}>{n.titre}</Link></h2>
-                  <p className="item__meta">
-                    <ValidationBadge statut={n.statutValidation} /> <span className="badge badge--grey">{n.categorie.libelle}</span>{' '}
-                    Modifiée le {formatDate(n.updatedAt)}{n.soumisPar ? ` par ${n.soumisPar.prenoms} ${n.soumisPar.nom}` : ''}
-                  </p>
-                  {n.resume && <p style={{ margin: 0 }}>{n.resume}</p>}
-                  {n.statutValidation === 'REFUSEE' && <p style={{ margin: 0 }}><strong>Refusée :</strong> {n.motifRefus}</p>}
+                <article className="panel carte">
+                  <div className="carte__haut"><span className="icon-tile" aria-hidden="true"><Newspaper size={20} /></span><ValidationBadge statut={n.statutValidation} /></div>
+                  <h3 className="carte__titre"><Link to={`/espace/actualites/${n.id}`}>{n.titre}</Link></h3>
+                  <p className="carte__meta">{n.categorie.libelle} · Modifiée le {formatDate(n.updatedAt)}{n.soumisPar ? ` par ${n.soumisPar.prenoms} ${n.soumisPar.nom}` : ''}</p>
+                  {n.resume && <p className="carte__meta project-card__body">{n.resume}</p>}
+                  {n.statutValidation === 'REFUSEE' && <p className="carte__meta"><strong>Refusée :</strong> {n.motifRefus}</p>}
                   {modifiable(n.statutValidation) && <ItemActions title={n.titre} onEdit={() => navigate(`/espace/actualites/${n.id}`, { state: { edit: true } })} onDelete={() => { setNotice(null); setDeleting(n); }} />}
                   {republiable(n.statutValidation) && (
                     <div className="form-actions item-actions">
                       <Button variant="secondary" className="btn--sm" aria-label={`Modifier la publication « ${n.titre} »`} onClick={() => navigate(`/espace/actualites/${n.id}`, { state: { edit: true } })}>Modifier la publication</Button>
                     </div>
                   )}
+                  <div className="carte__bas"><LienFleche to={`/espace/actualites/${n.id}`} label={`Voir l’actualité « ${n.titre} »`}>Voir le détail</LienFleche></div>
                 </article>
               </li>
             ))}
@@ -219,7 +222,7 @@ export function NewsDetailPage() {
     <div className="stack">
       <header className="page-head">
         <h1>{n.titre}</h1>
-        <p><ValidationBadge statut={n.statutValidation} /> <span className="badge badge--grey">{n.categorie.libelle}</span></p>
+        <p className="tags"><ValidationBadge statut={n.statutValidation} /> <span className="badge badge--grey">{n.categorie.libelle}</span></p>
         <p className="item__meta">Créée le {formatDate(n.createdAt)}{n.soumisPar ? ` par ${n.soumisPar.prenoms} ${n.soumisPar.nom}` : ''}{n.valideeLe ? ` · Validée le ${formatDate(n.valideeLe)}` : ''}</p>
       </header>
       <Flash notice={notice} />
@@ -255,7 +258,6 @@ export function NewsDetailPage() {
       <CoverEditor url={n.imageUrl} alt={n.texteAlternatif ?? n.titre} editable={mayEdit}
         onChange={async (imageUrl) => { qc.setQueryData(key, await api<Actualite>(cheminProposition('news', n.id), { method: 'PATCH', body: { imageUrl } })); }} />
       <Attachments basePath={cheminProposition('news', n.id)} queryKey={key} items={n.piecesJointes} editable={mayEdit} />
-      <p><Link to="/espace/actualites">Retour à mes actualités</Link></p>
     </div>
   );
 }

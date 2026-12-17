@@ -10,6 +10,9 @@ import { PasswordField, TextField } from '../ui/Field';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
+const erreurEmail = (v: string) => (!v.trim() ? 'Saisissez votre adresse e-mail.'
+  : !EMAIL.test(v.trim()) ? 'Cette adresse e-mail n’est pas valide. Exemple : nom@association.ci' : undefined);
+
 export function LoginPage() {
   usePageTitle('Connexion');
   const { user, login, verifyCode, resendCode } = useAuth();
@@ -29,9 +32,12 @@ export function LoginPage() {
   const passwordRef = useRef<HTMLInputElement>(null);
   const codeRef = useRef<HTMLInputElement>(null);
   const alertRef = useRef<HTMLDivElement>(null);
+  const summaryRef = useRef<HTMLDivElement>(null);
+  const [focusResume, setFocusResume] = useState(0);
 
   useEffect(() => { if (formError) alertRef.current?.focus(); }, [formError]);
   useEffect(() => { if (defi) codeRef.current?.focus(); }, [defi]);
+  useEffect(() => { if (focusResume) summaryRef.current?.focus(); }, [focusResume]);
 
   if (user && !busy) return <Navigate to={from ?? homePathFor(user)} replace />;
   const erreur = (err: unknown, defaut: string) => setFormError(err instanceof ApiError ? err.message : defaut);
@@ -39,11 +45,12 @@ export function LoginPage() {
   async function submit(e: FormEvent) {
     e.preventDefault();
     const next: typeof errors = {};
-    if (!email.trim()) next.email = 'Saisissez votre adresse e-mail.';
-    else if (!EMAIL.test(email.trim())) next.email = 'Cette adresse e-mail n’est pas valide. Exemple : nom@association.ci';
+    next.email = erreurEmail(email);
     if (!password) next.password = 'Saisissez votre mot de passe.';
     setErrors(next);
     setFormError(null);
+    // Plusieurs erreurs : le résumé reçoit le focus et donne accès à chaque champ.
+    if (next.email && next.password) { setFocusResume((n) => n + 1); return; }
     if (next.email) { emailRef.current?.focus(); return; }
     if (next.password) { passwordRef.current?.focus(); return; }
 
@@ -110,11 +117,20 @@ export function LoginPage() {
       <p className="muted">Espace des membres de la CAPH-CI. Utilisez l’adresse e-mail de votre compte.</p>
       {etat?.flash && !formError && <Alert kind="success" title="C’est fait">{etat.flash}</Alert>}
       {formError && <Alert ref={alertRef} kind="error" title="Connexion impossible">{formError}</Alert>}
+      {errors.email && errors.password && (
+        <Alert ref={summaryRef} kind="error" title="2 champs sont à corriger">
+          <ul>
+            <li><button type="button" className="linklike" onClick={() => emailRef.current?.focus()}>Adresse e-mail : {errors.email}</button></li>
+            <li><button type="button" className="linklike" onClick={() => passwordRef.current?.focus()}>Mot de passe : {errors.password}</button></li>
+          </ul>
+        </Alert>
+      )}
       <form onSubmit={submit} noValidate>
         <TextField ref={emailRef} label="Adresse e-mail" type="email" autoComplete="username" inputMode="email" required
-          value={email} onChange={(e) => setEmail(e.target.value)} error={errors.email} />
+          value={email} onChange={(e) => { setEmail(e.target.value); if (errors.email && !erreurEmail(e.target.value)) setErrors((x) => ({ ...x, email: undefined })); }}
+          onBlur={() => { if (email.trim()) setErrors((x) => ({ ...x, email: erreurEmail(email) })); }} error={errors.email} />
         <PasswordField ref={passwordRef} label="Mot de passe" autoComplete="current-password" required
-          value={password} onChange={(e) => setPassword(e.target.value)} error={errors.password} />
+          value={password} onChange={(e) => { setPassword(e.target.value); if (errors.password && e.target.value) setErrors((x) => ({ ...x, password: undefined })); }} error={errors.password} />
         <Button type="submit" block loading={busy === 'login'}>{busy === 'login' ? 'Connexion…' : 'Se connecter'}</Button>
       </form>
       <div className="link-row">
