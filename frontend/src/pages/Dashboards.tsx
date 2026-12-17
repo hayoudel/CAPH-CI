@@ -79,12 +79,12 @@ function MemberView({ d, prenoms }: { d: TableauDeBord; prenoms: string }) {
             </ul>
           </Alert>
         )}
-        <div className="grid-2">
+        <div className="dash-cols">
+          <div className="dash-col">
           <Panel title="Communications non lues" more={{ to: '/espace/communications', label: 'Toutes les communications' }}>
             {d.communicationsNonLues === 0 ? <p className="empty">Vous avez tout lu.</p>
               : <p style={{ margin: 0 }}><Link to="/espace/communications?filtre=nonlues"><strong>{d.communicationsNonLues}</strong> {d.communicationsNonLues > 1 ? 'communications non lues' : 'communication non lue'}</Link></p>}
           </Panel>
-          <Propositions d={d} />
           {can('rapports') && (
             <Panel title="Rapports transmis" more={{ to: '/espace/rapports', label: 'Voir mes rapports' }}>
               {rapports.length === 0 ? <p className="empty">Aucun rapport transmis pour le moment.</p> : (
@@ -111,6 +111,9 @@ function MemberView({ d, prenoms }: { d: TableauDeBord; prenoms: string }) {
               </ul>
             )}
           </Panel>
+          </div>
+          <div className="dash-col">
+          <Propositions d={d} />
           <Panel title="Prochains événements" more={{ to: '/espace/evenements', label: 'Voir l’agenda' }}>
             {d.prochainsEvenements.length === 0 ? <p className="empty">Aucun événement à venir pour le moment.</p> : (
               <ul className="plain-list">
@@ -120,6 +123,7 @@ function MemberView({ d, prenoms }: { d: TableauDeBord; prenoms: string }) {
               </ul>
             )}
           </Panel>
+          </div>
         </div>
       </div>
     </>

@@ -282,3 +282,7 @@
 .project-card .panel__title a::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
 .project-card:hover { border-color: var(--brand); }
 .project-card .project-card__foot, .project-card .item-actions { position: relative; z-index: 1; }
+
+/* Tableau de bord : deux colonnes indépendantes, sans trous entre les cartes */
+.dash-cols { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr)); align-items: start; }
+.dash-col { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
