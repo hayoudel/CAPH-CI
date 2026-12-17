@@ -158,7 +158,7 @@ export type DemandeAdhesionResume = {
     delegationSollicitee: { id: number; nom: string } | null; traiteePar: Personne | null;
 };
 export type DemandeAdhesion = DemandeAdhesionResume & {
-    motifDecision: string | null; complementDemande: string | null; dateDecision: string | null; motifDerogation: string | null;
+    motifDecision: string | null; complementDemande: string | null; complementPieces?: string[]; dateDecision: string | null; motifDerogation: string | null;
     delegationDerogatoire: { id: number; nom: string } | null;
     denomination: string | null; siege: string | null; domaineZoneIntervention: string | null; numeroRecepisse: string | null;
     representantNom: string | null; representantFonction: string | null; representantTelephone: string | null; representantEmail: string | null;

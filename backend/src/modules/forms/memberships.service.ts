@@ -13,7 +13,7 @@ import { ActivityLogService } from "../activity-log/activity-log.service";
 import { InvitationsService } from "../auth/invitations.service";
 import { UploadsService } from "../uploads/uploads.service";
 import { AdhesionQueryDto, DecisionDto, EtapeDto } from "./dto/memberships.dto";
-import { LIBELLES_STATUT_ADHESION, SELECT_LISTE, nomDemandeur } from "./memberships.constants";
+import { AUTRES_PIECES_COMPLEMENT, LIBELLES_STATUT_ADHESION, SELECT_LISTE, nomDemandeur } from "./memberships.constants";
 
 @Injectable()
 export class MembershipsService {
@@ -63,12 +63,28 @@ export class MembershipsService {
     async etape(id: number, dto: EtapeDto, user: UtilisateurConnecte) {
         const d = await this.prisma.demandeAdhesion.findUniqueOrThrow({ where: { id } });
         if (d.statut === "DECISION_COMMUNIQUEE") throw new BadRequestException("La décision a déjà été communiquée pour ce dossier.");
+
+        const complement = dto.statut === "COMPLEMENT_DEMANDE";
+        const pieces = complement ? [...new Set(dto.piecesManquantes ?? [])] : (d.complementPieces ?? []);
+        const message = dto.message?.trim() || null;
+        if (complement && (dto.piecesManquantes ?? []).includes(AUTRES_PIECES_COMPLEMENT) && !message) {
+            throw new BadRequestException("Précisez les autres pièces demandées.");
+        }
+
         const maj = await this.prisma.demandeAdhesion.update({
             where: { id },
-            data: { statut: dto.statut, traiteeParId: user.id, complementDemande: dto.statut === "COMPLEMENT_DEMANDE" ? dto.message : d.complementDemande },
+            data: {
+                statut: dto.statut,
+                traiteeParId: user.id,
+                complementDemande: complement ? message : d.complementDemande,
+                complementPieces: complement ? pieces : d.complementPieces,
+            },
             select: SELECT_LISTE,
         });
-        if (dto.statut === "COMPLEMENT_DEMANDE" && d.email) {
+
+        if (complement && d.email) {
+            const listePieces = pieces.map((p) => `- ${p}`).join("\n");
+            const texte = message ? `${listePieces}\n\nPrécision : ${message}` : listePieces;
             await this.mail.notifier({
                 to: d.email,
                 subject: `Dossier ${d.numeroDossier} : informations complémentaires demandées`,
@@ -77,7 +93,7 @@ export class MembershipsService {
                     titre: "Complément demandé",
                     salutation: "Bonjour,",
                     paragraphes: ["Pour poursuivre l'étude de votre demande d'adhésion, merci de nous transmettre les éléments suivants."],
-                    encadre: { ton: "alerte", titre: "Éléments à fournir", texte: dto.message! },
+                    encadre: { ton: "alerte", titre: "Éléments à fournir", texte },
                     details: [
                         ["N° de dossier", d.numeroDossier],
                         ["Étape", "Complément demandé"],
@@ -86,10 +102,10 @@ export class MembershipsService {
                 },
             });
         }
+
         await this.tracer(user, `Dossier ${d.numeroDossier} : ${LIBELLES_STATUT_ADHESION[dto.statut]}`, id);
         return { ...maj, nomDemandeur: nomDemandeur(maj) };
     }
-
     /** Décision finale. Acceptation : création (ou réactivation) de l'adhérent et invitation des comptes. */
     async decider(id: number, dto: DecisionDto, user: UtilisateurConnecte) {
         const d = await this.prisma.demandeAdhesion.findUniqueOrThrow({ where: { id } });

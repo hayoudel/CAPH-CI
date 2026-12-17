@@ -1,4 +1,4 @@
-import { DemandeAdhesion, Prisma, StatutDemandeAdhesion } from "@prisma/client";
+﻿import { DemandeAdhesion, Prisma, StatutDemandeAdhesion } from "@prisma/client";
 import { SEL } from "../../common/utils/content.helpers";
 
 export const LIBELLES_STATUT_ADHESION: Record<StatutDemandeAdhesion, string> = {
@@ -8,6 +8,18 @@ export const LIBELLES_STATUT_ADHESION: Record<StatutDemandeAdhesion, string> = {
     VALIDATION_EN_COURS: "Validation en cours",
     DECISION_COMMUNIQUEE: "Décision communiquée",
 };
+
+/** Pièces justificatives demandables en complément (ordre stable). */
+export const PIECES_COMPLEMENT = [
+    "Statuts de l'association",
+    "Règlement intérieur",
+    "Récépissé de déclaration",
+    "Procès-verbal de l'assemblée générale constitutive",
+    "Liste des membres du bureau",
+    "Autres pièces (facultatif)",
+] as const;
+
+export const AUTRES_PIECES_COMPLEMENT = "Autres pièces (facultatif)";
 
 /** Résumé pour la liste : pas de données sensibles (naissance, handicap, aménagements, mineur). */
 export const SELECT_LISTE = {

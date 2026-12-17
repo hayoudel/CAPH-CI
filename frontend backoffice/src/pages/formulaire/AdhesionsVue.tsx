@@ -89,8 +89,8 @@ function DetailAdhesion({ id, onClose }: { id: number; onClose: () => void }) {
             title: "Demander un complément",
             message: d.email ? `Le message sera envoyé à ${d.email}.` : "Aucun e-mail : contactez le demandeur par téléphone (" + d.telephone + ").",
             confirmLabel: "Envoyer la demande",
-            requireReason: { label: "Informations ou pièces manquantes", placeholder: "Ex. : copie du récépissé de déclaration…" },
-            onConfirm: (message) => action.mutateAsync({ method: "post", path: `/admin/forms/memberships/${id}/step`, data: { statut: "COMPLEMENT_DEMANDE", message }, succes: "Complément demandé" }),
+            requirePieces: true,
+            onConfirm: (payload: any) => action.mutateAsync({ method: "post", path: `/admin/forms/memberships/${id}/step`, data: { statut: "COMPLEMENT_DEMANDE", ...payload }, succes: "Complément demandé" }),
         });
     const comptes = morale ? [d.representantEmail, d.secretaireEmail, d.tresorierEmail].filter(Boolean).length : d.email ? 1 : 0;
     const accepter = () =>
@@ -148,7 +148,19 @@ function DetailAdhesion({ id, onClose }: { id: number; onClose: () => void }) {
                         })}
                     </ol>
                     {d.decision && <Alert kind={d.decision === "ACCEPTEE" ? "success" : "error"} title={`Décision : ${labelOf(STATUTS.decision, d.decision)} le ${formatDate(d.dateDecision)}`}>{d.motifDecision ?? (d.adherent ? `Adhérent n° ${d.adherent.numeroAdherent}` : undefined)}</Alert>}
-                    {d.statut === "COMPLEMENT_DEMANDE" && d.complementDemande && <Alert kind="warning" title="Complément demandé">{d.complementDemande}</Alert>}
+                    {d.statut === "COMPLEMENT_DEMANDE" && ((d.complementPieces?.length ?? 0) > 0 || d.complementDemande) && (
+                        <Alert kind="warning" title="Complément demandé">
+                            {(d.complementPieces?.length ?? 0) > 0 && (
+                                <div>
+                                    <p className="font-medium">Documents demandés :</p>
+                                    <ul className="mt-1 list-disc pl-5">
+                                        {d.complementPieces!.map((p) => <li key={p}>{p}</li>)}
+                                    </ul>
+                                </div>
+                            )}
+                            {d.complementDemande && <p className={d.complementPieces?.length ? "mt-2" : ""}><span className="font-medium">Précision :</span> {d.complementDemande}</p>}
+                        </Alert>
+                    )}
 
                     <section>
                         <h3 className="mb-1 font-semibold">Demande</h3>

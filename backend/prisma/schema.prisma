@@ -469,9 +469,10 @@ model DemandeAdhesion {
   membreHonoraire Boolean               @default(false)
   statut          StatutDemandeAdhesion @default(DEMANDE_RECUE)
   decision        DecisionAdhesion?
-  motifDecision   String?
+  motifDecision     String?
   complementDemande String?
-  dateDecision    DateTime?
+  complementPieces  String[]  @default([])
+  dateDecision      DateTime?
   // Renouvellement : adhérent existant. Première adhésion acceptée : adhérent créé.
   adherentId      Int?
   adherent        Adherent?             @relation(fields: [adherentId], references: [id], onDelete: SetNull)

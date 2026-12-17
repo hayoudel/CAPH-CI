@@ -161,6 +161,6 @@ export type PiecesAdhesion = Record<TypeAdherent, { libelle: string; obligatoire
 export interface SuiviDossier {
   numeroDossier: string; nature: 'PREMIERE_ADHESION' | 'RENOUVELLEMENT'; typeDemandeur: TypeAdherent; demandeur: string;
   statut: 'DEMANDE_RECUE' | 'VERIFICATION' | 'COMPLEMENT_DEMANDE' | 'VALIDATION_EN_COURS' | 'DECISION_COMMUNIQUEE'; statutLibelle: string;
-  complementDemande: string | null; decision: 'ACCEPTEE' | 'REFUSEE' | null; motifDecision: string | null; dateDecision: string | null;
+  complementDemande: string | null; complementPieces?: string[]; decision: 'ACCEPTEE' | 'REFUSEE' | null; motifDecision: string | null; dateDecision: string | null;
   pieces: { typePiece: string; nomFichier: string; createdAt: string }[]; createdAt: string; updatedAt: string;
 }

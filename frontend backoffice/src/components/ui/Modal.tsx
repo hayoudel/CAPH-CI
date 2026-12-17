@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AlertTriangle, X } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { Button } from "./Button";
 import { Textarea } from "./Field";
@@ -130,34 +130,69 @@ export function Drawer({
     );
 }
 
+const PIECES_COMPLEMENT = [
+    "Statuts de l'association",
+    "Règlement intérieur",
+    "Récépissé de déclaration",
+    "Procès-verbal de l'assemblée générale constitutive",
+    "Liste des membres du bureau",
+    "Autres pièces (facultatif)",
+] as const;
+const AUTRES_PIECES = "Autres pièces (facultatif)";
+
 export type ConfirmOptions = {
     title: string;
     message: ReactNode;
     confirmLabel?: string;
     danger?: boolean;
     requireReason?: { label: string; placeholder?: string };
-    onConfirm: (reason?: string) => Promise<unknown> | void;
+    /** Demande de complément adhésion : cases à cocher + message optionnel. */
+    requirePieces?: boolean;
+    onConfirm: (payload?: any) => Promise<unknown> | void;
 };
 
 // Modale de confirmation pour toute action sensible
 export function ConfirmDialog({ options, onClose }: { options: ConfirmOptions | null; onClose: () => void }) {
     const [loading, setLoading] = useState(false);
     const [reason, setReason] = useState("");
+    const [selected, setSelected] = useState<string[]>([]);
     const [error, setError] = useState("");
+    const [piecesError, setPiecesError] = useState("");
     useEffect(() => {
         setReason("");
+        setSelected([]);
         setError("");
+        setPiecesError("");
     }, [options]);
     if (!options) return null;
+
+    const togglePiece = (piece: string) => {
+        setSelected((cur) => (cur.includes(piece) ? cur.filter((p) => p !== piece) : [...cur, piece]));
+        setPiecesError("");
+    };
 
     const confirm = async () => {
         if (options.requireReason && !reason.trim()) {
             setError("Ce champ est obligatoire");
             return;
         }
+        if (options.requirePieces) {
+            if (selected.length === 0) {
+                setPiecesError("Sélectionnez au moins une pièce manquante.");
+                return;
+            }
+            if (selected.includes(AUTRES_PIECES) && !reason.trim()) {
+                setError("Précisez les autres pièces demandées.");
+                return;
+            }
+        }
         setLoading(true);
         try {
-            await options.onConfirm(reason.trim() || undefined);
+            if (options.requirePieces) {
+                await options.onConfirm({ piecesManquantes: selected, message: reason.trim() || undefined });
+            } else {
+                await options.onConfirm(reason.trim() || undefined);
+            }
             onClose();
         } catch {
             /* l'erreur est déjà notifiée ; la boîte reste ouverte pour réessayer */
@@ -194,6 +229,31 @@ export function ConfirmDialog({ options, onClose }: { options: ConfirmOptions | 
             {options.requireReason && (
                 <div className="mt-4">
                     <Textarea label={options.requireReason.label} placeholder={options.requireReason.placeholder} value={reason} onChange={(e) => setReason(e.target.value)} error={error} required rows={3} />
+                </div>
+            )}
+            {options.requirePieces && (
+                <div className="mt-4 space-y-3">
+                    <fieldset>
+                        <legend className="text-sm font-medium text-slate-900">Pièces manquantes <span className="text-red-600">*</span></legend>
+                        <div className="mt-2 space-y-2">
+                            {PIECES_COMPLEMENT.map((piece) => (
+                                <label key={piece} className="flex items-start gap-2 text-sm text-slate-700">
+                                    <input type="checkbox" className="mt-0.5" checked={selected.includes(piece)} onChange={() => togglePiece(piece)} />
+                                    <span>{piece}{piece === AUTRES_PIECES ? <span className="ml-1 text-muted">(préciser ci-dessous)</span> : null}</span>
+                                </label>
+                            ))}
+                        </div>
+                        {piecesError && <p className="mt-2 text-sm text-red-600">{piecesError}</p>}
+                    </fieldset>
+                    <Textarea
+                        label="Message (optionnel)"
+                        placeholder="Ajoutez un message ou précisez les autres pièces demandées…"
+                        value={reason}
+                        onChange={(e) => { setReason(e.target.value); setError(""); }}
+                        error={error}
+                        required={selected.includes(AUTRES_PIECES)}
+                        rows={3}
+                    />
                 </div>
             )}
         </Modal>
