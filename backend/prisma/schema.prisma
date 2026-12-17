@@ -472,6 +472,8 @@ model DemandeAdhesion {
   motifDecision     String?
   complementDemande String?
   complementPieces  String[]  @default([])
+  /// Date de la dernière réponse du demandeur à un complément (remis à null quand l'admin fait avancer le dossier)
+  complementRecuLe  DateTime?
   dateDecision      DateTime?
   // Renouvellement : adhérent existant. Première adhésion acceptée : adhérent créé.
   adherentId      Int?

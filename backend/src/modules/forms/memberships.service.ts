@@ -31,6 +31,7 @@ export class MembershipsService {
             statut: q.statut,
             typeDemandeur: q.typeDemandeur,
             nature: q.nature,
+            ...(q.complementRecu === "1" ? { complementRecuLe: { not: null } } : {}),
             OR: recherche(q.q, ["numeroDossier", "denomination", "nom", "prenoms", "email", "telephone"]),
         };
         const [items, total] = await this.prisma.$transaction([
@@ -76,6 +77,7 @@ export class MembershipsService {
             data: {
                 statut: dto.statut,
                 traiteeParId: user.id,
+                complementRecuLe: null,
                 complementDemande: complement ? message : d.complementDemande,
                 complementPieces: complement ? pieces : d.complementPieces,
             },
@@ -115,7 +117,7 @@ export class MembershipsService {
         if (dto.decision === "REFUSEE") {
             await this.prisma.demandeAdhesion.update({
                 where: { id },
-                data: { statut: "DECISION_COMMUNIQUEE", decision: "REFUSEE", motifDecision: dto.motif, dateDecision: new Date(), traiteeParId: user.id },
+                data: { statut: "DECISION_COMMUNIQUEE", complementRecuLe: null, decision: "REFUSEE", motifDecision: dto.motif, dateDecision: new Date(), traiteeParId: user.id },
             });
             if (d.email) {
                 await this.mail.notifier({
@@ -245,6 +247,7 @@ export class MembershipsService {
                 where: { id },
                 data: {
                     statut: "DECISION_COMMUNIQUEE",
+                    complementRecuLe: null,
                     decision: "ACCEPTEE",
                     motifDecision: null,
                     dateDecision: new Date(),
@@ -280,9 +283,18 @@ export class MembershipsService {
         return this.detail(id);
     }
 
-    async piece(id: number, pieceId: number, res: Response) {
+    async piece(id: number, pieceId: number, res: Response, telecharger = false) {
         const piece = await this.prisma.demandeAdhesionPiece.findFirstOrThrow({ where: { id: pieceId, demandeId: id } });
-        res.download(this.uploads.chemin(piece.fichierUrl), piece.nomFichier);
+        const chemin = this.uploads.chemin(piece.fichierUrl);
+        if (telecharger) return res.download(chemin, piece.nomFichier);
+        const type = piece.mimeType || "application/octet-stream";
+        const ascii = piece.nomFichier.normalize("NFD").replace(/[^\x20-\x7e]/g, "").replace(/"/g, "");
+        return res.sendFile(chemin, {
+            headers: {
+                "Content-Type": type,
+                "Content-Disposition": `inline; filename="${ascii || "piece"}"; filename*=UTF-8''${encodeURIComponent(piece.nomFichier)}`,
+            },
+        });
     }
 
     private tracer(user: UtilisateurConnecte, action: string, id: number) {

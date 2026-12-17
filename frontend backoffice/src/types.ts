@@ -154,7 +154,7 @@ export type StatutDemandeAdhesion = "DEMANDE_RECUE" | "VERIFICATION" | "COMPLEME
 export type DemandeAdhesionResume = {
     id: number; numeroDossier: string; nature: "PREMIERE_ADHESION" | "RENOUVELLEMENT"; typeDemandeur: "PERSONNE_MORALE" | "PERSONNE_PHYSIQUE";
     membreHonoraire: boolean; statut: StatutDemandeAdhesion; decision: "ACCEPTEE" | "REFUSEE" | null; nomDemandeur: string;
-    telephone: string; email: string | null; createdAt: string; updatedAt: string;
+    telephone: string; email: string | null; createdAt: string; updatedAt: string; complementRecuLe?: string | null;
     delegationSollicitee: { id: number; nom: string } | null; traiteePar: Personne | null;
 };
 export type DemandeAdhesion = DemandeAdhesionResume & {
@@ -167,7 +167,7 @@ export type DemandeAdhesion = DemandeAdhesionResume & {
     nom: string | null; prenoms: string | null; dateNaissance: string | null; lieuNaissance: string | null; pays: string | null; ville: string | null;
     commune: string | null; quartier: string | null; profession: string | null; categoriePersonne: string | null; categoriePrecision: string | null;
     typeHandicap: OptionRef | null; besoinsAmenagement: string | null; tuteurNom: string | null; tuteurContact: string | null;
-    pieces: { id: number; typePiece: string; nomFichier: string; taille: number }[];
+    pieces: { id: number; typePiece: string; nomFichier: string; taille: number; mimeType?: string | null }[];
     adherent: { id: number; numeroAdherent: string } | null;
 };
 

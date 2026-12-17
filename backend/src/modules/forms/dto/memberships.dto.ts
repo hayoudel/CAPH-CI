@@ -7,6 +7,8 @@ export class AdhesionQueryDto extends ListeQueryDto {
     @IsOptional() @IsEnum(StatutDemandeAdhesion) statut?: StatutDemandeAdhesion;
     @IsOptional() @IsEnum(TypeAdherent) typeDemandeur?: TypeAdherent;
     @IsOptional() @IsEnum(NatureDemande) nature?: NatureDemande;
+    /** "1" : uniquement les dossiers dont le demandeur a répondu à un complément non encore traité. */
+    @IsOptional() @IsIn(["1"]) complementRecu?: "1";
 }
 
 export class EtapeDto {

@@ -29,6 +29,7 @@ export const SELECT_LISTE = {
     typeDemandeur: true,
     membreHonoraire: true,
     statut: true,
+    complementRecuLe: true,
     decision: true,
     denomination: true,
     nom: true,

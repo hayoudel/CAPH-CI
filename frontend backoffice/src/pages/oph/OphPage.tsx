@@ -1,12 +1,11 @@
 import { useState } from "react";
-import { CheckCircle2, Download, FileText, MapPin, Paperclip, XCircle } from "lucide-react";
+import { CheckCircle2, MapPin, Paperclip, XCircle } from "lucide-react";
 import { peutValider, peutVoir, STATUTS } from "@/constants";
 import { useAuth } from "@/context/AuthContext";
 import { useAction, useDonnee, useListe } from "@/hooks/useApi";
-import { useToast } from "@/context/ToastContext";
-import { apiError, downloadFile, fileUrl } from "@/lib/api";
+import { fileUrl } from "@/lib/api";
 import { useDebounce } from "@/hooks/useDebounce";
-import { formatDate, formatDateTime, formatFCFA, formatSize } from "@/lib/format";
+import { formatDate, formatDateTime, formatFCFA } from "@/lib/format";
 import { StatusBadge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, InfoRow } from "@/components/ui/Card";
@@ -17,7 +16,8 @@ import { Drawer, useConfirm } from "@/components/ui/Modal";
 import { Pagination } from "@/components/ui/Pagination";
 import { Tabs } from "@/components/ui/Tabs";
 import { Barre, Erreur, Page } from "@/components/shared";
-import type { Actualite, Evenement, OphCarte, Opportunite, PieceJointe, Projet, Soumission } from "@/types";
+import type { Actualite, Evenement, OphCarte, Opportunite, Projet, Soumission } from "@/types";
+import { PiecesJointes } from "@/components/PiecesJointes";
 import { FicheOphContenu } from "./FicheOphDrawer";
 import { RapportsOph } from "./RapportsOph";
 import { VueDetail } from "./VueDetail";
@@ -240,7 +240,10 @@ function DetailSoumission({ module, item, onClose }: { module: ModuleS; item: So
                     </dl>
                     <Contenu module={module} item={item} />
                     {pieces.length > 0 && (
-                        <Fichiers titre="Pièces jointes" fichiers={pieces} chemin={(f) => `/admin/submissions/${module}/${item.id}/files/${f.id}`} />
+                        <div>
+                            <h3 className="mb-2 flex items-center gap-1.5 text-sm font-semibold"><Paperclip className="size-4" aria-hidden />Pièces jointes ({pieces.length})</h3>
+                            <PiecesJointes fichiers={pieces} chemin={(f) => `/admin/submissions/${module}/${item.id}/files/${f.id}`} />
+                        </div>
                     )}
                 </>
             </VueDetail>
@@ -271,30 +274,4 @@ function Contenu({ module, item }: { module: ModuleS; item: Soumission }) {
     const texte =
         module === "opportunities" ? (item as Opportunite).description : (item as Evenement).description;
     return texte ? <p className="whitespace-pre-line text-sm">{texte}</p> : null;
-}
-
-/** Fichiers d'une soumission : téléchargement authentifié (fichiers privés). */
-function Fichiers({ titre, fichiers, chemin }: { titre: string; fichiers: Pick<PieceJointe, "id" | "nomFichier" | "taille">[]; chemin: (f: Pick<PieceJointe, "id">) => string }) {
-    const toast = useToast();
-    return (
-        <div>
-            <h3 className="mb-2 flex items-center gap-1.5 text-sm font-semibold"><Paperclip className="size-4" aria-hidden />{titre}</h3>
-            <ul className="divide-y divide-line rounded-lg border border-line">
-                {fichiers.map((f) => (
-                    <li key={f.id} className="flex items-center gap-3 px-3 py-2 text-sm">
-                        <FileText className="size-4 shrink-0 text-brand-600" aria-hidden />
-                        <span className="min-w-0 flex-1 truncate">{f.nomFichier} <span className="text-xs text-muted">· {formatSize(f.taille)}</span></span>
-                        <Button
-                            variant="secondary"
-                            size="sm"
-                            icon={<Download className="size-4" />}
-                            onClick={() => downloadFile(chemin(f), undefined, f.nomFichier).catch((e) => toast.error("Téléchargement impossible", apiError(e).message))}
-                        >
-                            Télécharger
-                        </Button>
-                    </li>
-                ))}
-            </ul>
-        </div>
-    );
 }

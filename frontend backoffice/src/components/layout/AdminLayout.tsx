@@ -32,11 +32,13 @@ function ecrireSet(key: string, v: Set<string>) { try { localStorage.setItem(key
 function lireStr(key: string): string { try { return localStorage.getItem(key) ?? ""; } catch { return ""; } }
 function ecrireStr(key: string, v: string) { try { localStorage.setItem(key, v); } catch {} }
 
-type Source = { module: Module; chemin: string; statut: string; versNotif: (x: any) => Notif };
+type Source = { module: Module; chemin: string; params: Record<string, string>; versNotif: (x: any) => Notif };
 const SOURCES: Source[] = [
-    { module: "adhesions", chemin: "/admin/forms/memberships", statut: "DEMANDE_RECUE", versNotif: (d: DemandeAdhesionResume) => ({ cle: `adh-${d.id}`, type: "Demande d'adhésion", titre: d.nomDemandeur, icone: "user", detail: `Dossier ${d.numeroDossier} · ${d.typeDemandeur === "PERSONNE_MORALE" ? "OPH" : "personne physique"}`, date: d.createdAt, lien: `/formulaire?onglet=adhesion&demande=${d.id}`, source: "formulaire" }) },
-    { module: "partenariats", chemin: "/admin/forms/partnerships", statut: "NOUVELLE", versNotif: (d: DemandePartenariat) => ({ cle: `par-${d.id}`, type: "Demande de partenariat", titre: d.organisation, icone: "handshake", detail: `${d.domainePartenariat} · ${d.typeCollaboration}`, date: d.createdAt, lien: `/formulaire?onglet=partenariat&demande=${d.id}`, source: "formulaire" }) },
-    { module: "inscriptions", chemin: "/admin/forms/registrations", statut: "NOUVELLE", versNotif: (d: Inscription) => ({ cle: `ins-${d.id}`, type: "Inscription", titre: d.nomPrenoms, icone: "calendar", detail: d.evenement?.titre ?? d.formation?.titre ?? "—", date: d.createdAt, lien: "/formulaire?onglet=inscription", source: "formulaire" }) },
+    { module: "adhesions", chemin: "/admin/forms/memberships", params: { statut: "DEMANDE_RECUE" }, versNotif: (d: DemandeAdhesionResume) => ({ cle: `adh-${d.id}`, type: "Demande d'adhésion", titre: d.nomDemandeur, icone: "user", detail: `Dossier ${d.numeroDossier} · ${d.typeDemandeur === "PERSONNE_MORALE" ? "OPH" : "personne physique"}`, date: d.createdAt, lien: `/formulaire?onglet=adhesion&demande=${d.id}`, source: "formulaire" }) },
+    // Réponse du demandeur à une demande de complément : le dossier repasse en vérification avec complementRecuLe renseigné
+    { module: "adhesions", chemin: "/admin/forms/memberships", params: { complementRecu: "1" }, versNotif: (d: DemandeAdhesionResume) => ({ cle: `cpl-${d.id}-${d.complementRecuLe}`, type: "Complément reçu", titre: d.nomDemandeur, icone: "user", detail: `Dossier ${d.numeroDossier} · nouvelles pièces à vérifier`, date: d.complementRecuLe ?? d.createdAt, lien: `/formulaire?onglet=adhesion&demande=${d.id}`, source: "formulaire" }) },
+    { module: "partenariats", chemin: "/admin/forms/partnerships", params: { statut: "NOUVELLE" }, versNotif: (d: DemandePartenariat) => ({ cle: `par-${d.id}`, type: "Demande de partenariat", titre: d.organisation, icone: "handshake", detail: `${d.domainePartenariat} · ${d.typeCollaboration}`, date: d.createdAt, lien: `/formulaire?onglet=partenariat&demande=${d.id}`, source: "formulaire" }) },
+    { module: "inscriptions", chemin: "/admin/forms/registrations", params: { statut: "NOUVELLE" }, versNotif: (d: Inscription) => ({ cle: `ins-${d.id}`, type: "Inscription", titre: d.nomPrenoms, icone: "calendar", detail: d.evenement?.titre ?? d.formation?.titre ?? "—", date: d.createdAt, lien: "/formulaire?onglet=inscription", source: "formulaire" }) },
 ];
 
 type OphCarteNotif = { id: number; denomination: string | null; sigle: string | null; totalEnAttente?: number; enAttente?: Record<string, number> };
@@ -66,13 +68,13 @@ export function AdminLayout() {
     useEffect(() => { setLues(lireSet(cleLues(userId))); setToutLuA(lireStr(cleToutLuA(userId))); }, [userId]);
 
     const { data } = useQuery({
-        queryKey: ["notifications", "forms", userId, sources.map((s) => s.module).join(",")],
+        queryKey: ["notifications", "forms", userId, sources.map((s) => `${s.module}:${JSON.stringify(s.params)}`).join(",")],
         enabled: sources.length > 0,
         refetchInterval: INTERVALLE,
         refetchOnWindowFocus: true,
         queryFn: async () => {
             const res = await Promise.all(sources.map(async (s) => {
-                const r = (await api.get<Paginated<any>>(s.chemin, { params: { statut: s.statut, limit: PAR_TYPE } })).data;
+                const r = (await api.get<Paginated<any>>(s.chemin, { params: { ...s.params, limit: PAR_TYPE } })).data;
                 return { total: r.meta.total, items: r.items.map((x: any) => s.versNotif(x)) as Notif[] };
             }));
             return { horsListe: res.reduce((t, r) => t + Math.max(0, r.total - r.items.length), 0), items: res.flatMap((r) => r.items).sort((a, b) => b.date.localeCompare(a.date)) };
