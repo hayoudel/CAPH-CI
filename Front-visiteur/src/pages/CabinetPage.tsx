@@ -23,7 +23,6 @@ import {
   Settings,
   type LucideIcon,
 } from 'lucide-react';
-import { pointer } from '@testing-library/user-event/dist/cjs/pointer/index.js';
 
 const ICONS: Record<string, LucideIcon> = {
   briefcase: Briefcase,
@@ -157,9 +156,11 @@ const training = formations.find(t => t.id === selectedTraining);
       {/* En-tête */}
       <div className="flex items-center justify-between p-6 border-b border-slate-200">
         <div>
-          <p className="text-sm text-emerald-700 font-semibold">
-            {training.expertise.titre}
-          </p>
+          {training.expertise && (
+            <p className="text-sm text-emerald-700 font-semibold">
+              {training.expertise.titre}
+            </p>
+          )}
           <h2
             id="training-modal-title"
             className="text-xl font-bold text-slate-900 mt-1"
@@ -218,7 +219,7 @@ const training = formations.find(t => t.id === selectedTraining);
                 ? `${training.prix} FCFA`
                 : 'Sur devis',
             },
-            { label: 'Expertise', value: training.expertise.titre },
+            { label: 'Expertise', value: training.expertise?.titre ?? 'Non précisée' },
           ].map(item => (
             <div key={item.label} className="flex justify-between gap-4 text-sm">
               <span className="text-slate-500">{item.label}</span>
@@ -296,9 +297,11 @@ const training = formations.find(t => t.id === selectedTraining);
         </div>
 
         <div className="flex-1 min-w-0">
-          <p className="text-xs text-emerald-700 font-semibold mb-1">
-            {t.expertise.titre}
-          </p>
+          {t.expertise && (
+            <p className="text-xs text-emerald-700 font-semibold mb-1">
+              {t.expertise.titre}
+            </p>
+          )}
 
           <h3 className="font-bold text-slate-900">
             {t.titre}
