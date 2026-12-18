@@ -258,6 +258,18 @@ export class PublicController {
         summary: "Télécharger un document public",
         description: "Renvoie le fichier et incrémente le compteur de téléchargements.",
     })
+    @ApiTags("Public · Ressources")
+@ApiOperation({
+    summary: "Prévisualiser un document public",
+    description: "Affiche le document dans le navigateur sans incrémenter le compteur de téléchargements.",
+})
+@Get("documents/:id/preview")
+previsualiser(
+    @Param("id", ParseIntPipe) id: number,
+    @Res() res: Response,
+) {
+    return this.service.previsualiserDocument(id, res);
+}
     @Get("documents/:id/download")
     telecharger(@Param("id", ParseIntPipe) id: number, @Res() res: Response) {
         return this.service.telechargerDocument(id, res);

@@ -581,7 +581,30 @@ export class PublicService {
         ]);
         return resultat(items, total, page, limit);
     }
+async previsualiserDocument(id: number, res: Response) {
+    const doc = await this.prisma.document.findFirst({
+        where: {
+            id,
+            visibilite: "PUBLIC",
+            statut: "PUBLIEE",
+            statutValidation: "VALIDEE",
+        },
+    });
 
+    if (!doc) {
+        throw new NotFoundException("Document introuvable.");
+    }
+
+    const chemin = this.uploads.chemin(doc.fichierUrl);
+
+    res.setHeader("Content-Type", doc.mimeType);
+    res.setHeader(
+        "Content-Disposition",
+        `inline; filename*=UTF-8''${encodeURIComponent(doc.nomFichier)}`,
+    );
+
+    return res.sendFile(chemin);
+}
     async telechargerDocument(id: number, res: Response) {
         const doc = await this.prisma.document.findFirst({
             where: { id, visibilite: "PUBLIC", statut: "PUBLIEE", statutValidation: "VALIDEE" },

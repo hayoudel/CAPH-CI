@@ -92,6 +92,9 @@ export type ProjectDoc = {
   size?: string;
 };
 
+
+
+
 export type Project = {
   /** Donnée provisoire : affichée avec le bandeau « Prototype — à valider ». */
   isProvisional?: boolean;
@@ -100,7 +103,7 @@ export type Project = {
   domain: string;
   region: string;
   zone: string;
-  status: 'En cours' | 'Terminé' | 'Planifié';
+ status: 'EN_COURS' | 'EN_SUSPENDU' | 'EN_PREPARATION' | 'TERMINE';
   year: number;
   target: string;
   duration: string;
@@ -111,10 +114,112 @@ export type Project = {
   results: string[];
   image: string;
   beneficiaries: number;
+   beneficiariesText?: string;
   relatedNewsIds: string[];
   media?: ProjectMedia[];
   docs?: ProjectDoc[];
 };
+
+
+export interface ApiProject {
+  id: number;
+  slug: string;
+  titre: string;
+  resume: string;
+  imageUrl: string | null;
+  zone: string;
+dateDebut: string | null;
+dateFin: string | null;
+  statut: 'EN_COURS' |'EN_SUSPENDU'|'EN_PREPARATION' | 'TERMINE';
+  misEnAvant: boolean;
+  beneficiaires: string;
+
+
+  domaine: {
+    id: number;
+    slug: string;
+    titre: string;
+    icone: string;
+  };
+
+  region: {
+    id: number;
+    libelle: string;
+  };
+
+  publicCible: {
+    id: number;
+    libelle: string;
+  } | null;
+
+  adherent: unknown | null;
+
+  partenaires: {
+    role: string;
+    partenaire: {
+      id: number;
+      nom: string;
+      sigle: string;
+      logoUrl: string | null;
+    };
+  }[];
+}
+
+export interface ApiProjectsResponse {
+  items: ApiProject[];
+  meta: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+}
+
+export interface ApiProjectDetail extends ApiProject {
+  presentation: string;
+  objectifs: string;
+  activites: string;
+  resultats: string;
+  budget: number | null;
+
+  medias: unknown[];
+  documents: unknown[];
+
+  actualites: {
+    id: number;
+    slug: string;
+    titre: string;
+    resume: string;
+    imageUrl: string | null;
+    texteAlternatif: string | null;
+    datePublication: string;
+    datePlanifiee: string | null;
+    misEnAvant: boolean;
+    categorie: {
+      id: number;
+      libelle: string;
+    };
+    domaine: {
+      id: number;
+      slug: string;
+      titre: string;
+      icone: string;
+    } | null;
+    adherent: unknown | null;
+    delegation: unknown | null;
+  }[];
+
+  histoiresImpact: {
+    id: number;
+    titre: string;
+    nomTemoin: string;
+    fonctionTemoin: string;
+    recit: string;
+    photoUrl: string | null;
+    texteAlternatif: string | null;
+  }[];
+}
+
 
 
 export type NewsItem = {
@@ -231,42 +336,61 @@ export type Delegation = {
 
 
 export type Opportunity = {
-  /** Donnée provisoire : affichée avec le bandeau « Prototype — à valider ». */
   isProvisional?: boolean;
   id: string;
+  slug: string;
   title: string;
   organization: string;
-  category: 'Emploi' | 'Stage' | 'Formation' | 'Bourse' | 'Appel à projets' | 'Financement' | 'Partenariat';
+  category: 'Emploi' | 'Stage' | 'Formation' | 'Bourse' | 'Appel à projets' | 'Financement' | 'Partenariat' | 'Entrepreneuriat';
+  typeId: number;
   sector: string;
   region: string;
+  regionId: number | null;
   deadline: string;
   summary: string;
+  lienCandidature?: string | null;
+  contactEmail?: string | null;
 };
 export interface ApiOpportunity {
   id: number;
-  titre: string;
   slug: string;
-  typeId: number;
-  secteurId: number | null;
-  regionId: number | null;
+  titre: string;
   organisme: string;
   dateLimite: string | null;
+  datePublication: string | null;
+
+  type: {
+    id: number;
+    libelle: string;
+  };
+
+  secteur: {
+    id: number;
+    libelle: string;
+  } | null;
+
+  region: {
+    id: number;
+    libelle: string;
+  } | null;
+
+  adherent: unknown | null;
+}
+
+export interface ApiOpportunitiesResponse {
+  items: ApiOpportunity[];
+  meta: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+}
+export interface ApiOpportunityDetail extends ApiOpportunity {
   description: string;
   lienCandidature: string | null;
   contactEmail: string | null;
-  reserveeMembres: boolean;
-  statut: string;
-  datePublication: string | null;
-  adherentId: number | null;
-  soumisParId: number | null;
-  statutValidation: string;
-  valideeParId: number | null;
-  valideeLe: string | null;
-  motifRefus: string | null;
-  createdAt: string;
-  updatedAt: string;
 }
-
 export type OPH = {
   /** Donnée provisoire : affichée avec le bandeau « Prototype — à valider ». */
   isProvisional?: boolean;
@@ -283,7 +407,6 @@ export type OPH = {
 };
 
 export type Resource = {
-  /** Donnée provisoire : affichée avec le bandeau « Prototype — à valider ». */
   isProvisional?: boolean;
   id: string;
   title: string;
@@ -294,6 +417,32 @@ export type Resource = {
   description: string;
   pages?: number;
   size?: string;
+  downloadUrl?: string;
+};
+export type ApiDocument = {
+  id: number;
+  titre: string;
+  description: string | null;
+  annee: number | null;
+  nomFichier: string;
+  mimeType: string;
+  taille: number;
+  telechargements: number;
+  updatedAt: string;
+  categorie: {
+    id: number;
+    libelle: string;
+  } | null;
+};
+
+export type ApiDocumentsResponse = {
+  items: ApiDocument[];
+  meta: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
 };
 
 export type MediaItem = {
@@ -301,6 +450,7 @@ export type MediaItem = {
   isProvisional?: boolean;
   id: string;
   type: 'photo' | 'video';
+  legend?: string | null;
   title: string;
   category: string;
   date: string;
@@ -309,42 +459,91 @@ export type MediaItem = {
   duration?: string;
 
 };
+export interface ApiMedia {
+  id: number;
+  type: 'PHOTO' | 'VIDEO';
+  titre: string;
+  url: string;
+  miniatureUrl: string | null;
+  texteAlternatif: string | null;
+  legende: string | null;
+  sousTitresUrl: string | null;
+  duree: number | null;
+}
+
+
+export interface ApiMediaResponse {
+  items: ApiMedia[];
+  meta: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+}
+export interface ApiAlbum {
+  id: number;
+  slug: string;
+  titre: string;
+  description: string | null;
+  couvertureUrl: string | null;
+  date: string;
+  _count?: {
+    medias: number;
+  };
+}
+
+export interface ApiAlbumDetail extends Omit<ApiAlbum, '_count'> {
+  medias: ApiMedia[];
+}
 
 export type AgendaEvent = {
-  isProvisional?: boolean;
   id: string;
   slug: string;
   title: string;
   type: string;
+
   date: string;
   dateDebut: string;
-  dateFin: string;
+  dateFin?: string | null;
+  journeeEntiere: boolean;
   time: string;
+
   location: string;
   description: string;
-  image: string;
-  objectives?: string[];
-  organizers?: string[];
+  image: string | null;
+
+  inscriptionOuverte: boolean;
+  placesMax: number | null;
+  inscriptionsCount: number;
+
+  // Informations complémentaires facultatives
+
   contact?: string;
-  practicalInfo?: string;
+
+  isProvisional?: boolean;
 };
 export interface ApiAgendaEvent {
   id: number;
   slug: string;
   titre: string;
   dateDebut: string;
-  dateFin: string;
+  dateFin: string | null;
   journeeEntiere: boolean;
   lieu: string | null;
   description: string | null;
+  imageUrl: string | null;
   inscriptionOuverte: boolean;
   placesMax: number | null;
+
   type: {
     id: number;
     libelle: string;
   } | null;
+
   delegation: unknown | null;
   adherent: unknown | null;
+
   _count: {
     inscriptions: number;
   };
@@ -858,7 +1057,8 @@ export type ApiSiteInfo = {
   linkedin: string | null;
   youtube: string | null;
   logoUrl: string | null;
-};export type ApiPartner = {
+};
+export type ApiPartner = {
   id: number;
   nom: string;
   sigle: string;
@@ -870,3 +1070,25 @@ export type ApiSiteInfo = {
     libelle: string;
   } | null;
 };
+export interface ApiReferenceItem {
+  id: number;
+  libelle: string;
+}
+
+export interface ApiReferences {
+  SECTEUR: ApiReferenceItem[];
+  CATEGORIE_ACTUALITE: ApiReferenceItem[];
+  REGION: ApiReferenceItem[];
+  TYPE_OPPORTUNITE: ApiReferenceItem[];
+  TYPE_PARTENAIRE: ApiReferenceItem[];
+  TYPE_HANDICAP: ApiReferenceItem[];
+  PUBLIC_CIBLE: ApiReferenceItem[];
+  CATEGORIE_DOCUMENT: ApiReferenceItem[];
+  TYPE_EVENEMENT: ApiReferenceItem[];
+  DOMAINE_INTERVENTION: {
+    id: number;
+    slug: string;
+    titre: string;
+    icone: string;
+  }[];
+}

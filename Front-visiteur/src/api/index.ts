@@ -8,16 +8,25 @@ import type {
   ApiDomainDetail,
   FormReceipt,
   MediaItem,
+  ApiMediaResponse,
+    ApiAlbum,
+  ApiAlbumDetail,
   NewsItem,
   NewsApiResponse,
   ApiNewsItem,
   OPH,
   Opportunity,
+  ApiOpportunity,
+  ApiOpportunitiesResponse,
+  ApiOpportunityDetail,
   Paginated,
-PaginatedNews,
-ApiLoginResponse,
+  PaginatedNews,
+  ApiLoginResponse,
   Project,
+  ApiProjectDetail,
+  ApiProjectsResponse,
   Resource,
+  ApiDocumentsResponse,
   SiteSettings,
   Testimonial,
   ApiImpactStory,
@@ -34,7 +43,8 @@ ApiLoginResponse,
   Indicator,
   ApiSiteInfo,
   ApiHomeData,
-  ApiPartner
+  ApiPartner,
+  ApiReferences
 
 } from '../types/index';
 import { mapDelegations } from '../utils/delegationMapper';
@@ -43,8 +53,49 @@ import type {
   ContactValues, DonationValues, FundingValues, LoginValues, MembershipValues, PartnershipValues, QuoteValues,
 } from '../schemas/forms';
 
-export type ListParams = { page?: number; pageSize?: number; q?: string };
+export type ListParams = {
+  page?: number;
+  pageSize?: number;
+  q?: string;
+  categorieId?: number;
 
+  // Filtres projets
+  domaineId?: number;
+  regionId?: number;
+  annee?: number;
+  publicCibleId?: number;
+  partenaireId?: number;
+  statut?: 'EN_COURS' | 'EN_SUSPENDU' | 'EN_PREPARATION' | 'TERMINE';
+
+  // Filtres opportunités
+  typeId?: number;
+  echeance?: 'ouvertes' | 'bientot' | 'toutes';
+};
+export const mapOpportunity = (item: ApiOpportunity): Opportunity => ({
+  id: String(item.id),
+  slug: item.slug,
+  title: item.titre,
+  organization: item.organisme,
+  category: (
+    item.type.libelle === 'Emplois' ? 'Emploi' :
+    item.type.libelle === 'Bourses' ? 'Bourse' :
+    item.type.libelle === 'Appels à projets' ? 'Appel à projets' :
+    item.type.libelle
+  ) as Opportunity['category'],
+  typeId: item.type.id,
+  sector: item.secteur?.libelle ?? 'Non renseigné',
+  region: item.region?.libelle ?? 'Non renseignée',
+  regionId: item.region?.id ?? null,
+  deadline: item.dateLimite
+    ? new Date(item.dateLimite).toLocaleDateString('fr-FR', {
+        day: '2-digit',
+        month: 'long',
+        year: 'numeric',
+        timeZone: 'UTC',
+      })
+    : 'Aucune date limite',
+  summary: '',
+});
 const mapImpactStory = (item: ApiImpactStory): Testimonial => ({
   id: String(item.id),
   author: item.nomTemoin,
@@ -106,39 +157,38 @@ const mapNewsItem = (item: ApiNewsItem): NewsItem => ({
 
 });
 
-const mapAgendaEvent = (event: ApiAgendaEvent): AgendaEvent => ({
-  id: String(event.id),
-  slug: event.slug,
-  title: event.titre,
-  type: event.type?.libelle ?? 'Événement',
+export const mapAgendaEvent = (
+  event: ApiAgendaEvent
+): AgendaEvent => {
+  const dateDebut = new Date(event.dateDebut);
 
-  // On conserve les dates originales de l'API
-  dateDebut: event.dateDebut,
-  dateFin: event.dateFin,
+  return {
+    id: String(event.id),
+    slug: event.slug,
+    title: event.titre,
+    type: event.type?.libelle ?? 'Autre',
 
-  date: new Date(event.dateDebut).toLocaleDateString('fr-FR', {
-    day: '2-digit',
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'Africa/Abidjan',
-  }),
+    date: event.dateDebut,
+    dateDebut: event.dateDebut,
+    dateFin: event.dateFin,
+    journeeEntiere: event.journeeEntiere,
 
-  time: event.journeeEntiere
-    ? 'Toute la journée'
-    : `${new Date(event.dateDebut).toLocaleTimeString('fr-FR', {
-      hour: '2-digit',
-      minute: '2-digit',
-      timeZone: 'Africa/Abidjan',
-    })} - ${new Date(event.dateFin).toLocaleTimeString('fr-FR', {
-      hour: '2-digit',
-      minute: '2-digit',
-      timeZone: 'Africa/Abidjan',
-    })}`,
+    time: event.journeeEntiere
+      ? 'Toute la journée'
+      : dateDebut.toLocaleTimeString('fr-FR', {
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
 
-  location: event.lieu ?? 'Lieu à préciser',
-  description: event.description ?? '',
-  image: '',
-});
+    location: event.lieu ?? 'Lieu non renseigné',
+    description: event.description ?? '',
+    image: event.imageUrl,
+
+    inscriptionOuverte: event.inscriptionOuverte,
+    placesMax: event.placesMax,
+    inscriptionsCount: event._count.inscriptions,
+  };
+};
 
 export const api = {
   settings: () => apiGet<SiteSettings>('/settings'),
@@ -167,9 +217,31 @@ export const api = {
         auth: false,
       },
     );
-  }, projects: (params?: ListParams) => apiGet<Paginated<Project>>('/projects', params),
-  project: (id: string) => apiGet<Project>(`/projects/${id}`),
-  
+  },
+  projects: (params?: ListParams) =>
+  apiFetch<ApiProjectsResponse>('/public/projects', {
+    method: 'GET',
+    auth: false,
+    params: {
+      page: params?.page,
+      limit: params?.pageSize,
+      q: params?.q,
+      domaineId: params?.domaineId,
+      regionId: params?.regionId,
+      annee: params?.annee,
+      publicCibleId: params?.publicCibleId,
+      partenaireId: params?.partenaireId,
+      statut: params?.statut,
+    },
+  }),
+project: (slug: string) =>
+  apiFetch<ApiProjectDetail>(
+    `/public/projects/${encodeURIComponent(slug)}`,
+    {
+      method: 'GET',
+      auth: false,
+    }
+  ),
   news: async (params?: ListParams) => {
     const response = await apiGet<NewsApiResponse>('/public/news', {
       page: params?.page,
@@ -177,13 +249,13 @@ export const api = {
       q: params?.q,
     });
 
-return {
-  items: response.items.map(mapNewsItem),
-  total: response.meta.total,
-  page: response.meta.page,
-  pageSize: response.meta.limit,
-  totalPages: response.meta.totalPages,
-} satisfies PaginatedNews<NewsItem>;
+    return {
+      items: response.items.map(mapNewsItem),
+      total: response.meta.total,
+      page: response.meta.page,
+      pageSize: response.meta.limit,
+      totalPages: response.meta.totalPages,
+    } satisfies PaginatedNews<NewsItem>;
   },
   newsItem: async (slug: string) => {
     const item = await apiGet<ApiNewsItem>(
@@ -233,13 +305,112 @@ return {
     return mapDelegations([response])[0];
   },
 
+opportunities: async (params?: ListParams) => {
+  const response = await apiFetch<ApiOpportunitiesResponse>(
+    '/public/opportunities',
+    {
+      method: 'GET',
+      auth: false,
+      params: {
+        page: params?.page,
+        limit: params?.pageSize,
+        q: params?.q,
+        typeId: params?.typeId,
+        regionId: params?.regionId,
+        echeance: params?.echeance,
+      },
+    }
+  );
 
-  opportunities: () => apiGet<Opportunity[]>('/opportunities'),
-  opportunity: (id: string) => apiGet<Opportunity>(`/opportunities/${id}`),
+  return {
+    items: response.items.map(mapOpportunity),
+    total: response.meta.total,
+    page: response.meta.page,
+    pageSize: response.meta.limit,
+    totalPages: response.meta.totalPages,
+  };
+},
+opportunity: async (slug: string): Promise<Opportunity> => {
+  const response = await apiFetch<ApiOpportunityDetail>(
+    `/public/opportunities/${encodeURIComponent(slug)}`,
+    {
+      method: 'GET',
+      auth: false,
+    }
+  );
+
+  return {
+    ...mapOpportunity(response),
+    summary: response.description ?? '',
+    lienCandidature: response.lienCandidature,
+    contactEmail: response.contactEmail,
+  };
+},
   organizations: () => apiGet<OPH[]>('/organizations'),
   organization: (id: string) => apiGet<OPH>(`/organizations/${id}`),
-  media: () => apiGet<MediaItem[]>('/media'),
-  resources: () => apiGet<Resource[]>('/resources'),
+media: async (
+  page = 1,
+  limit = 12
+): Promise<{
+  items: MediaItem[];
+  total: number;
+  page: number;
+  totalPages: number;
+}> => {
+  const response = await apiFetch<ApiMediaResponse>(
+    '/public/media',
+    {
+      method: 'GET',
+      auth: false,
+      params: { page, limit },
+    }
+  );
+
+  return {
+    items: response.items.map(item => ({
+      id: String(item.id),
+      legend:item.legende,
+      type: item.type === 'PHOTO' ? 'photo' : 'video',
+      title: item.titre,
+      category: item.type === 'PHOTO' ? 'Photo' : 'Vidéo',
+      date: '',
+      src: item.url,
+      subtitles: Boolean(item.sousTitresUrl),
+      duration: item.duree ? String(item.duree) : undefined,
+    })),
+    total: response.meta.total,
+    page: response.meta.page,
+    totalPages: response.meta.totalPages,
+  };
+},
+// Liste des albums
+albums: () =>
+  apiFetch<ApiAlbum[]>('/public/albums', {
+    method: 'GET',
+    auth: false,
+  }),
+
+// Détail d'un album avec ses médias
+album: (slug: string) =>
+  apiFetch<ApiAlbumDetail>(
+    `/public/albums/${encodeURIComponent(slug)}`,
+    {
+      method: 'GET',
+      auth: false,
+    }
+  ),
+// Liste des documents publics avec pagination
+resources: (params: {
+  page?: number;
+  q?: string;
+  categorieId?: number;
+  annee?: number;
+} = {}) =>
+  apiFetch<ApiDocumentsResponse>('/public/documents', {
+    method: 'GET',
+    auth: false,
+    params,
+  }),
   resource: (id: string) => apiGet<Resource>(`/resources/${id}`),
 
   testimonials: async (): Promise<Testimonial[]> => {
@@ -272,15 +443,15 @@ return {
   submitFundingInterest: (v: FundingValues) => apiPost<FormReceipt>('/forms/funding-interest', v),
   submitDonationInterest: (v: DonationValues) => apiPost<FormReceipt>('/forms/donation-interest', v),
 
-login: (v: LoginValues) =>
-  apiFetch<ApiLoginResponse>('/auth/login?espace=membres', {
-    method: 'POST',
-    body: {
-      email: v.email,
-      motDePasse: v.password,
-    },
-    auth: false,
-  }),
+  login: (v: LoginValues) =>
+    apiFetch<ApiLoginResponse>('/auth/login?espace=membres', {
+      method: 'POST',
+      body: {
+        email: v.email,
+        motDePasse: v.password,
+      },
+      auth: false,
+    }),
 
 
 
@@ -417,17 +588,17 @@ login: (v: LoginValues) =>
 
   // Annuaire public des organisations (OPH)
   directoryOrganizations: (params?: {
-  q?: string;
-  regionId?: string;
-  typeHandicapId?: string;
-  delegationId?: string;
-  page?: number;
-  limit?: number;
-}) =>
-  apiFetch<Paginated<OphPublique>>('/public/oph', {
-    auth: false,
-    params,
-  }),
+    q?: string;
+    regionId?: string;
+    typeHandicapId?: string;
+    delegationId?: string;
+    page?: number;
+    limit?: number;
+  }) =>
+    apiFetch<Paginated<OphPublique>>('/public/oph', {
+      auth: false,
+      params,
+    }),
 
   directoryOrganization: (id: string) =>
     apiFetch<OphPublique>(`/public/oph/${id}`, {
@@ -470,5 +641,10 @@ login: (v: LoginValues) =>
       method: 'GET',
       auth: false,
     }),
+    references: () =>
+  apiFetch<ApiReferences>('/public/references', {
+    method: 'GET',
+    auth: false,
+  }),
 };
 
