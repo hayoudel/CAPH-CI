@@ -4,8 +4,8 @@ import { Link } from 'react-router-dom';
 import { api, ApiError } from '../api/client';
 import type { StatutValidation, TableauDeBord } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
-import { CalendarDays, Check, FileText, Inbox, Plus, Sparkles, Wallet, type LucideIcon } from 'lucide-react';
-import { formatDate, formatXof, STATUTS_ADHERENT, STATUTS_COTISATION, STATUTS_RAPPORT } from '../lib/format';
+import { CalendarDays, Check, FileText, Inbox, Sparkles, type LucideIcon } from 'lucide-react';
+import { formatDate, STATUTS_ADHERENT, STATUTS_RAPPORT } from '../lib/format';
 import { usePageTitle } from '../lib/usePageTitle';
 import { Alert } from '../ui/Alert';
 import { Button } from '../ui/Button';
@@ -69,7 +69,7 @@ function Propositions({ d }: { d: TableauDeBord }) {
   );
 }
 
-function MemberView({ d, prenoms }: { d: TableauDeBord; prenoms: string }) {
+function MemberView({ d }: { d: TableauDeBord; prenoms: string }) {
   const { can } = useAuth();
   const a = d.adherent;
   const nom = a.type === 'PERSONNE_MORALE' ? (a.denomination ?? a.sigle ?? '') : `${a.prenoms ?? ''} ${a.nom ?? ''}`.trim();
@@ -82,12 +82,7 @@ function MemberView({ d, prenoms }: { d: TableauDeBord; prenoms: string }) {
     <div className="stack">
       <header className="panel accueil">
         <div>
-          <p className="eyebrow">Tableau de bord</p>
-          <h1>Bonjour {prenoms}</h1>
-          <p className="accueil__org">{nom}</p>
-          {actif && can('propositions') && (
-            <Link to="/espace/projets" state={{ proposer: true }} className="btn btn--primary"><Plus aria-hidden="true" size={18} />Proposer un projet</Link>
-          )}
+          <h1>{nom}</h1>
         </div>
         <div className="carte-adhesion">
           <div className="carte-adhesion__haut">
@@ -118,12 +113,6 @@ function MemberView({ d, prenoms }: { d: TableauDeBord; prenoms: string }) {
           <Stat icon={FileText} titre="Rapports transmis" valeur={totalRapports}
             legende={rapports.length === 0 ? 'Aucun rapport transmis pour le moment.' : rapports.map(([s, n]) => `${n} ${(STATUTS_RAPPORT[s] ?? s).toLowerCase()}`).join(' · ')}
             lien={{ to: '/espace/rapports', label: 'Voir mes rapports' }} />
-        )}
-        {can('cotisations') && (
-          <Stat icon={Wallet} titre={`Cotisation ${new Date().getFullYear()}`}
-            valeur={d.cotisationAnneeEnCours ? formatXof(d.cotisationAnneeEnCours.montant) : '—'}
-            legende={d.cotisationAnneeEnCours ? STATUTS_COTISATION[d.cotisationAnneeEnCours.statut] : 'Aucune cotisation enregistrée pour cette année.'}
-            lien={{ to: '/espace/cotisations', label: 'Historique des cotisations' }} />
         )}
       </div>
 

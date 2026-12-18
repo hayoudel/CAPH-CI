@@ -7,10 +7,10 @@ import { EMAIL } from '../../lib/adhesion';
 import { formatDate, formatDateTime } from '../../lib/format';
 import { usePageTitle } from '../../lib/usePageTitle';
 import { Alert } from '../../ui/Alert';
-import { ACCEPT, checkFile } from '../../ui/Attachments';
-import { Button, LinkButton } from '../../ui/Button';
-import { TextAreaField, TextField } from '../../ui/Field';
+import { LinkButton } from '../../ui/Button';
+import { TextField } from '../../ui/Field';
 import PageHero from '../../components/PageHero';
+import { ComplementForm } from './ComplementForm';
 
 type Statut = SuiviDossier['statut'];
 
@@ -79,29 +79,7 @@ export function TrackPage() {
       }),
     onSuccess: () => setResultOpen(true),
   });
-  const [message, setMessage] = useState('');
-  const [fichiers, setFichiers] = useState<File[]>([]);
-  const [complementErreur, setComplementErreur] = useState<string | null>(
-    null,
-  );
-
-
-  // Envoi des pièces complémentaires
-  const complement = useMutation<SuiviDossier, Error>({
-    mutationFn: () =>
-      api.submitMembershipComplement({
-        numeroDossier: f.numeroDossier.trim(),
-        email: f.email.trim().toLowerCase(),
-        message: message.trim(),
-        fichiers,
-      }),
-    onSuccess: () => {
-      setMessage('');
-      setFichiers([]);
-      setComplementErreur(null);
-      suivi.mutate();
-    },
-  });
+  const [complementEnvoye, setComplementEnvoye] = useState(false);
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -119,29 +97,9 @@ export function TrackPage() {
     setErrors(next);
 
     if (!Object.keys(next).length) {
+      setComplementEnvoye(false);
       suivi.mutate();
     }
-  }
-
-  function envoyerComplement(e: FormEvent) {
-    e.preventDefault();
-
-    const probleme = fichiers.map((fichier) => checkFile(fichier)).find(Boolean);
-
-    if (probleme) {
-      setComplementErreur(probleme);
-      return;
-    }
-
-    if (!fichiers.length && !message.trim()) {
-      setComplementErreur(
-        'Joignez les pièces demandées ou écrivez un message.',
-      );
-      return;
-    }
-
-    setComplementErreur(null);
-    complement.mutate();
   }
 
   const d = suivi.data;
@@ -354,109 +312,18 @@ export function TrackPage() {
   
 
         {/* Complément demandé */}
+        {complementEnvoye && d.statut !== 'COMPLEMENT_DEMANDE' && (
+          <Alert kind="success" title="Complément envoyé">Votre dossier repasse en vérification.</Alert>
+        )}
         {d.statut === 'COMPLEMENT_DEMANDE' && (
-          <section className="overflow-hidden rounded-xl border border-orange-200">
-            <div className="border-b border-orange-100 bg-orange-50 px-4 py-3">
-              <h2 className="text-base font-bold text-gray-900">
-                Complément demandé
-              </h2>
-              <p className="mt-1 text-sm text-gray-700">
-                La CAPH-CI a besoin d’informations ou de documents supplémentaires.
-              </p>
-            </div>
-
-            <form
-              className="space-y-4 p-4"
-              onSubmit={envoyerComplement}
-              noValidate
-            >
-              <div className="rounded-lg bg-orange-50 p-3 text-sm text-gray-800">
-                {d.complementDemande}
-              </div>
-
-              {complementErreur && (
-                <p
-                  className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600"
-                  role="alert"
-                >
-                  {complementErreur}
-                </p>
-              )}
-
-              {complement.isError && (
-                <Alert kind="error" title="Envoi impossible">
-                  {complement.error.message}
-                </Alert>
-              )}
-
-              <div>
-                <label
-                  className="mb-2 block text-sm font-medium text-gray-800"
-                  htmlFor="compl-pieces"
-                >
-                  Pièces à joindre
-                </label>
-
-                <input
-                  id="compl-pieces"
-                  className="block w-full rounded-lg border border-gray-300 bg-gray-50 text-sm text-gray-600 file:mr-3 file:border-0 file:bg-orange-50 file:px-3 file:py-2 file:text-sm file:font-medium file:text-orange-700"
-                  type="file"
-                  multiple
-                  accept={ACCEPT}
-                  onChange={(e) =>
-                    setFichiers(Array.from(e.target.files ?? []))
-                  }
-                />
-
-                {fichiers.length > 0 && (
-                  <div className="mt-2 space-y-2">
-                    {fichiers.map((fichier, index) => (
-                      <div
-                        key={`${fichier.name}-${index}`}
-                        className="flex items-center justify-between gap-3 rounded-lg border border-gray-200 px-3 py-2"
-                      >
-                        <span className="min-w-0 truncate text-xs text-gray-700">
-                          {fichier.name}
-                        </span>
-
-                        <button
-                          type="button"
-                          className="shrink-0 text-xs font-semibold text-red-600"
-                          onClick={() =>
-                            setFichiers((previous) =>
-                              previous.filter((_, i) => i !== index)
-                            )
-                          }
-                        >
-                          Retirer
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                <p className="mt-2 text-xs text-gray-500">
-                  Formats acceptés : PDF, Word ou image.
-                </p>
-              </div>
-
-              <TextAreaField
-                label="Message"
-                rows={3}
-                value={message}
-                placeholder="Ajoutez une précision si nécessaire..."
-                onChange={(e) => setMessage(e.target.value)}
-              />
-
-              <div className="flex justify-end border-t border-gray-100 pt-3">
-                <Button type="submit" loading={complement.isPending}>
-                  {complement.isPending
-                    ? 'Envoi en cours…'
-                    : 'Envoyer le complément'}
-                </Button>
-              </div>
-            </form>
-          </section>
+          <ComplementForm
+            numeroDossier={f.numeroDossier.trim()}
+            email={f.email.trim().toLowerCase()}
+            complementPieces={d.complementPieces ?? []}
+            complementDemande={d.complementDemande}
+            piecesDeposees={d.pieces.length}
+            onSuccess={() => { setComplementEnvoye(true); suivi.mutate(); }}
+          />
         )}
 
         {/* Pièces transmises */}

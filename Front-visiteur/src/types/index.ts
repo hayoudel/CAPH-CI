@@ -1014,6 +1014,8 @@ export interface SuiviDossier {
 
   statutLibelle: string;
   complementDemande: string | null;
+  /** Pièces cochées par la CAPH-CI lors de la demande de complément (renvoyées seulement en COMPLEMENT_DEMANDE). */
+  complementPieces?: string[];
   decision: 'ACCEPTEE' | 'REFUSEE' | null;
   motifDecision: string | null;
   dateDecision: string | null;
