@@ -60,7 +60,7 @@ const mapLoginUser = (user: ApiLoginUser): SessionUser => ({
 
 /** Redirection selon l'espace de l'utilisateur. */
 export const homePathFor = (user: SessionUser) =>
-  user.espace === 'MEMBRES' ? '/espace' : '/admin';
+  user.espace === 'MEMBRES' ? '/espace' : '/connexion';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>('loading');
