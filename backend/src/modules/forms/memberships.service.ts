@@ -68,7 +68,15 @@ export class MembershipsService {
         const complement = dto.statut === "COMPLEMENT_DEMANDE";
         const pieces = complement ? [...new Set(dto.piecesManquantes ?? [])] : (d.complementPieces ?? []);
         const message = dto.message?.trim() || null;
-        if (complement && (dto.piecesManquantes ?? []).includes(AUTRES_PIECES_COMPLEMENT) && !message) {
+        if (complement && pieces.length === 0) {
+            throw new BadRequestException("Sélectionnez au moins une pièce manquante.");
+        }
+        if (complement) {
+            const dejaFournies = new Set(((await this.prisma.demandeAdhesionPiece.findMany({ where: { demandeId: id }, select: { typePiece: true } })) ?? []).map((p) => p.typePiece));
+            const deja = pieces.filter((p) => p !== AUTRES_PIECES_COMPLEMENT && dejaFournies.has(p));
+            if (deja.length > 0) throw new BadRequestException(`Document(s) déjà reçu(s) : ${deja.join(", ")}.`);
+        }
+        if (complement && pieces.includes(AUTRES_PIECES_COMPLEMENT) && !message) {
             throw new BadRequestException("Précisez les autres pièces demandées.");
         }
 

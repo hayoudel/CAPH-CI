@@ -26,7 +26,7 @@ export const NAV_ADMINISTRATION: NavGroupe = {
             to: "/caph-ci",
             label: "CAPH-CI",
             icon: Landmark,
-            modules: ["actualites", "projets", "opportunites", "agenda", "delegations", "annuaire", "partenaires", "documents", "mediatheque", "indicateurs"],
+            modules: ["actualites", "projets", "opportunites", "agenda", "delegations", "annuaire", "partenaires", "documents", "mediatheque", "indicateurs", "domaines", "cabinet"],
         },
         { to: "/utilisateurs", label: "Utilisateurs & rôles", icon: Shield, modules: ["utilisateurs"] },
         { to: "/journal", label: "Journal d'activité", icon: Clock, modules: ["journal"] },

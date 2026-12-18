@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { Folder, Plus } from 'lucide-react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api, ApiError } from '../../api/client';
 import type { Paginated, Projet, ProjetPublie } from '../../api/types';
@@ -11,6 +12,7 @@ import { Alert } from '../../ui/Alert';
 import { Attachments } from '../../ui/Attachments';
 import { Button } from '../../ui/Button';
 import { ConfirmDelete } from '../../ui/ConfirmDelete';
+import { ActionsEtape, Progression, ResumeErreurs, sansVides, TitreEtape } from '../../ui/Etapes';
 import { CoverEditor } from '../../ui/CoverEditor';
 import { SelectField, TextAreaField, TextField } from '../../ui/Field';
 import { errorNotice, Flash, type Notice } from '../../ui/Flash';
@@ -19,6 +21,7 @@ import { NewFilesPicker, noFiles, uploadNewFiles, type NewFiles } from '../../ui
 import { Pager } from '../../ui/Pager';
 import { OPTIONS_VALIDATION, ValidationAlert, ValidationBadge } from '../../ui/Review';
 import { Spinner } from '../../ui/Spinner';
+import { LienFleche } from '../../ui/LienFleche';
 import { cheminProposition, enregistrerProposition, FLASHES, flashEnregistrement, nettoyer, rafraichir, type Intent } from '../content/propositions';
 
 export interface ProjectValues {
@@ -55,6 +58,14 @@ const payload = (v: ProjectValues) => ({
   domaineId: v.domaineId ? Number(v.domaineId) : null, regionId: v.regionId ? Number(v.regionId) : null, publicCibleId: v.publicCibleId ? Number(v.publicCibleId) : null,
 });
 
+/** Étapes de la proposition : les erreurs renvoient à l'étape du champ concerné. */
+const ETAPES_PROJET = ['Description', 'Calendrier et budget', 'État et documents'];
+const ETAPE_CHAMP: Record<string, number> = { regionId: 1, zone: 1, dateDebut: 1, dateFin: 1, budget: 1, statut: 2 };
+const etapeProjet = (k: string) => ETAPE_CHAMP[k] ?? 0;
+const LIBELLES_PROJET: Record<string, string> = {
+  titre: 'Nom du projet', resume: 'Résumé', beneficiaires: 'Bénéficiaires ciblés', zone: 'Zone d’intervention', dateFin: 'Date de fin prévisionnelle', budget: 'Budget estimatif',
+};
+
 function ProjectForm({ initial, creating, busy, onSave, onCancel }: {
   initial: ProjectValues; creating: boolean; busy: Intent | null; onSave: (v: ProjectValues, i: Intent, f: NewFiles) => void; onCancel: () => void;
 }) {
@@ -63,44 +74,99 @@ function ProjectForm({ initial, creating, busy, onSave, onCancel }: {
   const publics = useOptions('PUBLIC_CIBLE');
   const [v, setV] = useState(initial);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [resume, setResume] = useState<Record<string, string>>({});
   const [files, setFiles] = useState<NewFiles>(noFiles);
-  const set = <K extends keyof ProjectValues>(k: K, val: string) => setV((p) => ({ ...p, [k]: val }));
+  const [etape, setEtape] = useState(0);
+  const titre = useRef<HTMLHeadingElement>(null);
+  const resumeRef = useRef<HTMLDivElement>(null);
+  const premierRendu = useRef(true);
+  const [focusResume, setFocusResume] = useState(0);
+  /** Verrou synchrone contre les doubles soumissions ; libéré quand l'enregistrement se termine. */
+  const envoi = useRef(false);
+  useEffect(() => { if (busy === null) envoi.current = false; }, [busy]);
+  useEffect(() => { if (premierRendu.current) { premierRendu.current = false; return; } titre.current?.focus(); }, [etape]);
+  useEffect(() => { if (focusResume) resumeRef.current?.focus(); }, [focusResume]);
+
+  const set = <K extends keyof ProjectValues>(k: K, val: string) => {
+    const next = { ...v, [k]: val };
+    setV(next);
+    if (errors[k] && !validateProject(next)[k]) setErrors((e) => sansVides({ ...e, [k]: undefined }));
+  };
+  /** Validation à la sortie du champ (pas à la prise de focus), seulement s'il a été rempli ou s'il est déjà en erreur. */
+  const sortie = (k: keyof ProjectValues) => {
+    if (!v[k].trim() && !errors[k]) return;
+    setErrors((e) => sansVides({ ...e, [k]: validateProject(v)[k] }));
+  };
+  const montrer = (err: Record<string, string>) => {
+    setErrors(err); setResume(err);
+    setEtape(Math.min(...Object.keys(err).map(etapeProjet)));
+    setFocusResume((n) => n + 1);
+  };
   function go(intent: Intent) {
     const e = validateProject(v);
-    setErrors(e);
-    if (Object.keys(e).length) { setTimeout(() => document.getElementById('form-errors')?.focus(), 0); return; }
+    if (Object.keys(e).length) { montrer(e); return; }
+    if (envoi.current) return;
+    envoi.current = true;
+    setResume({});
     onSave(v, intent, files);
   }
+  function continuer(ev: FormEvent) {
+    ev.preventDefault();
+    if (etape === 2) { go('submit'); return; }
+    const err = Object.fromEntries(Object.entries(validateProject(v)).filter(([k]) => etapeProjet(k) === etape));
+    if (Object.keys(err).length) { montrer(err); return; }
+    setResume({}); setEtape(etape + 1);
+  }
+  const aller = (n: number) => { setResume({}); setEtape(n); };
   const area = (k: keyof ProjectValues, label: string, rows = 4, hint?: string) =>
-    <TextAreaField label={label} rows={rows} value={v[k]} error={errors[k]} hint={hint} onChange={(e) => set(k, e.target.value)} />;
+    <TextAreaField name={k} label={label} optional rows={rows} value={v[k]} error={errors[k]} hint={hint} onChange={(e) => set(k, e.target.value)} onBlur={() => sortie(k)} />;
+  const occupe = busy !== null;
   return (
-    <form onSubmit={(ev: FormEvent) => { ev.preventDefault(); go('submit'); }} noValidate className="stack">
-      {Object.keys(errors).length > 0 && (
-        <div id="form-errors" tabIndex={-1}><Alert kind="error" title="Le formulaire contient des erreurs"><ul>{Object.values(errors).map((m) => <li key={m}>{m}</li>)}</ul></Alert></div>
+    <form onSubmit={continuer} noValidate className="stack">
+      <Progression etapes={ETAPES_PROJET} courante={etape} onAller={aller} />
+      <ResumeErreurs ref={resumeRef} erreurs={resume} libelles={LIBELLES_PROJET} />
+      {etape === 0 && (
+        <div>
+          <TitreEtape ref={titre}>Description</TitreEtape>
+          <TextField name="titre" label="Nom du projet" required value={v.titre} error={errors.titre} onChange={(e) => set('titre', e.target.value)} onBlur={() => sortie('titre')} />
+          <TextField name="beneficiaires" label="Bénéficiaires ciblés" optional value={v.beneficiaires} error={errors.beneficiaires} onChange={(e) => set('beneficiaires', e.target.value)} onBlur={() => sortie('beneficiaires')} />
+          <SelectField name="domaineId" label="Domaine d’intervention" optional value={v.domaineId} placeholder="Non précisé" options={domaines} onChange={(e) => set('domaineId', e.target.value)} />
+          <SelectField name="publicCibleId" label="Public cible" optional value={v.publicCibleId} placeholder="Non précisé" options={publics} onChange={(e) => set('publicCibleId', e.target.value)} />
+          {area('resume', 'Résumé', 3, 'Affiché dans la liste des projets. 500 caractères au maximum.')}
+          {area('presentation', 'Présentation et contexte', 5)}
+          {area('objectifs', 'Objectifs')}
+          {area('activites', 'Activités prévues')}
+          {area('resultats', 'Résultats attendus')}
+        </div>
       )}
-      <TextField label="Nom du projet" required value={v.titre} error={errors.titre} onChange={(e) => set('titre', e.target.value)} />
-      {area('resume', 'Résumé', 3, 'Affiché dans la liste des projets. 500 caractères au maximum.')}
-      {area('presentation', 'Présentation et contexte', 5)}
-      {area('objectifs', 'Objectifs')}
-      {area('activites', 'Activités prévues')}
-      {area('resultats', 'Résultats attendus')}
-      <TextField label="Bénéficiaires ciblés" value={v.beneficiaires} error={errors.beneficiaires} onChange={(e) => set('beneficiaires', e.target.value)} />
-      <div className="grid-2">
-        <SelectField label="Domaine d’intervention" value={v.domaineId} placeholder="Non précisé" options={domaines} onChange={(e) => set('domaineId', e.target.value)} />
-        <SelectField label="Public cible" value={v.publicCibleId} placeholder="Non précisé" options={publics} onChange={(e) => set('publicCibleId', e.target.value)} />
-        <SelectField label="Région" value={v.regionId} placeholder="Non précisée" options={regions} onChange={(e) => set('regionId', e.target.value)} />
-        <TextField label="Zone d’intervention" value={v.zone} error={errors.zone} onChange={(e) => set('zone', e.target.value)} hint="Ville, commune…" />
-        <TextField label="Date de début" type="date" value={v.dateDebut} onChange={(e) => set('dateDebut', e.target.value)} />
-        <TextField label="Date de fin prévisionnelle" type="date" value={v.dateFin} error={errors.dateFin} onChange={(e) => set('dateFin', e.target.value)} />
-        <TextField label="Budget estimatif (F CFA)" inputMode="numeric" value={v.budget} error={errors.budget} onChange={(e) => set('budget', e.target.value)} hint="Facultatif. Un nombre entier, par exemple 3500000." />
-        <SelectField label="État d’avancement" value={v.statut} options={Object.entries(STATUTS_PROJET).map(([value, label]) => ({ value, label }))} onChange={(e) => set('statut', e.target.value)} />
-      </div>
-      {creating && <NewFilesPicker files={files} onChange={setFiles} label="Documents complémentaires (facultatif)" />}
-      <div className="form-actions">
-        <Button variant="secondary" loading={busy === 'draft'} disabled={busy !== null} onClick={() => go('draft')}>Enregistrer comme brouillon</Button>
-        <Button type="submit" loading={busy === 'submit'} disabled={busy === 'draft'}>Soumettre à la validation</Button>
-        <Button variant="ghost" onClick={onCancel}>Annuler</Button>
-      </div>
+      {etape === 1 && (
+        <div>
+          <TitreEtape ref={titre}>Calendrier et budget</TitreEtape>
+          <SelectField name="regionId" label="Région" optional value={v.regionId} placeholder="Non précisée" options={regions} onChange={(e) => set('regionId', e.target.value)} />
+          <TextField name="zone" label="Zone d’intervention" optional value={v.zone} error={errors.zone} onChange={(e) => set('zone', e.target.value)} onBlur={() => sortie('zone')} hint="Ville, commune…" />
+          <TextField name="dateDebut" label="Date de début" optional type="date" value={v.dateDebut} onChange={(e) => set('dateDebut', e.target.value)} />
+          <TextField name="dateFin" label="Date de fin prévisionnelle" optional type="date" value={v.dateFin} error={errors.dateFin} onChange={(e) => set('dateFin', e.target.value)} onBlur={() => sortie('dateFin')} />
+          <TextField name="budget" label="Budget estimatif (F CFA)" optional inputMode="numeric" value={v.budget} error={errors.budget} onChange={(e) => set('budget', e.target.value)} onBlur={() => sortie('budget')}
+            hint="Un nombre entier, par exemple 3500000." />
+        </div>
+      )}
+      {etape === 2 && (
+        <div>
+          <TitreEtape ref={titre}>État et documents</TitreEtape>
+          <SelectField name="statut" label="État d’avancement" value={v.statut} options={Object.entries(STATUTS_PROJET).map(([value, label]) => ({ value, label }))} onChange={(e) => set('statut', e.target.value)} />
+          {creating && <NewFilesPicker files={files} onChange={setFiles} label="Documents complémentaires (facultatif)" />}
+        </div>
+      )}
+      <ActionsEtape
+        onPrecedent={etape > 0 ? () => aller(etape - 1) : undefined}
+        principale={etape < 2
+          ? <Button type="submit" disabled={occupe}>Continuer</Button>
+          : <Button type="submit" loading={busy === 'submit'} disabled={busy === 'draft'}>Soumettre à la validation</Button>}
+        autres={<>
+          <Button variant="secondary" loading={busy === 'draft'} disabled={occupe} onClick={() => go('draft')}>Enregistrer comme brouillon</Button>
+          <Button variant="ghost" onClick={onCancel}>Annuler</Button>
+        </>}
+      />
     </form>
   );
 }
@@ -111,7 +177,7 @@ function Period({ debut, fin }: { debut: string | null; fin: string | null }) {
 }
 
 /** Projets publiés sur le site (toutes organisations). */
-function ProjetsPublies() {
+function ProjetsPublies({ onglets }: { onglets: ReactNode }) {
   const f = useListParams();
   const statut = f.get('etat') || undefined;
   const query = { q: f.get('q') || undefined, statut, page: f.page, limit: 12 };
@@ -119,24 +185,25 @@ function ProjetsPublies() {
   const total = list.data?.meta.total ?? 0;
   return (
     <>
-      <div className="panel"><div className="filters">
+      <div className="panel toolbar">{onglets}<div className="toolbar__filtres">
         <SelectField label="État" value={f.get('etat')} placeholder="Tous" options={Object.entries(STATUTS_PROJET).map(([value, label]) => ({ value, label }))} onChange={(e) => f.set('etat', e.target.value)} />
       </div></div>
-      <div aria-live="polite">
-        {list.isLoading && <Spinner />}
-        {list.isError && <Alert kind="error" title="Chargement impossible">{list.error.message}</Alert>}
-        {list.data && <p><strong>{total}</strong> {total > 1 ? 'projets publiés' : 'projet publié'}</p>}
+      <div className="section-head" aria-live="polite">
+        <h2>Projets publiés</h2>
+        {list.data && <p>{total} {total > 1 ? 'projets publiés' : 'projet publié'}</p>}
       </div>
+      {list.isLoading && <Spinner />}
+      {list.isError && <Alert kind="error" title="Chargement impossible">{list.error.message}</Alert>}
       {list.data && total === 0 && <p className="empty">Aucun projet publié pour le moment.</p>}
       {list.data && total > 0 && (
         <ul className="card-grid">
           {list.data.items.map((p) => (
             <li key={p.id}>
-              <article className="panel project-card">
-                <h2 className="panel__title">{p.titre}</h2>
-                {p.resume && <p className="project-card__body">{p.resume}</p>}
-                <p className="project-card__meta">{p.zone ? `${p.zone} · ` : ''}<Period debut={p.dateDebut} fin={p.dateFin} /></p>
-                <div className="project-card__foot"><span className="badge badge--green">{STATUTS_PROJET[p.statut] ?? p.statut}</span></div>
+              <article className="panel carte">
+                <div className="carte__haut"><span className="icon-tile" aria-hidden="true"><Folder size={20} /></span><span className="badge badge--green">{STATUTS_PROJET[p.statut] ?? p.statut}</span></div>
+                <h3 className="carte__titre">{p.titre}</h3>
+                {p.resume && <p className="carte__meta project-card__body">{p.resume}</p>}
+                <p className="carte__meta">{p.zone ? `${p.zone} · ` : ''}<Period debut={p.dateDebut} fin={p.dateFin} /></p>
               </article>
             </li>
           ))}
@@ -147,34 +214,33 @@ function ProjetsPublies() {
   );
 }
 
-function MesProjets() {
+function MesProjets({ onglets }: { onglets: ReactNode }) {
   const f = useListParams();
   const query = { statutValidation: f.get('statut') || undefined, page: f.page, limit: 12 };
   const list = useQuery({ queryKey: ['projects', 'miens', query], queryFn: () => api<Paginated<Projet>>(cheminProposition('projects'), { query }), placeholderData: (p) => p });
   const total = list.data?.meta.total ?? 0;
   return (
     <>
-      <div className="panel"><div className="filters">
+      <div className="panel toolbar">{onglets}<div className="toolbar__filtres">
         <SelectField label="État" value={f.get('statut')} placeholder="Tous les états" options={OPTIONS_VALIDATION} onChange={(e) => f.set('statut', e.target.value)} />
       </div></div>
-      <div aria-live="polite">
-        {list.isLoading && <Spinner />}
-        {list.isError && <Alert kind="error" title="Chargement impossible">{list.error.message}</Alert>}
-        {list.data && <p><strong>{total}</strong> {total > 1 ? 'projets proposés' : 'projet proposé'}</p>}
+      <div className="section-head" aria-live="polite">
+        <h2>Mes propositions</h2>
+        {list.data && <p>{total} {total > 1 ? 'projets proposés' : 'projet proposé'}</p>}
       </div>
+      {list.isLoading && <Spinner />}
+      {list.isError && <Alert kind="error" title="Chargement impossible">{list.error.message}</Alert>}
       {list.data && total === 0 && <p className="empty">Votre organisation n’a pas encore proposé de projet.</p>}
       {list.data && total > 0 && (
         <ul className="card-grid">
           {list.data.items.map((p) => (
             <li key={p.id}>
-              <article className="panel project-card">
-                <h2 className="panel__title"><Link to={`/espace/projets/${p.id}`}>{p.titre}</Link></h2>
-                {p.resume && <p className="project-card__body">{p.resume}</p>}
-                <p className="project-card__meta">{p.zone ? `${p.zone} · ` : ''}<Period debut={p.dateDebut} fin={p.dateFin} /></p>
-                <div className="project-card__foot">
-                  <ValidationBadge statut={p.statutValidation} />
-                  <Link to={`/espace/projets/${p.id}`} className="btn btn--secondary btn--sm">Voir le détail</Link>
-                </div>
+              <article className="panel carte">
+                <div className="carte__haut"><span className="icon-tile" aria-hidden="true"><Folder size={20} /></span><ValidationBadge statut={p.statutValidation} /></div>
+                <h3 className="carte__titre"><Link to={`/espace/projets/${p.id}`}>{p.titre}</Link></h3>
+                {p.resume && <p className="carte__meta project-card__body">{p.resume}</p>}
+                <p className="carte__meta">{p.zone ? `${p.zone} · ` : ''}<Period debut={p.dateDebut} fin={p.dateFin} /></p>
+                <div className="carte__bas"><LienFleche to={`/espace/projets/${p.id}`} label={`Voir le détail du projet « ${p.titre} »`}>Voir le détail</LienFleche></div>
               </article>
             </li>
           ))}
@@ -191,7 +257,8 @@ export function ProjectsPage() {
   const qc = useQueryClient();
   const f = useListParams();
   const vue = f.get('vue') === 'publies' ? 'publies' : 'miens';
-  const [adding, setAdding] = useState(false);
+  const location = useLocation();
+  const [adding, setAdding] = useState(Boolean((location.state as { proposer?: boolean } | null)?.proposer));
   const [busy, setBusy] = useState<Intent | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
 
@@ -208,6 +275,12 @@ export function ProjectsPage() {
     navigate(`/espace/projets/${created.id}`, { state: { flash, failed } });
   }
 
+  const onglets = (
+    <ul className="chips" aria-label="Afficher">
+      <li><button type="button" className="chip" aria-pressed={vue === 'miens'} onClick={() => f.set('vue', '')}>Mes propositions</button></li>
+      <li><button type="button" className="chip" aria-pressed={vue === 'publies'} onClick={() => f.set('vue', 'publies')}>Projets publiés</button></li>
+    </ul>
+  );
   return (
     <>
       <header className="page-head page-head--actions">
@@ -215,7 +288,7 @@ export function ProjectsPage() {
           <h1>Projets</h1>
           <p>Proposez les projets de votre organisation : ils sont publiés après validation par la CAPH-CI.</p>
         </div>
-        <div className="page-head__actions"><Button onClick={() => { setNotice(null); setAdding(true); }}>+ Proposer un projet</Button></div>
+        <div className="page-head__actions"><Button onClick={() => { setNotice(null); setAdding(true); }}><Plus aria-hidden="true" size={18} />Proposer un projet</Button></div>
       </header>
       {adding && (
         <Modal title="Proposer un projet" size="lg" onClose={() => setAdding(false)}>
@@ -225,11 +298,7 @@ export function ProjectsPage() {
         </Modal>
       )}
       <div className="stack">
-        <ul className="chips" aria-label="Afficher">
-          <li><button type="button" className="chip" aria-pressed={vue === 'miens'} onClick={() => f.set('vue', '')}>Mes propositions</button></li>
-          <li><button type="button" className="chip" aria-pressed={vue === 'publies'} onClick={() => f.set('vue', 'publies')}>Projets publiés</button></li>
-        </ul>
-        {vue === 'miens' ? <MesProjets /> : <ProjetsPublies />}
+        {vue === 'miens' ? <MesProjets onglets={onglets} /> : <ProjetsPublies onglets={onglets} />}
       </div>
     </>
   );

@@ -22,6 +22,8 @@ const PartenairesPage = lazy(() => import("@/pages/caph/PartenairesPage"));
 const DocumentsPage = lazy(() => import("@/pages/caph/DocumentsPage"));
 const MediathequePage = lazy(() => import("@/pages/caph/MediathequePage"));
 const IndicateursPage = lazy(() => import("@/pages/caph/IndicateursPage"));
+const DomainesPage = lazy(() => import("@/pages/caph/DomainesPage"));
+const CabinetPage = lazy(() => import("@/pages/caph/cabinet/CabinetPage"));
 const FormulairePage = lazy(() => import("@/pages/formulaire/FormulairePage"));
 const CommunicationsPage = lazy(() => import("@/pages/espace-membres/CommunicationsPage"));
 const UtilisateursPage = lazy(() => import("@/pages/admin/UtilisateursPage"));
@@ -68,6 +70,8 @@ export function AppRoutes() {
                         <Route path="documents" element={page("documents", <DocumentsPage />)} />
                         <Route path="mediatheque" element={page("mediatheque", <MediathequePage />)} />
                         <Route path="indicateurs" element={page("indicateurs", <IndicateursPage />)} />
+                        <Route path="domaines" element={page("domaines", <DomainesPage />)} />
+                        <Route path="cabinet" element={page("cabinet", <CabinetPage />)} />
                     </Route>
                     <Route path="formulaire" element={page(["adhesions", "partenariats", "inscriptions"], <FormulairePage />)} />
                     <Route path="communications" element={page("communications", <CommunicationsPage />)} />

@@ -1,5 +1,7 @@
+import { Briefcase, Check, Plus } from 'lucide-react';
+import { LienFleche } from '../../ui/LienFleche';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../../api/client';
 import type { Opportunite, OpportuniteProposee, Paginated } from '../../api/types';
@@ -76,7 +78,7 @@ function OpportuniteForm({ edit, onClose, onDone }: { edit?: OpportuniteProposee
   );
 }
 
-function Publiees() {
+function Publiees({ onglets }: { onglets?: ReactNode }) {
   const f = useListParams();
   const types = useOptions('TYPE_OPPORTUNITE');
   const [text, setText] = useState(f.get('q'));
@@ -87,6 +89,8 @@ function Publiees() {
   return (
     <>
       <form className="panel" role="search" aria-label="Rechercher une opportunité" onSubmit={(e) => { e.preventDefault(); f.set('q', text.trim()); }}>
+        {onglets && <div className="panel__onglets">{onglets}</div>}
+        <p className="filtres__titre">Rechercher une opportunité</p>
         <div className="filters">
           <TextField label="Titre, description ou structure" type="search" value={text} onChange={(e) => setText(e.target.value)} />
           <SelectField label="Type" value={f.get('typeId')} placeholder="Tous les types" options={types} onChange={(e) => f.set('typeId', e.target.value)} />
@@ -98,26 +102,32 @@ function Publiees() {
           <Button type="submit">Rechercher</Button>
         </div>
       </form>
-      <div aria-live="polite">
-        {list.isLoading && <Spinner />}
-        {list.isError && <Alert kind="error" title="Chargement impossible">{list.error.message}</Alert>}
-        {list.data && <p><strong>{total}</strong> {total > 1 ? 'opportunités trouvées' : 'opportunité trouvée'}</p>}
+      <div className="section-head" aria-live="polite">
+        <h2>Opportunités publiées</h2>
+        {list.data && <p>{total} {total > 1 ? 'opportunités trouvées' : 'opportunité trouvée'}</p>}
       </div>
+      {list.isLoading && <Spinner />}
+      {list.isError && <Alert kind="error" title="Chargement impossible">{list.error.message}</Alert>}
       {list.data && total === 0 && <p className="empty">Aucune opportunité ne correspond. Effacez la recherche ou incluez les opportunités passées.</p>}
       {list.data && total > 0 && (
         <ul className="stack-list">
           {list.data.items.map((o) => (
             <li key={o.id}>
-              <article className="panel">
-                <h2 className="panel__title"><Link to={`/espace/opportunites/${o.id}`}>{o.titre}</Link></h2>
-                <p className="item__meta">
-                  <span className="badge badge--grey">{o.type.libelle}</span>{' '}
-                  <span className={ouverte(o) ? 'badge badge--green' : 'badge badge--grey'}>{ouverte(o) ? 'Ouverte' : 'Terminée'}</span>{' '}
-                  {o.reserveeMembres && <><span className="badge badge--orange">Réservée aux membres</span>{' '}</>}
-                  {o.dateLimite ? `Date limite : ${formatDate(o.dateLimite)}` : 'Sans date limite'}
-                  {o.adherent ? ` · Proposée par ${o.adherent.sigle ?? o.adherent.denomination}` : ''}
-                </p>
-                <p style={{ margin: 0 }}>{o.description.length > 280 ? `${o.description.slice(0, 280)}…` : o.description}</p>
+              <article className="panel ligne" style={{ alignItems: 'flex-start' }}>
+                <span className="icon-tile" aria-hidden="true"><Briefcase size={20} /></span>
+                <div className="ligne__corps">
+                  <h3 className="carte__titre"><Link to={`/espace/opportunites/${o.id}`}>{o.titre}</Link></h3>
+                  <p className="carte__meta">
+                    {o.type.libelle} · {o.dateLimite ? `Date limite : ${formatDate(o.dateLimite)}` : 'Sans date limite'}
+                    {o.adherent ? ` · Proposée par ${o.adherent.sigle ?? o.adherent.denomination}` : ''}
+                  </p>
+                  <p className="carte__meta" style={{ marginTop: 'var(--space-1)' }}>{o.description.length > 280 ? `${o.description.slice(0, 280)}…` : o.description}</p>
+                </div>
+                <div className="ligne__fin">
+                  {o.reserveeMembres && <span className="badge badge--orange">Réservée aux membres</span>}
+                  <span className={ouverte(o) ? 'badge badge--green' : 'badge badge--grey'}>{ouverte(o) && <Check aria-hidden="true" size={14} />}{ouverte(o) ? 'Ouverte' : 'Terminée'}</span>
+                  <LienFleche to={`/espace/opportunites/${o.id}`} label={`Voir l’opportunité « ${o.titre} »`}>Voir le détail</LienFleche>
+                </div>
               </article>
             </li>
           ))}
@@ -136,6 +146,7 @@ export function OpportunitiesPage() {
   const vue = proposer && f.get('vue') === 'propositions' ? 'propositions' : 'publies';
   const [form, setForm] = useState<{ edit?: OpportuniteProposee } | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
+  const onglets = proposer ? <Vues vue={vue} publies="Opportunités publiées" onChange={(v) => f.set('vue', v === 'publies' ? '' : v)} /> : undefined;
   return (
     <>
       <header className="page-head page-head--actions">
@@ -143,13 +154,12 @@ export function OpportunitiesPage() {
           <h1>Opportunités</h1>
           <p>Appels à projets, formations, emplois et autres offres, dont certaines sont réservées aux membres.</p>
         </div>
-        {proposer && <div className="page-head__actions"><Button onClick={() => { setNotice(null); setForm({}); }}>+ Proposer une opportunité</Button></div>}
+        {proposer && <div className="page-head__actions"><Button onClick={() => { setNotice(null); setForm({}); }}><Plus aria-hidden="true" size={18} />Proposer une opportunité</Button></div>}
       </header>
       {form && <OpportuniteForm edit={form.edit} onClose={() => setForm(null)} onDone={(n) => { setForm(null); setNotice(n); f.set('vue', 'propositions'); }} />}
       <div className="stack">
-        {proposer && <Vues vue={vue} publies="Opportunités publiées" onChange={(v) => f.set('vue', v === 'publies' ? '' : v)} />}
-        {vue === 'publies' ? <Publiees /> : (
-          <MesPropositions<OpportuniteProposee> type="opportunities" what="Opportunité" notice={notice} setNotice={setNotice} onEdit={(p) => setForm({ edit: p })}
+        {vue === 'publies' ? <Publiees onglets={onglets} /> : (
+          <MesPropositions<OpportuniteProposee> type="opportunities" onglets={onglets} icon={Briefcase} what="Opportunité" notice={notice} setNotice={setNotice} onEdit={(p) => setForm({ edit: p })}
             details={(p) => <p className="item__meta" style={{ margin: 0 }}>{p.type.libelle}{p.dateLimite ? ` · date limite : ${formatDate(p.dateLimite)}` : ''}</p>} />
         )}
       </div>

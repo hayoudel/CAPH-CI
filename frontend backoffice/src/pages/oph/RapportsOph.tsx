@@ -12,7 +12,7 @@ import { InfoRow } from "@/components/ui/Card";
 import { DataTable } from "@/components/ui/DataTable";
 import { Alert, EmptyState } from "@/components/ui/Feedback";
 import { Select } from "@/components/ui/Field";
-import { useConfirm } from "@/components/ui/Modal";
+import { Drawer, useConfirm } from "@/components/ui/Modal";
 import { VueDetail } from "./VueDetail";
 import { Pagination } from "@/components/ui/Pagination";
 import { Barre, Erreur } from "@/components/shared";
@@ -26,7 +26,6 @@ export function RapportsOph({ adherentId }: { adherentId: number }) {
     const { data, isLoading, error, refetch } = useListe<Rapport>("/admin/reports", { adherentId, ...filtres, page, limit: 10 });
     const filtre = (cle: keyof typeof filtres) => (e: React.ChangeEvent<HTMLSelectElement>) => (setFiltres((f) => ({ ...f, [cle]: e.target.value })), setPage(1));
 
-    if (detail) return <DetailRapport id={detail} onClose={() => setDetail(null)} />;
     return (
         <>
             <Barre>
@@ -52,7 +51,9 @@ export function RapportsOph({ adherentId }: { adherentId: number }) {
                 />
             )}
             <Pagination meta={data?.meta} onPage={setPage} />
-
+            <Drawer open={detail !== null} onClose={() => setDetail(null)} width="max-w-3xl" title="Détail du rapport">
+                {detail !== null && <DetailRapport key={detail} id={detail} onClose={() => setDetail(null)} />}
+            </Drawer>
         </>
     );
 }

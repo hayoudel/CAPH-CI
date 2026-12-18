@@ -1,3 +1,5 @@
+import { Mail, MailOpen } from 'lucide-react';
+import { LienFleche } from '../../ui/LienFleche';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -30,24 +32,32 @@ export function CommunicationsPage() {
         <p>Les messages que la CAPH-CI adresse aux organisations membres.</p>
       </header>
       <div className="stack">
-        <div className="panel"><div className="filters">
+        <div className="panel"><p className="filtres__titre">Filtres</p><div className="filters">
           <SelectField label="Afficher" value={nonLues ? 'nonlues' : ''} options={[{ value: '', label: 'Toutes les communications' }, { value: 'nonlues', label: 'Seulement les non lues' }]}
             onChange={(e) => f.set('filtre', e.target.value)} />
         </div></div>
-        <div aria-live="polite">
-          {list.isLoading && <Spinner />}
-          {list.isError && <Alert kind="error" title="Chargement impossible">{list.error.message}</Alert>}
-          {list.data && <p><strong>{total}</strong> {total > 1 ? 'communications' : 'communication'}</p>}
+        <div className="section-head" aria-live="polite">
+          <h2>{nonLues ? 'Communications non lues' : 'Toutes les communications'}</h2>
+          {list.data && <p>{total} {total > 1 ? 'communications' : 'communication'}</p>}
         </div>
+        {list.isLoading && <Spinner />}
+        {list.isError && <Alert kind="error" title="Chargement impossible">{list.error.message}</Alert>}
         {list.data && total === 0 && <p className="empty">{nonLues ? 'Vous avez tout lu.' : 'Aucune communication pour le moment.'}</p>}
         {list.data && total > 0 && (
           <ul className="stack-list">
             {list.data.items.map((c) => (
               <li key={c.id}>
-                <article className="panel">
-                  <h2 className="panel__title"><Link to={`/espace/communications/${c.id}`}>{c.titre}</Link>{!c.lue && <> <span className="badge badge--orange">Non lue</span></>}</h2>
-                  <p className="item__meta">{formatDateTime(c.publieeLe)} — {destinataires(c)}</p>
-                  <p style={{ margin: 0 }}>{extrait(c.contenu)}</p>
+                <article className={`panel ligne${c.lue ? '' : ' ligne--nonlue'}`} style={{ alignItems: 'flex-start' }}>
+                  <span className="icon-tile" aria-hidden="true">{c.lue ? <MailOpen size={20} /> : <Mail size={20} />}</span>
+                  <div className="ligne__corps">
+                    <h3 className="carte__titre"><Link to={`/espace/communications/${c.id}`}>{c.titre}</Link></h3>
+                    <p className="carte__meta">{formatDateTime(c.publieeLe)} — {destinataires(c)}</p>
+                    <p className="carte__meta" style={{ marginTop: 'var(--space-1)' }}>{extrait(c.contenu)}</p>
+                  </div>
+                  <div className="ligne__fin">
+                    {!c.lue && <span className="badge badge--orange">Non lue</span>}
+                    <LienFleche to={`/espace/communications/${c.id}`} label={`Lire « ${c.titre} »`}>Lire</LienFleche>
+                  </div>
                 </article>
               </li>
             ))}
