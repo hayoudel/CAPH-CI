@@ -112,3 +112,5 @@
   .shell__deco-texte { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .shell__compte .btn { min-width: var(--target); padding-inline: var(--space-3); }
 }
+/* Rubrique « Compte » figée en bas de l'écran pendant le défilement */
+.side-nav__group--bottom { position: sticky; bottom: 0; z-index: 1; background: var(--side-bg); padding-bottom: var(--space-4); margin-bottom: calc(-1 * var(--space-4)); }

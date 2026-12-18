@@ -13,7 +13,7 @@ import { Button } from '../ui/Button';
 import type { Droit } from '../lib/droits';
 
 interface NavItem { to: string; label: string; icon: LucideIcon; end?: boolean; droit?: Droit; unread?: boolean }
-interface NavGroup { title: string; items: NavItem[]; bottom?: boolean }
+interface NavGroup { title: string; items: NavItem[]; bottom?: boolean; /** Rubrique masquée du menu. */ masque?: boolean }
 
 const NAV: NavGroup[] = [
   { title: 'Activités & projets', items: [
@@ -32,7 +32,8 @@ const NAV: NavGroup[] = [
     { to: '/espace/actualites', label: 'Mes actualités', icon: Newspaper, droit: 'redaction' },
     { to: '/espace/evenements', label: 'Événements', icon: CalendarDays },
   ] },
-  { title: 'Ressources & services', items: [
+  // Rubrique masquée du menu à la demande : les pages restent accessibles par leur adresse.
+  { title: 'Ressources & services', masque: true, items: [
     { to: '/espace/documents', label: 'Documents', icon: FolderOpen },
     { to: '/espace/cotisations', label: 'Cotisations', icon: Wallet, droit: 'cotisations' },
   ] },
@@ -103,7 +104,7 @@ export function AppShell() {
         </div>
         <nav aria-label="Navigation principale" className="side-nav">
           {NAV.map((g) => ({ ...g, items: g.items.filter((i) => !i.droit || can(i.droit)) }))
-            .filter((g) => g.items.length > 0)
+            .filter((g) => !g.masque && g.items.length > 0)
             .map((g, n) => (
               <div key={g.title} className={`side-nav__group${g.bottom ? ' side-nav__group--bottom' : ''}`}>
                 <p className="side-nav__title" id={`nav-rubrique-${n}`}>{g.title}</p>
