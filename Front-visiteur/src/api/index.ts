@@ -514,6 +514,8 @@ resources: (params: {
     email: string;
     message?: string;
     fichiers: File[];
+    /** Type de chaque fichier, dans le même ordre que `fichiers` (pièces cochées par la CAPH-CI). */
+    typesPieces?: string[];
   }) => {
     const body = new FormData();
 
@@ -526,7 +528,7 @@ resources: (params: {
 
     body.append(
       'typesPieces',
-      JSON.stringify(data.fichiers.map(() => 'Complément')),
+      JSON.stringify(data.fichiers.map((_, i) => data.typesPieces?.[i] ?? 'Complément')),
     );
 
     data.fichiers.forEach((fichier) => {

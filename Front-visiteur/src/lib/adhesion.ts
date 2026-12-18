@@ -54,3 +54,8 @@ export const PERIODICITY: Record<string, string> = { ONE_TIME: 'une seule fois',
 
 export const formatFcfa = (n: number) => `${new Intl.NumberFormat('fr-FR').format(n).replace(/ | /g, ' ')} FCFA`;
 export const formatSize = (b: number) => (b >= 1_048_576 ? `${(b / 1_048_576).toFixed(1).replace('.', ',')} Mo` : `${Math.max(1, Math.round(b / 1024))} Ko`);
+
+/** Case « Autres pièces » d'une demande de complément : même libellé que le backend (AUTRES_PIECES_COMPLEMENT). */
+export const AUTRES_PIECES = 'Autres pièces (facultatif)';
+/** Nombre maximum de pièces par dossier, pièces déjà déposées comprises (PIECES_MAX côté backend). */
+export const PIECES_MAX = 6;
