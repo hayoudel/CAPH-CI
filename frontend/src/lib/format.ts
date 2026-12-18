@@ -24,7 +24,7 @@ export const republiable = (s: string) => s === 'VALIDEE';
 
 export const TYPES_RAPPORT: Record<string, string> = { ACTIVITE: 'Rapport d’activité', FINANCIER: 'Rapport financier' };
 export const STATUTS_RAPPORT: Record<string, string> = { SOUMIS: 'Transmis', EN_LECTURE: 'En lecture', VALIDE: 'Validé', A_COMPLETER: 'À compléter' };
-export const badgeRapport = (s: string) => (s === 'VALIDE' ? 'badge badge--green' : s === 'A_COMPLETER' ? 'badge badge--orange' : 'badge badge--grey');
+export const badgeRapport = (s: string) => (s === 'VALIDE' ? 'badge badge--green' : s === 'A_COMPLETER' ? 'badge badge--danger' : s === 'EN_LECTURE' ? 'badge badge--orange' : 'badge badge--grey');
 
 export const STATUTS_PROJET: Record<string, string> = { EN_PREPARATION: 'En préparation', EN_COURS: 'En cours', TERMINE: 'Terminé', SUSPENDU: 'Suspendu' };
 export const STATUTS_COTISATION: Record<string, string> = { EN_ATTENTE: 'En attente de paiement', PAYEE: 'Payée', ANNULEE: 'Annulée' };

@@ -142,6 +142,7 @@ export class PublicService {
             select: {
                 ...PUB.domaine.select,
                 resume: true,
+                contenu: true,
                 _count: { select: { projets: { where: this.projetPublie } } },
             },
             orderBy: { ordre: "asc" },
@@ -674,7 +675,7 @@ async previsualiserDocument(id: number, res: Response) {
     // ─── Cabinet de Conseil ───
 
     async cabinet() {
-        const [expertises, formations, catalogue] = await Promise.all([
+        const [expertises, formations, catalogues, infos] = await Promise.all([
             this.prisma.cabinetExpertise.findMany({
                 where: { actif: true },
                 select: {
@@ -704,7 +705,7 @@ async previsualiserDocument(id: number, res: Response) {
                 },
                 orderBy: { dateSession: { sort: "asc", nulls: "last" } },
             }),
-            this.prisma.document.findFirst({
+            this.prisma.document.findMany({
                 where: {
                     visibilite: "PUBLIC",
                     statut: "PUBLIEE",
@@ -713,7 +714,9 @@ async previsualiserDocument(id: number, res: Response) {
                 select: PUB.document,
                 orderBy: { updatedAt: "desc" },
             }),
+            this.prisma.parametre.findUnique({ where: { cle: "cabinet" } }),
         ]);
-        return { expertises, formations, catalogue };
+        // « catalogue » (le plus récent) est conservé pour les clients existants
+        return { infos: infos?.valeur ?? {}, expertises, formations, catalogue: catalogues[0] ?? null, catalogues };
     }
 }

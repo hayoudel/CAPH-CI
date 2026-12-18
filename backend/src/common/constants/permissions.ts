@@ -20,6 +20,8 @@ export const MODULES_ADMIN = [
     "documents",
     "mediatheque",
     "indicateurs",
+    "domaines",
+    "cabinet",
     "adhesions",
     "partenariats",
     "inscriptions",
@@ -60,6 +62,9 @@ const MATRICE: Record<ModuleAdmin, Partial<Record<Role, Niveau>>> = {
     documents: { [DIRECTION]: E, [COMMUNICATION]: E, [PROJETS]: E, [CABINET_DE_CONSEIL]: E },
     mediatheque: { [DIRECTION]: E, [COMMUNICATION]: E },
     indicateurs: { [DIRECTION]: E, [COMMUNICATION]: E, [PROJETS]: L },
+    // Écriture réservée à l'Administrateur général (contrôle existant de admin/domains)
+    domaines: { [DIRECTION]: L, [COMMUNICATION]: L, [PROJETS]: L },
+    cabinet: { [DIRECTION]: E, [CABINET_DE_CONSEIL]: E, [COMMUNICATION]: L },
 
     // Espace Formulaire
     adhesions: { [GESTIONNAIRE_DES_ADHESIONS]: E },

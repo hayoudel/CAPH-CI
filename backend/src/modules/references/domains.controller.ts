@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, Param, ParseIntPipe, Patch, Post } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Patch, Post } from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { Role } from "@prisma/client";
 import { ROLES_PERSONNEL } from "../../common/constants/roles";
@@ -6,7 +6,7 @@ import { Roles, UtilisateurConnecte, UtilisateurCourant } from "../../common/dec
 import { slugUnique } from "../../common/utils/slug";
 import { PrismaService } from "../../prisma/prisma.service";
 import { ActivityLogService } from "../activity-log/activity-log.service";
-import { DomaineDto } from "./dto/domains.dto";
+import { DomaineDto, DomaineMajDto } from "./dto/domains.dto";
 
 /** Les 8 domaines d'intervention, administrables comme un référentiel. */
 @ApiTags("Admin · Référentiels")
@@ -56,14 +56,14 @@ export class DomainsController {
     })
     @Patch(":id")
     @Roles(Role.ADMINISTRATEUR_GENERAL)
-    async modifier(@Param("id", ParseIntPipe) id: number, @Body() dto: DomaineDto, @UtilisateurCourant() user: UtilisateurConnecte) {
-        const titre = dto.titre.trim();
-        await this.verifierDoublon(titre, id);
+    async modifier(@Param("id", ParseIntPipe) id: number, @Body() dto: DomaineMajDto, @UtilisateurCourant() user: UtilisateurConnecte) {
+        const titre = dto.titre?.trim();
+        if (titre) await this.verifierDoublon(titre, id);
         const domaine = await this.prisma.domaineIntervention.update({
             where: { id },
-            data: { ...dto, titre },
+            data: { ...dto, ...(titre ? { titre } : {}) },
         });
-        await this.tracer(user, `Modification du domaine « ${titre} »`, id);
+        await this.tracer(user, `Modification du domaine « ${domaine.titre} »`, id);
         return domaine;
     }
 
@@ -99,6 +99,31 @@ export class DomainsController {
         });
         await this.tracer(user, `Réactivation du domaine « ${maj.titre} »`, id);
         return maj;
+    }
+
+    @ApiOperation({
+        summary: "Supprimer un domaine",
+        description: "Refusé si des actualités ou des projets y sont rattachés : archivez-le plutôt (désactivation).",
+    })
+    @Delete(":id")
+    @HttpCode(HttpStatus.NO_CONTENT)
+    @Roles(Role.ADMINISTRATEUR_GENERAL)
+    async supprimer(@Param("id", ParseIntPipe) id: number, @UtilisateurCourant() user: UtilisateurConnecte) {
+        const domaine = await this.prisma.domaineIntervention.findUniqueOrThrow({
+            where: { id },
+            include: { _count: { select: { actualites: true, projets: true } } },
+        });
+        const { actualites, projets } = domaine._count;
+        if (actualites + projets > 0) {
+            throw new BadRequestException(
+                `Ce domaine est utilisé par ${actualites} actualité(s) et ${projets} projet(s) : archivez-le plutôt que de le supprimer.`,
+            );
+        }
+        if (domaine.actif && (await this.prisma.domaineIntervention.count({ where: { actif: true } })) <= 1) {
+            throw new BadRequestException("Au moins un domaine doit rester actif.");
+        }
+        await this.prisma.domaineIntervention.delete({ where: { id } });
+        await this.tracer(user, `Suppression du domaine « ${domaine.titre} »`, id);
     }
 
     private async verifierDoublon(titre: string, saufId?: number) {

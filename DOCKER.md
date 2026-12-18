@@ -2,7 +2,7 @@
 
 Une seule commande démarre toute l'application : base de données, API, espace OPH et back-office.
 
-## Prérequis trr
+## Prérequis trr 
  
 - **Docker Desktop** installé et démarré.
 - Les dossiers de `front-office/CAPH-CI` : `backend` (API), `frontend` (espace OPH), `frontend backoffice` (back-office) et `docker-compose.yml`.

@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { BarChart3, BookUser, Briefcase, CalendarDays, FileStack, FolderKanban, Handshake, Image, MapPinned, Megaphone, type LucideIcon } from "lucide-react";
+import { BarChart3, BookUser, Briefcase, CalendarDays, FileStack, FolderKanban, Handshake, Image, Layers, Lightbulb, MapPinned, Megaphone, type LucideIcon } from "lucide-react";
 import { peutVoir, type Module } from "@/constants";
 import { useAuth } from "@/context/AuthContext";
 import { Page } from "@/components/shared";
@@ -15,6 +15,8 @@ const MODULES_CAPH: { m: Module; to: string; titre: string; description: string;
     { m: "documents", to: "documents", titre: "Documents & Ressources", description: "Rapports, guides, textes, outils.", icon: FileStack },
     { m: "mediatheque", to: "mediatheque", titre: "Médiathèque", description: "Photos, vidéos et galeries.", icon: Image },
     { m: "indicateurs", to: "indicateurs", titre: "Chiffres clés & Impact", description: "KPI et graphiques publiés sur le site.", icon: BarChart3 },
+    { m: "domaines", to: "domaines", titre: "Domaines", description: "Domaines d'intervention affichés sur le site.", icon: Layers },
+    { m: "cabinet", to: "cabinet", titre: "Cabinet de conseil", description: "Devis, services, formations, catalogue et informations.", icon: Lightbulb },
 ];
 
 export default function CaphPage() {

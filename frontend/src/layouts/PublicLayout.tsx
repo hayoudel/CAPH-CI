@@ -26,7 +26,6 @@ export function PublicLayout() {
               : <LinkButton to="/connexion" variant="secondary">Se connecter</LinkButton>}
           </nav>
         </div>
-        <span className="tricolor" aria-hidden="true" />
       </header>
       <main id="contenu" ref={main} tabIndex={-1} className="site-main">
         <div className="back-bar"><BackLink fallback="/" /></div>

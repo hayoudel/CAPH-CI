@@ -5,17 +5,19 @@ interface FieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'id'> {
   label: string;
   hint?: ReactNode;
   error?: string;
+  /** Affiche « (facultatif) » après le libellé. */
+  optional?: boolean;
 }
 
 /** Libellé visible, aide et erreur reliés au champ (aria-describedby) ; jamais de placeholder en guise de libellé. */
-export const TextField = forwardRef<HTMLInputElement, FieldProps>(function TextField({ label, hint, error, required, type = 'text', ...rest }, ref) {
+export const TextField = forwardRef<HTMLInputElement, FieldProps>(function TextField({ label, hint, error, required, optional, type = 'text', ...rest }, ref) {
   const id = useId();
   const hintId = `${id}-hint`, errId = `${id}-err`;
   const describedBy = [hint ? hintId : '', error ? errId : ''].filter(Boolean).join(' ') || undefined;
   return (
     <div className="field">
       <label className="field__label" htmlFor={id}>
-        {label}{required && <span className="field__req" aria-hidden="true"> *</span>}
+        {label}{required && <span className="field__req" aria-hidden="true"> *</span>}{optional && !required && <span className="field__opt"> (facultatif)</span>}
         {required && <span className="sr-only"> (obligatoire)</span>}
       </label>
       <input ref={ref} id={id} className="input" type={type} required={required} aria-invalid={error ? true : undefined} aria-describedby={describedBy} {...rest} />
@@ -26,7 +28,7 @@ export const TextField = forwardRef<HTMLInputElement, FieldProps>(function TextF
 });
 
 /** Mot de passe avec bouton « Afficher » : utile à tous, indispensable pour les saisies difficiles. */
-export const PasswordField = forwardRef<HTMLInputElement, FieldProps>(function PasswordField({ label, hint, error, required, ...rest }, ref) {
+export const PasswordField = forwardRef<HTMLInputElement, FieldProps>(function PasswordField({ label, hint, error, required, optional, ...rest }, ref) {
   const id = useId();
   const hintId = `${id}-hint`, errId = `${id}-err`;
   const [shown, setShown] = useState(false);
@@ -34,7 +36,7 @@ export const PasswordField = forwardRef<HTMLInputElement, FieldProps>(function P
   return (
     <div className="field">
       <label className="field__label" htmlFor={id}>
-        {label}{required && <span className="field__req" aria-hidden="true"> *</span>}
+        {label}{required && <span className="field__req" aria-hidden="true"> *</span>}{optional && !required && <span className="field__opt"> (facultatif)</span>}
         {required && <span className="sr-only"> (obligatoire)</span>}
       </label>
       <div className="input-group">
@@ -60,16 +62,16 @@ export function Checkbox({ label, ...rest }: Omit<InputHTMLAttributes<HTMLInputE
 }
 
 interface SelectProps extends Omit<React.SelectHTMLAttributes<HTMLSelectElement>, 'id'> {
-  label: string; hint?: ReactNode; error?: string; options: { value: string; label: string }[]; placeholder?: string;
+  label: string; hint?: ReactNode; error?: string; options: { value: string; label: string }[]; placeholder?: string; optional?: boolean;
 }
-export const SelectField = forwardRef<HTMLSelectElement, SelectProps>(function SelectField({ label, hint, error, options, placeholder, required, ...rest }, ref) {
+export const SelectField = forwardRef<HTMLSelectElement, SelectProps>(function SelectField({ label, hint, error, options, placeholder, required, optional, ...rest }, ref) {
   const id = useId();
   const hintId = `${id}-hint`, errId = `${id}-err`;
   const describedBy = [hint ? hintId : '', error ? errId : ''].filter(Boolean).join(' ') || undefined;
   return (
     <div className="field">
       <label className="field__label" htmlFor={id}>
-        {label}{required && <span className="field__req" aria-hidden="true"> *</span>}
+        {label}{required && <span className="field__req" aria-hidden="true"> *</span>}{optional && !required && <span className="field__opt"> (facultatif)</span>}
         {required && <span className="sr-only"> (obligatoire)</span>}
       </label>
       <select ref={ref} id={id} className="input select" required={required} aria-invalid={error ? true : undefined} aria-describedby={describedBy} {...rest}>
@@ -127,17 +129,17 @@ export function RadioGroup({ legend, options, value, onChange, error }: {
   );
 }
 
-interface AreaProps extends Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'id'> { label: string; hint?: ReactNode; error?: string }
+interface AreaProps extends Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'id'> { label: string; hint?: ReactNode; error?: string; optional?: boolean }
 
 /** Zone de texte : même libellé, aide et erreur reliés que les autres champs. */
-export const TextAreaField = forwardRef<HTMLTextAreaElement, AreaProps>(function TextAreaField({ label, hint, error, required, rows = 6, ...rest }, ref) {
+export const TextAreaField = forwardRef<HTMLTextAreaElement, AreaProps>(function TextAreaField({ label, hint, error, required, optional, rows = 6, ...rest }, ref) {
   const id = useId();
   const hintId = `${id}-hint`, errId = `${id}-err`;
   const describedBy = [hint ? hintId : '', error ? errId : ''].filter(Boolean).join(' ') || undefined;
   return (
     <div className="field">
       <label className="field__label" htmlFor={id}>
-        {label}{required && <span className="field__req" aria-hidden="true"> *</span>}
+        {label}{required && <span className="field__req" aria-hidden="true"> *</span>}{optional && !required && <span className="field__opt"> (facultatif)</span>}
         {required && <span className="sr-only"> (obligatoire)</span>}
       </label>
       <textarea ref={ref} id={id} className="input textarea" rows={rows} required={required} aria-invalid={error ? true : undefined} aria-describedby={describedBy} {...rest} />

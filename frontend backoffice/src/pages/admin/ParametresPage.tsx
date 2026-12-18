@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { CheckCircle2, Globe, Pencil, Plus, Power, PowerOff, XCircle } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useAction, useDonnee } from "@/hooks/useApi";
@@ -249,6 +249,7 @@ function Referentiels({ admin }: { admin: boolean }) {
     const { data: listes } = useDonnee<ListeRef[]>("/admin/references");
     const { data: domaines } = useDonnee<Domaine[]>("/admin/domains");
     const [choix, setChoix] = useState("DOMAINES");
+    const navigate = useNavigate();
     const [q, setQ] = useState("");
     const [edition, setEdition] = useState<Edition | null>(null);
     const action = useAction(["/admin/references", "/admin/domains"]);
@@ -288,7 +289,7 @@ function Referentiels({ admin }: { admin: boolean }) {
                         <h2 id="ref-titre" className="text-lg font-semibold">{groupes.find((g) => g.id === choix)?.libelle}</h2>
                         <p className="text-sm text-muted">{actives} option{actives > 1 ? "s" : ""} active{actives > 1 ? "s" : ""}. Une option désactivée n'est plus proposée, mais reste affichée sur les contenus qui l'utilisent.</p>
                     </div>
-                    {admin && <Button icon={<Plus className="size-4" />} onClick={() => setEdition(choix === "DOMAINES" ? { type: "domaine" } : { type: "liste", liste: liste! })}>Ajouter</Button>}
+                    {admin && <Button icon={<Plus className="size-4" />} onClick={() => (choix === "DOMAINES" ? navigate("/caph-ci/domaines") : setEdition({ type: "liste", liste: liste! }))}>{choix === "DOMAINES" ? "Gérer les domaines" : "Ajouter"}</Button>}
                 </div>
                 <SearchInput value={q} onChange={setQ} className="mb-3 sm:w-72" label="Rechercher une option" />
                 {!options.length ? <EmptyState title="Aucune option" /> : (
