@@ -58,7 +58,18 @@ const catalogue = data?.catalogue ?? null;
   const { navigate } = useNavigation();
   const [showForm, setShowForm] = useState(showDevis ?? false);
   const [submitted, setSubmitted] = useState(false);
-  const { register, handleSubmit, reset, formState: { errors, submitCount } } = useZodForm(quoteSchema, { organisation: '', contact: '', email: '', service: '', message: '' });
+
+const { register, handleSubmit, reset, formState: { errors, submitCount } } =
+  useZodForm(quoteSchema, {
+    organisation: '',
+    nomContact: '',
+    fonction: '',
+    telephone: '',
+    email: '',
+    expertiseId: 0,
+    besoin: '',
+    delaiSouhaite: '',
+  });
   const mutation = useMutation({ mutationFn: api.submitQuoteRequest, onSuccess: () => setSubmitted(true) });
 const onSubmit = handleSubmit(
   (values: Parameters<typeof api.submitQuoteRequest>[0]) => {
@@ -441,48 +452,163 @@ const training = formations.find(t => t.id === selectedTraining);
                 <button onClick={() => { setShowForm(false); setSubmitted(false); reset(); mutation.reset(); }} className="px-5 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700">Fermer</button>
               </div>
             ) : (
-              <form onSubmit={onSubmit} noValidate className="p-6 space-y-4">
-                <ErrorSummary errors={errors} show={submitCount > 0} submitCount={submitCount} />
-                {[
-                  { id: 'organisation', label: 'Organisation *', type: 'text', placeholder: 'Nom de votre organisation', key: 'organisation' as const },
-                  { id: 'contact', label: 'Nom & Prénom *', type: 'text', placeholder: 'Votre nom', key: 'contact' as const },
-                  { id: 'email', label: 'Email *', type: 'email', placeholder: 'votre@email.com', key: 'email' as const },
-                ].map(f => (
-                  <div key={f.id}>
-                    <label htmlFor={f.id} className="block text-sm font-medium text-slate-700 mb-1">{f.label}</label>
-                    <input {...register(f.key)} {...a11y(errors, f.key, f.id)} type={f.type} placeholder={f.placeholder}
-                      className="w-full px-3 py-2.5 rounded-lg border border-slate-300 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none" />
-                    <FieldError errors={errors} name={f.key} id={f.id} />
-                  </div>
-                ))}
-                <div>
-                  <label htmlFor="service" className="block text-sm font-medium text-slate-700 mb-1">Service souhaité *</label>
-                  <select {...register('service')} {...a11y(errors, 'service', 'service')} className="w-full px-3 py-2.5 rounded-lg border border-slate-300 text-sm focus:border-blue-500 outline-none bg-white">
-                    <option value="">Choisir un service</option>
-{expertises.map(service => (
-  <option key={service.id} value={service.titre}>
-    {service.titre}
-  </option>
-))}               <optgroup label="Formations">
- {formations
-  .filter(t => t.inscriptionOuverte)
-  .map(t => (
-    <option key={t.id} value={t.titre}>
-      {t.titre}
-    </option>
-  ))}
-</optgroup>
-                  </select>
-                  <FieldError errors={errors} name="service" id="service" />
-                </div>
-                <div>
-                  <label htmlFor="message" className="block text-sm font-medium text-slate-700 mb-1">Message *</label>
-                  <textarea {...register('message')} {...a11y(errors, 'message', 'message')} rows={4} placeholder="Décrivez votre projet ou vos besoins..." className="w-full px-3 py-2.5 rounded-lg border border-slate-300 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none resize-none" />
-                  <FieldError errors={errors} name="message" id="message" />
-                </div>
-                <ApiErrorAlert message={mutation.error?.message} />
-                <button type="submit" disabled={mutation.isPending} aria-busy={mutation.isPending} className="w-full py-3 bg-blue-600 text-white rounded-lg font-semibold hover:bg-blue-700 transition-colors disabled:opacity-60 disabled:cursor-wait">{mutation.isPending ? 'Envoi en cours…' : 'Envoyer ma demande'}</button>
-              </form>
+         
+<form onSubmit={onSubmit} noValidate className="p-6 space-y-4">
+  <ErrorSummary
+    errors={errors}
+    show={submitCount > 0}
+    submitCount={submitCount}
+  />
+
+  {/* Organisation */}
+  <div>
+    <label htmlFor="organisation" className="block text-sm font-medium text-slate-700 mb-1">
+      Organisation *
+    </label>
+    <input
+      {...register('organisation')}
+      {...a11y(errors, 'organisation', 'organisation')}
+      id="organisation"
+      type="text"
+      placeholder="Nom de votre organisation"
+      className="w-full px-3 py-2.5 rounded-lg border border-slate-300 text-sm"
+    />
+    <FieldError errors={errors} name="organisation" id="organisation" />
+  </div>
+
+  {/* Nom du contact */}
+  <div>
+    <label htmlFor="nomContact" className="block text-sm font-medium text-slate-700 mb-1">
+      Nom et prénom *
+    </label>
+    <input
+      {...register('nomContact')}
+      {...a11y(errors, 'nomContact', 'nomContact')}
+      id="nomContact"
+      type="text"
+      placeholder="Votre nom complet"
+      className="w-full px-3 py-2.5 rounded-lg border border-slate-300 text-sm"
+    />
+    <FieldError errors={errors} name="nomContact" id="nomContact" />
+  </div>
+
+  {/* Fonction */}
+  <div>
+    <label htmlFor="fonction" className="block text-sm font-medium text-slate-700 mb-1">
+      Fonction *
+    </label>
+    <input
+      {...register('fonction')}
+      {...a11y(errors, 'fonction', 'fonction')}
+      id="fonction"
+      type="text"
+      placeholder="Ex. Directeur, Responsable RH..."
+      className="w-full px-3 py-2.5 rounded-lg border border-slate-300 text-sm"
+    />
+    <FieldError errors={errors} name="fonction" id="fonction" />
+  </div>
+
+  {/* Téléphone */}
+  <div>
+    <label htmlFor="telephone" className="block text-sm font-medium text-slate-700 mb-1">
+      Téléphone *
+    </label>
+    <input
+      {...register('telephone')}
+      {...a11y(errors, 'telephone', 'telephone')}
+      id="telephone"
+      type="tel"
+      placeholder="Ex. 0700000000"
+      className="w-full px-3 py-2.5 rounded-lg border border-slate-300 text-sm"
+    />
+    <FieldError errors={errors} name="telephone" id="telephone" />
+  </div>
+
+  {/* Email */}
+  <div>
+    <label htmlFor="email" className="block text-sm font-medium text-slate-700 mb-1">
+      Email *
+    </label>
+    <input
+      {...register('email')}
+      {...a11y(errors, 'email', 'email')}
+      id="email"
+      type="email"
+      placeholder="votre@email.com"
+      className="w-full px-3 py-2.5 rounded-lg border border-slate-300 text-sm"
+    />
+    <FieldError errors={errors} name="email" id="email" />
+  </div>
+
+  {/* Expertise */}
+  <div>
+    <label htmlFor="expertiseId" className="block text-sm font-medium text-slate-700 mb-1">
+      Domaine d'expertise *
+    </label>
+    <select
+      {...register('expertiseId', { valueAsNumber: true })}
+      {...a11y(errors, 'expertiseId', 'expertiseId')}
+      id="expertiseId"
+      className="w-full px-3 py-2.5 rounded-lg border border-slate-300 text-sm bg-white"
+    >
+      <option value="">Choisir un domaine</option>
+      {expertises.map(service => (
+        <option key={service.id} value={service.id}>
+          {service.titre}
+        </option>
+      ))}
+    </select>
+    <FieldError errors={errors} name="expertiseId" id="expertiseId" />
+  </div>
+
+  {/* Besoin */}
+  <div>
+    <label htmlFor="besoin" className="block text-sm font-medium text-slate-700 mb-1">
+      Description du besoin *
+    </label>
+    <textarea
+      {...register('besoin')}
+      {...a11y(errors, 'besoin', 'besoin')}
+      id="besoin"
+      rows={4}
+      placeholder="Décrivez votre projet ou vos besoins..."
+      className="w-full px-3 py-2.5 rounded-lg border border-slate-300 text-sm resize-none"
+    />
+    <FieldError errors={errors} name="besoin" id="besoin" />
+  </div>
+
+  {/* Délai souhaité */}
+  <div>
+    <label htmlFor="delaiSouhaite" className="block text-sm font-medium text-slate-700 mb-1">
+      Délai souhaité *
+    </label>
+    <select
+      {...register('delaiSouhaite')}
+      {...a11y(errors, 'delaiSouhaite', 'delaiSouhaite')}
+      id="delaiSouhaite"
+      className="w-full px-3 py-2.5 rounded-lg border border-slate-300 text-sm bg-white"
+    >
+      <option value="">Choisir un délai</option>
+      <option value="Urgent">Urgent</option>
+      <option value="Dans le mois">Dans le mois</option>
+      <option value="Dans les 3 mois">Dans les 3 mois</option>
+      <option value="Plus tard">Plus tard</option>
+    </select>
+    <FieldError errors={errors} name="delaiSouhaite" id="delaiSouhaite" />
+  </div>
+
+  <ApiErrorAlert message={mutation.error?.message} />
+
+  <button
+    type="submit"
+    disabled={mutation.isPending}
+    aria-busy={mutation.isPending}
+    className="w-full py-3 bg-blue-600 text-white rounded-lg font-semibold hover:bg-blue-700 transition-colors disabled:opacity-60 disabled:cursor-wait"
+  >
+    {mutation.isPending ? 'Envoi en cours…' : 'Envoyer ma demande'}
+  </button>
+</form>
+
             )}
           </div>
         </div>

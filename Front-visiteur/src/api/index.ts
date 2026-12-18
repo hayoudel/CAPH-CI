@@ -439,7 +439,9 @@ resources: (params: {
   submitContact: (v: ContactValues) => apiPost<FormReceipt>('/forms/contact', v),
   submitMembership: (v: MembershipValues) => apiPost<FormReceipt>('/forms/membership', v),
   submitPartnership: (v: PartnershipValues) => apiPost<FormReceipt>('/forms/partnership', v),
-  submitQuoteRequest: (v: QuoteValues) => apiPost<FormReceipt>('/forms/quote-request', v),
+submitQuoteRequest: (v: QuoteValues) =>
+  apiPost<FormReceipt>('/public/consulting/quote-requests', v),
+
   submitFundingInterest: (v: FundingValues) => apiPost<FormReceipt>('/forms/funding-interest', v),
   submitDonationInterest: (v: DonationValues) => apiPost<FormReceipt>('/forms/donation-interest', v),
 

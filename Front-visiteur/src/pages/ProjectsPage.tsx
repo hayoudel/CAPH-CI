@@ -48,19 +48,17 @@ const mapApiProject = (project: ApiProject): Project => ({
     ? new Date(project.dateDebut).getFullYear()
     : new Date().getFullYear(),
   target: project.publicCible?.libelle ?? '',
-  duration: `${
-    project.dateDebut?.slice(0, 10) ?? 'Non renseignée'
-  } – ${
-    project.dateFin?.slice(0, 10) ?? 'Non renseignée'
-  }`,
+  duration: `${project.dateDebut?.slice(0, 10) ?? 'Non renseignée'
+    } – ${project.dateFin?.slice(0, 10) ?? 'Non renseignée'
+    }`,
   partners: project.partenaires?.map(p => p.partenaire.nom) ?? [],
   description: project.resume ?? '',
   objectives: [],
   activities: [],
   results: [],
   image: project.imageUrl ?? '',
-   beneficiaries: 0,
-beneficiariesText: project.beneficiaires ?? '',
+  beneficiaries: 0,
+  beneficiariesText: project.beneficiaires ?? '',
   relatedNewsIds: [],
   media: [],
   docs: [],
@@ -103,6 +101,133 @@ type ProjectsContentProps = Props & {
   ) => void;
 };
 
+type SearchableSelectProps = {
+  label: string;
+  value: string;
+  options: { id: string | number; label: string }[];
+  empty: string;
+  onChange: (value: string) => void;
+};
+
+function SearchableSelect({
+  label,
+  value,
+  options,
+  empty,
+  onChange,
+}: SearchableSelectProps) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
+
+  const selectedOption = options.find(
+    option => String(option.id) === value
+  );
+
+  const filteredOptions = options.filter(option =>
+    option.label.toLowerCase().includes(searchTerm.toLowerCase())
+  );
+
+  return (
+    <div className="relative min-w-0">
+      <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+        {label}
+      </label>
+
+      <button
+        type="button"
+        onClick={() => {
+          setIsOpen(previous => !previous);
+          setSearchTerm('');
+        }}
+        className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg border border-slate-300 bg-white text-sm text-left hover:border-blue-500 focus:ring-2 focus:ring-blue-100 outline-none"
+        aria-expanded={isOpen}
+      >
+        <span className="truncate">
+          {selectedOption?.label ?? empty}
+        </span>
+
+        <svg
+          className={`w-4 h-4 flex-shrink-0 text-slate-500 transition-transform ${isOpen ? 'rotate-180' : ''
+            }`}
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
+          <path
+            d="m6 9 6 6 6-6"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      </button>
+
+      {isOpen && (
+        <>
+          <button
+            type="button"
+            aria-label="Fermer le filtre"
+            className="fixed inset-0 z-10 cursor-default"
+            onClick={() => setIsOpen(false)}
+          />
+
+          <div className="absolute top-full left-0 right-0 mt-2 z-20 bg-white border border-slate-200 rounded-xl shadow-xl overflow-hidden">
+            <div className="p-2 border-b border-slate-100">
+              <input
+                type="search"
+                autoFocus
+                value={searchTerm}
+                onChange={e => setSearchTerm(e.target.value)}
+                placeholder={`Rechercher ${label.toLowerCase()}...`}
+                className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+              />
+            </div>
+
+            <div className="max-h-52 overflow-y-auto p-1">
+              <button
+                type="button"
+                onClick={() => {
+                  onChange('');
+                  setIsOpen(false);
+                  setSearchTerm('');
+                }}
+                className={`w-full text-left px-3 py-2 rounded-lg text-sm hover:bg-blue-50 ${!value ? 'bg-blue-50 text-blue-700 font-semibold' : 'text-slate-600'
+                  }`}
+              >
+                {empty}
+              </button>
+
+              {filteredOptions.map(option => (
+                <button
+                  key={option.id}
+                  type="button"
+                  onClick={() => {
+                    onChange(String(option.id));
+                    setIsOpen(false);
+                    setSearchTerm('');
+                  }}
+                  className={`w-full text-left px-3 py-2 rounded-lg text-sm hover:bg-blue-50 ${value === String(option.id)
+                      ? 'bg-blue-50 text-blue-700 font-semibold'
+                      : 'text-slate-700'
+                    }`}
+                >
+                  {option.label}
+                </button>
+              ))}
+
+              {filteredOptions.length === 0 && (
+                <p className="px-3 py-4 text-center text-xs text-slate-400">
+                  Aucun résultat trouvé.
+                </p>
+              )}
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 function ProjectsPageContent({
   detail,
   projects,
@@ -112,12 +237,12 @@ function ProjectsPageContent({
   onSearchChange,
   pagination,
   onPageChange,
-    references,
+  references,
   partnersList,
   filters,
   onFilterChange,
 }: ProjectsContentProps) {
-  
+
   const { navigate, selectedId } = useNavigation();
 
 
@@ -518,28 +643,28 @@ function ProjectsPageContent({
       </>
     );
   }
-const filtered = projects;
+  const filtered = projects;
 
-const hasFilters =
-  Boolean(filters.domaineId) ||
-  Boolean(filters.regionId) ||
-  Boolean(filters.annee) ||
-  Boolean(filters.publicCibleId) ||
-  Boolean(filters.partenaireId) ||
-  Boolean(filters.statut) ||
-  Boolean(search);
+  const hasFilters =
+    Boolean(filters.domaineId) ||
+    Boolean(filters.regionId) ||
+    Boolean(filters.annee) ||
+    Boolean(filters.publicCibleId) ||
+    Boolean(filters.partenaireId) ||
+    Boolean(filters.statut) ||
+    Boolean(search);
 
-const resetFilters = () => {
-  onFilterChange('domaineId', '');
-  onFilterChange('regionId', '');
-  onFilterChange('annee', '');
-  onFilterChange('publicCibleId', '');
-  onFilterChange('partenaireId', '');
-  onFilterChange('statut', '');
-  onSearchChange('');
-};
+  const resetFilters = () => {
+    onFilterChange('domaineId', '');
+    onFilterChange('regionId', '');
+    onFilterChange('annee', '');
+    onFilterChange('publicCibleId', '');
+    onFilterChange('partenaireId', '');
+    onFilterChange('statut', '');
+    onSearchChange('');
+  };
 
- 
+
 
   return (
     <>
@@ -570,12 +695,13 @@ const resetFilters = () => {
                     id="search-projects"
                     type="search"
                     placeholder="Titre, zone, partenaire…"
-                  value={search}
-onChange={e => onSearchChange(e.target.value)}
+                    value={search}
+                    onChange={e => onSearchChange(e.target.value)}
                     className="w-full px-3 py-2 sm:px-4 sm:py-3 rounded-lg border border-slate-300 text-xs sm:text-sm bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-100 outline-none"
                   />
                 </div>
-               {[
+              
+{[
   {
     label: 'Domaine',
     name: 'domaineId',
@@ -601,11 +727,7 @@ onChange={e => onSearchChange(e.target.value)}
     name: 'annee',
     value: filters.annee,
     options: Array.from(
-      new Set(
-        projects
-          .map(p => p.year)
-          .filter(Boolean)
-      )
+      new Set(projects.map(p => p.year).filter(Boolean))
     )
       .sort((a, b) => b - a)
       .map(year => ({
@@ -647,32 +769,21 @@ onChange={e => onSearchChange(e.target.value)}
     empty: 'Tous les statuts',
   },
 ].map(filter => (
-  <label
+  <SearchableSelect
     key={filter.name}
-    className="block min-w-0 text-[10px] sm:text-xs font-semibold text-slate-700"
-  >
-    {filter.label}
-
-    <select
-      value={filter.value}
-      onChange={e => onFilterChange(filter.name, e.target.value)}
-      className="mt-1 w-full min-w-0 px-1.5 py-2 rounded-lg border border-slate-300 text-[10px] sm:text-xs font-normal text-slate-700 bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-100 outline-none"
-    >
-      <option value="">{filter.empty}</option>
-
-      {filter.options.map(option => (
-        <option key={option.id} value={option.id}>
-          {option.label}
-        </option>
-      ))}
-    </select>
-  </label>
+    label={filter.label}
+    value={filter.value}
+    options={filter.options}
+    empty={filter.empty}
+    onChange={value => onFilterChange(filter.name, value)}
+  />
 ))}
+
               </div>
-             <p className="text-slate-600 text-sm mt-5" role="status">
-  <span className="font-bold text-slate-900">{pagination.total}</span>
-  {' '}projet{pagination.total > 1 ? 's' : ''} trouvé{pagination.total > 1 ? 's' : ''}
-</p>
+              <p className="text-slate-600 text-sm mt-5" role="status">
+                <span className="font-bold text-slate-900">{pagination.total}</span>
+                {' '}projet{pagination.total > 1 ? 's' : ''} trouvé{pagination.total > 1 ? 's' : ''}
+              </p>
             </aside>
 
 
@@ -722,10 +833,10 @@ onChange={e => onSearchChange(e.target.value)}
                               <p className="text-slate-500 text-xs line-clamp-2 mb-4">{p.description}</p>
                               <div className="flex items-center justify-between">
                                 <div>
-                                 <div className="text-sm font-bold text-blue-600 font-display">
-  {p.beneficiariesText || 'Non renseignés'}
-</div>
-<div className="text-slate-400 text-xs">bénéficiaires</div>
+                                  <div className="text-sm font-bold text-blue-600 font-display">
+                                    {p.beneficiariesText || 'Non renseignés'}
+                                  </div>
+                                  <div className="text-slate-400 text-xs">bénéficiaires</div>
                                 </div>
                                 <span className="text-blue-600 text-xs font-medium group-hover:underline">Voir le projet →</span>
                               </div>
@@ -740,28 +851,28 @@ onChange={e => onSearchChange(e.target.value)}
             </div>
           </div>
           {pagination.totalPages > 1 && (
-  <div className="flex items-center justify-center gap-4 mt-10">
-    <button
-      onClick={() => onPageChange(pagination.page - 1)}
-      disabled={pagination.page <= 1}
-      className="px-4 py-2 rounded-lg border border-slate-300 text-sm disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-100"
-    >
-      Précédent
-    </button>
+            <div className="flex items-center justify-center gap-4 mt-10">
+              <button
+                onClick={() => onPageChange(pagination.page - 1)}
+                disabled={pagination.page <= 1}
+                className="px-4 py-2 rounded-lg border border-slate-300 text-sm disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-100"
+              >
+                Précédent
+              </button>
 
-    <span className="text-sm text-slate-600">
-      Page {pagination.page} sur {pagination.totalPages}
-    </span>
+              <span className="text-sm text-slate-600">
+                Page {pagination.page} sur {pagination.totalPages}
+              </span>
 
-    <button
-      onClick={() => onPageChange(pagination.page + 1)}
-      disabled={pagination.page >= pagination.totalPages}
-      className="px-4 py-2 rounded-lg border border-slate-300 text-sm disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-100"
-    >
-      Suivant
-    </button>
-  </div>
-)}
+              <button
+                onClick={() => onPageChange(pagination.page + 1)}
+                disabled={pagination.page >= pagination.totalPages}
+                className="px-4 py-2 rounded-lg border border-slate-300 text-sm disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-100"
+              >
+                Suivant
+              </button>
+            </div>
+          )}
         </div>
       </section>
     </>
@@ -781,15 +892,15 @@ function ProjectDetailContent({
   const activities = project.activites?.split('\n').filter(Boolean) ?? [];
   const results = project.resultats?.split('\n').filter(Boolean) ?? [];
 
-const formatDate = (date: string | null) => {
-  if (!date) return 'Non renseignée';
+  const formatDate = (date: string | null) => {
+    if (!date) return 'Non renseignée';
 
-  return new Date(date).toLocaleDateString('fr-FR', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  });
-};
+    return new Date(date).toLocaleDateString('fr-FR', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    });
+  };
 
   const formatBudget = (budget: number) =>
     new Intl.NumberFormat('fr-FR').format(budget);
@@ -859,9 +970,8 @@ const formatDate = (date: string | null) => {
                 <div className="p-6 md:p-8 space-y-5">
 
                   <div className="flex items-center gap-3 flex-wrap">
-                    <span className={`px-3 py-1.5 rounded-full text-xs font-semibold ${
-                      statusStyles[project.statut] ?? 'bg-slate-100 text-slate-700'
-                    }`}>
+                    <span className={`px-3 py-1.5 rounded-full text-xs font-semibold ${statusStyles[project.statut] ?? 'bg-slate-100 text-slate-700'
+                      }`}>
                       {statusLabels[project.statut] ?? project.statut}
                     </span>
 
@@ -1193,10 +1303,10 @@ export default function ProjectsPage(
       : undefined,
     statut: filters.statut
       ? filters.statut as
-          | 'EN_COURS'
-          | 'EN_SUSPENDU'
-          | 'EN_PREPARATION'
-          | 'TERMINE'
+      | 'EN_COURS'
+      | 'EN_SUSPENDU'
+      | 'EN_PREPARATION'
+      | 'TERMINE'
       : undefined,
   });
 

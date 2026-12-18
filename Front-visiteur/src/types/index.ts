@@ -1106,3 +1106,13 @@ export interface ApiReferences {
     icone: string;
   }[];
 }
+export type QuoteValues = {
+  organisation: string;
+  nomContact: string;
+  fonction: string;
+  telephone: string;
+  email: string;
+  expertiseId: number;
+  besoin: string;
+  delaiSouhaite: string;
+};
