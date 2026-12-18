@@ -2,8 +2,8 @@
 
 Une seule commande démarre toute l'application : base de données, API, espace OPH et back-office.
 
-## Prérequis
-
+## Prérequis trr
+ 
 - **Docker Desktop** installé et démarré.
 - Les dossiers de `front-office/CAPH-CI` : `backend` (API), `frontend` (espace OPH), `frontend backoffice` (back-office) et `docker-compose.yml`.
 - Le fichier **`backend/.env`** (le même qu'en développement) : l'API y lit la configuration SMTP, les secrets et le compte administrateur. Les e-mails partent donc comme d'habitude. La base, les adresses et Swagger sont réglés par `docker-compose.yml`.
