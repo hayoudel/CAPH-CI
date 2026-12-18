@@ -35,7 +35,7 @@ import type {
   MembershipRequestView,
   SuiviDossier,
   OphPublique,
-  ApiConsultingExpertise,
+  ApiConsultingResponse,
   ApiDelegation,
   Delegation,
   PiecesAdhesion,
@@ -604,16 +604,11 @@ resources: (params: {
     apiFetch<OphPublique>(`/public/oph/${id}`, {
       auth: false,
     }),
-  consulting: async () => {
-    const response = await apiFetch<{
-      expertises: ApiConsultingExpertise[];
-    }>('/public/consulting', {
-      method: 'GET',
-      auth: false,
-    });
-
-    return response.expertises;
-  },
+consulting: () =>
+  apiFetch<ApiConsultingResponse>('/public/consulting', {
+    method: 'GET',
+    auth: false,
+  }),
   // Récupérer les pièces justificatives des demandes d'adhésion
   membershipPieces: () =>
     apiFetch<PiecesAdhesion>(

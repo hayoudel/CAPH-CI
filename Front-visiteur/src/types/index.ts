@@ -618,7 +618,53 @@ export interface ApiHomePartner {
     libelle: string;
   };
 }
+export interface ApiConsultingExpertise {
+  id: number;
+  slug: string;
+  titre: string;
+  description: string | null;
+  icone: string;
+}
 
+export interface ApiConsultingFormation {
+  id: number;
+  slug: string;
+  titre: string;
+  description: string;
+  duree: string;
+  publicVise: string | null;
+  modalite: string;
+  prix: number | null;
+  dateSession: string | null;
+  lieu: string | null;
+  inscriptionOuverte: boolean;
+  expertise: {
+    slug: string;
+    titre: string;
+  };
+}
+
+export interface ApiConsultingCatalogue {
+  id: number;
+  titre: string;
+  description: string;
+  annee: number;
+  nomFichier: string;
+  mimeType: string;
+  taille: number;
+  telechargements: number;
+  updatedAt: string;
+  categorie: {
+    id: number;
+    libelle: string;
+  };
+}
+
+export interface ApiConsultingResponse {
+  expertises: ApiConsultingExpertise[];
+  formations: ApiConsultingFormation[];
+  catalogue: ApiConsultingCatalogue | null;
+}
 export interface ApiHomeData {
   site: ApiSiteInfo;
   chiffres: ApiIndicator[];
@@ -938,42 +984,10 @@ export interface PaginatedNews<T> {
   pageSize: number;
   totalPages: number;
 }
-export interface ApiConsultingExpertise {
-  id: number;
-  slug: string;
-  titre: string;
-  description: string | null;
-  icone: string;
-}
 
-export interface ApiConsultingTraining {
-  id: number;
-  slug: string;
-  titre: string;
-  description: string | null;
-  // On complétera selon la structure réelle du backend.
-}
 type TypeAdherent = 'PERSONNE_MORALE' | 'PERSONNE_PHYSIQUE';
 export type PiecesAdhesion = Record<TypeAdherent, { libelle: string; obligatoire: boolean }[]>;
-export interface ApiConsultingResponse {
-  expertises: ApiConsultingExpertise[];
-  formations: ApiConsultingTraining[];
-  catalogue: {
-    id: number;
-    titre: string;
-    description: string;
-    annee: number;
-    nomFichier: string;
-    mimeType: string;
-    taille: number;
-    telechargements: number;
-    updatedAt: string;
-    categorie: {
-      id: number;
-      libelle: string;
-    };
-  } | null;
-}
+
 export interface PieceAdhesion {
   libelle: string;
   obligatoire: boolean;
