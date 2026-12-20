@@ -16,4 +16,4 @@ export const PIECES_ADHESION: Record<TypeAdherent, { libelle: string; obligatoir
     ],
 };
 
-export const PIECES_MAX = 10;
+export const PIECES_MAX = 6;

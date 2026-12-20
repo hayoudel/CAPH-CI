@@ -19,7 +19,6 @@ export function AuthLayout() {
           <p className="auth__headline">L’espace des organisations membres</p>
           <p>Suivez votre adhésion, échangez avec la Coordination et retrouvez les informations utiles à votre association.</p>
         </div>
-        <span className="tricolor" aria-hidden="true" />
       </aside>
       <main id="contenu" ref={main} tabIndex={-1} className="auth__main">
         <div className="auth__back"><BackLink fallback="/" /><Link to="/">Aller au site</Link></div>

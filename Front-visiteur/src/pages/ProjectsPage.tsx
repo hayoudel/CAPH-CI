@@ -2,24 +2,250 @@ import { useState } from 'react';
 import PageHero from '../components/PageHero';
 import { useNavigation } from '../context/NavigationContext';
 import QueryState from '../components/QueryState';
-import { useDomains, useNews, useProjects } from '../hooks/queries';
-import type { Domain, NewsItem, Project } from '../types';
+import {
+  useDomains,
+  useNews,
+  useProjects,
+  useProject,
+  useReferences,
+  usePartners,
+} from '../hooks/queries';
+
+import type {
+  Domain,
+  NewsItem,
+  Project,
+  ApiProject,
+  ApiProjectDetail,
+  ApiReferences,
+  ApiPartner
+} from '../types';
 import { Play } from 'lucide-react';
 
-const statusColor = (s: string) =>
-  s === 'En cours' ? 'bg-green-100 text-green-700' : s === 'Terminé' ? 'bg-slate-100 text-slate-600' : 'bg-amber-100 text-amber-700';
+const statusColor = (s: string) => {
+  switch (s) {
+    case 'EN_COURS':
+      return 'bg-green-100 text-green-700';
+    case 'EN_SUSPENDU':
+      return 'bg-red-100 text-red-700';
+    case 'EN_PREPARATION':
+      return 'bg-amber-100 text-amber-700';
+    case 'TERMINE':
+      return 'bg-slate-100 text-slate-600';
+    default:
+      return 'bg-slate-100 text-slate-600';
+  }
+};
 
+const mapApiProject = (project: ApiProject): Project => ({
+  id: project.slug,
+  title: project.titre,
+  domain: project.domaine?.titre ?? '',
+  region: project.region?.libelle ?? '',
+  zone: project.zone ?? '',
+  status: project.statut,
+  year: project.dateDebut
+    ? new Date(project.dateDebut).getFullYear()
+    : new Date().getFullYear(),
+  target: project.publicCible?.libelle ?? '',
+  duration: `${project.dateDebut?.slice(0, 10) ?? 'Non renseignée'
+    } – ${project.dateFin?.slice(0, 10) ?? 'Non renseignée'
+    }`,
+  partners: project.partenaires?.map(p => p.partenaire.nom) ?? [],
+  description: project.resume ?? '',
+  objectives: [],
+  activities: [],
+  results: [],
+  image: project.imageUrl ?? '',
+  beneficiaries: 0,
+  beneficiariesText: project.beneficiaires ?? '',
+  relatedNewsIds: [],
+  media: [],
+  docs: [],
+});
 type Props = { detail?: boolean };
 
-function ProjectsPageContent({ detail, projects, domains, newsItems }: Props & { projects: Project[]; domains: Domain[]; newsItems: NewsItem[] }) {
+type PaginationMeta = {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+};
+
+type ProjectsContentProps = Props & {
+  projects: Project[];
+  domains: Domain[];
+  newsItems: NewsItem[];
+
+  search: string;
+  onSearchChange: (value: string) => void;
+
+  pagination: PaginationMeta;
+  onPageChange: (page: number) => void;
+
+  references: ApiReferences;
+  partnersList: ApiPartner[];
+
+  filters: {
+    domaineId: string;
+    regionId: string;
+    annee: string;
+    publicCibleId: string;
+    partenaireId: string;
+    statut: string;
+  };
+
+  onFilterChange: (
+    name: string,
+    value: string
+  ) => void;
+};
+
+type SearchableSelectProps = {
+  label: string;
+  value: string;
+  options: { id: string | number; label: string }[];
+  empty: string;
+  onChange: (value: string) => void;
+};
+
+function SearchableSelect({
+  label,
+  value,
+  options,
+  empty,
+  onChange,
+}: SearchableSelectProps) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
+
+  const selectedOption = options.find(
+    option => String(option.id) === value
+  );
+
+  const filteredOptions = options.filter(option =>
+    option.label.toLowerCase().includes(searchTerm.toLowerCase())
+  );
+
+  return (
+    <div className="relative min-w-0">
+      <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+        {label}
+      </label>
+
+      <button
+        type="button"
+        onClick={() => {
+          setIsOpen(previous => !previous);
+          setSearchTerm('');
+        }}
+        className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg border border-slate-300 bg-white text-sm text-left hover:border-blue-500 focus:ring-2 focus:ring-blue-100 outline-none"
+        aria-expanded={isOpen}
+      >
+        <span className="truncate">
+          {selectedOption?.label ?? empty}
+        </span>
+
+        <svg
+          className={`w-4 h-4 flex-shrink-0 text-slate-500 transition-transform ${isOpen ? 'rotate-180' : ''
+            }`}
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
+          <path
+            d="m6 9 6 6 6-6"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      </button>
+
+      {isOpen && (
+        <>
+          <button
+            type="button"
+            aria-label="Fermer le filtre"
+            className="fixed inset-0 z-10 cursor-default"
+            onClick={() => setIsOpen(false)}
+          />
+
+          <div className="absolute top-full left-0 right-0 mt-2 z-20 bg-white border border-slate-200 rounded-xl shadow-xl overflow-hidden">
+            <div className="p-2 border-b border-slate-100">
+              <input
+                type="search"
+                autoFocus
+                value={searchTerm}
+                onChange={e => setSearchTerm(e.target.value)}
+                placeholder={`Rechercher ${label.toLowerCase()}...`}
+                className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+              />
+            </div>
+
+            <div className="max-h-52 overflow-y-auto p-1">
+              <button
+                type="button"
+                onClick={() => {
+                  onChange('');
+                  setIsOpen(false);
+                  setSearchTerm('');
+                }}
+                className={`w-full text-left px-3 py-2 rounded-lg text-sm hover:bg-blue-50 ${!value ? 'bg-blue-50 text-blue-700 font-semibold' : 'text-slate-600'
+                  }`}
+              >
+                {empty}
+              </button>
+
+              {filteredOptions.map(option => (
+                <button
+                  key={option.id}
+                  type="button"
+                  onClick={() => {
+                    onChange(String(option.id));
+                    setIsOpen(false);
+                    setSearchTerm('');
+                  }}
+                  className={`w-full text-left px-3 py-2 rounded-lg text-sm hover:bg-blue-50 ${value === String(option.id)
+                      ? 'bg-blue-50 text-blue-700 font-semibold'
+                      : 'text-slate-700'
+                    }`}
+                >
+                  {option.label}
+                </button>
+              ))}
+
+              {filteredOptions.length === 0 && (
+                <p className="px-3 py-4 text-center text-xs text-slate-400">
+                  Aucun résultat trouvé.
+                </p>
+              )}
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function ProjectsPageContent({
+  detail,
+  projects,
+  domains,
+  newsItems,
+  search,
+  onSearchChange,
+  pagination,
+  onPageChange,
+  references,
+  partnersList,
+  filters,
+  onFilterChange,
+}: ProjectsContentProps) {
+
   const { navigate, selectedId } = useNavigation();
-  const [domainFilter, setDomainFilter] = useState('');
-  const [regionFilter, setRegionFilter] = useState('');
-  const [yearFilter, setYearFilter] = useState('');
-  const [targetFilter, setTargetFilter] = useState('');
-  const [partnerFilter, setPartnerFilter] = useState('');
-  const [statusFilter, setStatusFilter] = useState('');
-  const [search, setSearch] = useState('');
+
+
   const [lightboxId, setLightboxId] = useState<string | null>(null);
   const [mediaTab, setMediaTab] = useState<'photos' | 'videos'>('photos');
 
@@ -417,33 +643,28 @@ function ProjectsPageContent({ detail, projects, domains, newsItems }: Props & {
       </>
     );
   }
+  const filtered = projects;
 
-  const filtered = projects.filter(p => {
-    const matchDomain = !domainFilter || p.domain === domainFilter;
-    const matchRegion = !regionFilter || p.region === regionFilter;
-    const matchYear = !yearFilter || String(p.year) === yearFilter;
-    const matchTarget = !targetFilter || p.target === targetFilter;
-    const matchPartner = !partnerFilter || p.partners.includes(partnerFilter);
-    const matchStatus = !statusFilter || p.status === statusFilter;
-    const searchable = [p.title, p.description, p.domain, p.region, p.zone, p.target, ...p.partners].join(' ').toLowerCase();
-    const matchSearch = !search || searchable.includes(search.toLowerCase());
-    return matchDomain && matchRegion && matchYear && matchTarget && matchPartner && matchStatus && matchSearch;
-  });
+  const hasFilters =
+    Boolean(filters.domaineId) ||
+    Boolean(filters.regionId) ||
+    Boolean(filters.annee) ||
+    Boolean(filters.publicCibleId) ||
+    Boolean(filters.partenaireId) ||
+    Boolean(filters.statut) ||
+    Boolean(search);
 
-  const regions = Array.from(new Set(projects.map(p => p.region))).sort();
-  const years = Array.from(new Set(projects.map(p => p.year))).sort((a, b) => b - a);
-  const targets = Array.from(new Set(projects.map(p => p.target))).sort();
-  const partners = Array.from(new Set(projects.flatMap(p => p.partners))).sort();
-  const hasFilters = domainFilter || regionFilter || yearFilter || targetFilter || partnerFilter || statusFilter || search;
   const resetFilters = () => {
-    setDomainFilter('');
-    setRegionFilter('');
-    setYearFilter('');
-    setTargetFilter('');
-    setPartnerFilter('');
-    setStatusFilter('');
-    setSearch('');
+    onFilterChange('domaineId', '');
+    onFilterChange('regionId', '');
+    onFilterChange('annee', '');
+    onFilterChange('publicCibleId', '');
+    onFilterChange('partenaireId', '');
+    onFilterChange('statut', '');
+    onSearchChange('');
   };
+
+
 
   return (
     <>
@@ -475,39 +696,93 @@ function ProjectsPageContent({ detail, projects, domains, newsItems }: Props & {
                     type="search"
                     placeholder="Titre, zone, partenaire…"
                     value={search}
-                    onChange={e => setSearch(e.target.value)}
+                    onChange={e => onSearchChange(e.target.value)}
                     className="w-full px-3 py-2 sm:px-4 sm:py-3 rounded-lg border border-slate-300 text-xs sm:text-sm bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-100 outline-none"
                   />
                 </div>
-                {[
-                  { label: 'Domaine', value: domainFilter, change: setDomainFilter, options: domains.map(d => d.title), empty: 'Tous les domaines' },
-                  { label: 'Région', value: regionFilter, change: setRegionFilter, options: regions, empty: 'Toutes les régions' },
-                  { label: 'Année', value: yearFilter, change: setYearFilter, options: years.map(String), empty: 'Toutes les années' },
-                  { label: 'Public cible', value: targetFilter, change: setTargetFilter, options: targets, empty: 'Tous les publics' },
-                  { label: 'Partenaire', value: partnerFilter, change: setPartnerFilter, options: partners, empty: 'Tous les partenaires' },
-                  { label: 'Statut', value: statusFilter, change: setStatusFilter, options: ['En cours', 'Terminé', 'Planifié'], empty: 'Tous les statuts' },
-                ].map(filter => (
-                  <label key={filter.label} className="block min-w-0 text-[10px] sm:text-xs font-semibold text-slate-700">
-                    {filter.label}
+              
+{[
+  {
+    label: 'Domaine',
+    name: 'domaineId',
+    value: filters.domaineId,
+    options: references.DOMAINE_INTERVENTION.map(item => ({
+      id: item.id,
+      label: item.titre,
+    })),
+    empty: 'Tous les domaines',
+  },
+  {
+    label: 'Région',
+    name: 'regionId',
+    value: filters.regionId,
+    options: references.REGION.map(item => ({
+      id: item.id,
+      label: item.libelle,
+    })),
+    empty: 'Toutes les régions',
+  },
+  {
+    label: 'Année',
+    name: 'annee',
+    value: filters.annee,
+    options: Array.from(
+      new Set(projects.map(p => p.year).filter(Boolean))
+    )
+      .sort((a, b) => b - a)
+      .map(year => ({
+        id: year,
+        label: String(year),
+      })),
+    empty: 'Toutes les années',
+  },
+  {
+    label: 'Public cible',
+    name: 'publicCibleId',
+    value: filters.publicCibleId,
+    options: references.PUBLIC_CIBLE.map(item => ({
+      id: item.id,
+      label: item.libelle,
+    })),
+    empty: 'Tous les publics',
+  },
+  {
+    label: 'Partenaire',
+    name: 'partenaireId',
+    value: filters.partenaireId,
+    options: partnersList.map(item => ({
+      id: item.id,
+      label: item.nom,
+    })),
+    empty: 'Tous les partenaires',
+  },
+  {
+    label: 'Statut',
+    name: 'statut',
+    value: filters.statut,
+    options: [
+      { id: 'EN_COURS', label: 'En cours' },
+      { id: 'EN_SUSPENDU', label: 'Suspendu' },
+      { id: 'EN_PREPARATION', label: 'En préparation' },
+      { id: 'TERMINE', label: 'Terminé' },
+    ],
+    empty: 'Tous les statuts',
+  },
+].map(filter => (
+  <SearchableSelect
+    key={filter.name}
+    label={filter.label}
+    value={filter.value}
+    options={filter.options}
+    empty={filter.empty}
+    onChange={value => onFilterChange(filter.name, value)}
+  />
+))}
 
-                    <select
-                      value={filter.value}
-                      onChange={e => filter.change(e.target.value)}
-                      className="mt-1 w-full min-w-0 px-1.5 py-2 rounded-lg border border-slate-300 text-[10px] sm:text-xs font-normal text-slate-700 bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-100 outline-none"
-                    >
-                      <option value="">{filter.empty}</option>
-
-                      {filter.options.map(option => (
-                        <option key={option} value={option}>
-                          {option}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                ))}
               </div>
               <p className="text-slate-600 text-sm mt-5" role="status">
-                <span className="font-bold text-slate-900">{filtered.length}</span> projet{filtered.length > 1 ? 's' : ''} trouvé{filtered.length > 1 ? 's' : ''}
+                <span className="font-bold text-slate-900">{pagination.total}</span>
+                {' '}projet{pagination.total > 1 ? 's' : ''} trouvé{pagination.total > 1 ? 's' : ''}
               </p>
             </aside>
 
@@ -558,7 +833,9 @@ function ProjectsPageContent({ detail, projects, domains, newsItems }: Props & {
                               <p className="text-slate-500 text-xs line-clamp-2 mb-4">{p.description}</p>
                               <div className="flex items-center justify-between">
                                 <div>
-                                  <div className="text-lg font-bold text-blue-600 font-display">{p.beneficiaries.toLocaleString('fr-FR')}</div>
+                                  <div className="text-sm font-bold text-blue-600 font-display">
+                                    {p.beneficiariesText || 'Non renseignés'}
+                                  </div>
                                   <div className="text-slate-400 text-xs">bénéficiaires</div>
                                 </div>
                                 <span className="text-blue-600 text-xs font-medium group-hover:underline">Voir le projet →</span>
@@ -573,19 +850,521 @@ function ProjectsPageContent({ detail, projects, domains, newsItems }: Props & {
               </div>
             </div>
           </div>
+          {pagination.totalPages > 1 && (
+            <div className="flex items-center justify-center gap-4 mt-10">
+              <button
+                onClick={() => onPageChange(pagination.page - 1)}
+                disabled={pagination.page <= 1}
+                className="px-4 py-2 rounded-lg border border-slate-300 text-sm disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-100"
+              >
+                Précédent
+              </button>
+
+              <span className="text-sm text-slate-600">
+                Page {pagination.page} sur {pagination.totalPages}
+              </span>
+
+              <button
+                onClick={() => onPageChange(pagination.page + 1)}
+                disabled={pagination.page >= pagination.totalPages}
+                className="px-4 py-2 rounded-lg border border-slate-300 text-sm disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-100"
+              >
+                Suivant
+              </button>
+            </div>
+          )}
         </div>
       </section>
     </>
   );
 }
 
-export default function ProjectsPage(props: Omit<Parameters<typeof ProjectsPageContent>[0], 'projects' | 'domains' | 'newsItems'>) {
-  const q_projects = useProjects();
+type ProjectDetailContentProps = {
+  project: ApiProjectDetail;
+};
+
+function ProjectDetailContent({
+  project,
+}: ProjectDetailContentProps) {
+  const { navigate } = useNavigation();
+
+  const objectives = project.objectifs?.split('\n').filter(Boolean) ?? [];
+  const activities = project.activites?.split('\n').filter(Boolean) ?? [];
+  const results = project.resultats?.split('\n').filter(Boolean) ?? [];
+
+  const formatDate = (date: string | null) => {
+    if (!date) return 'Non renseignée';
+
+    return new Date(date).toLocaleDateString('fr-FR', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    });
+  };
+
+  const formatBudget = (budget: number) =>
+    new Intl.NumberFormat('fr-FR').format(budget);
+
+  const statusLabels: Record<string, string> = {
+    EN_COURS: 'En cours',
+    EN_SUSPENDU: 'Suspendu',
+    EN_PREPARATION: 'En préparation',
+    TERMINE: 'Terminé',
+  };
+
+  const statusStyles: Record<string, string> = {
+    EN_COURS: 'bg-green-100 text-green-800',
+    EN_SUSPENDU: 'bg-red-100 text-red-800',
+    EN_PREPARATION: 'bg-amber-100 text-amber-800',
+    TERMINE: 'bg-slate-100 text-slate-700',
+  };
+
+  return (
+    <>
+      <PageHero
+        title={project.titre}
+        subtitle="Découvrez les détails de ce projet."
+        breadcrumbs={[
+          { label: 'Projets', page: 'projects' },
+          { label: project.titre },
+        ]}
+      />
+
+      <section className="bg-[#f3f5f4] py-10">
+        <div className="max-w-7xl mx-auto px-4">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-7">
+
+            {/* COLONNE PRINCIPALE */}
+            <div className="lg:col-span-2 space-y-6">
+
+              {/* Présentation */}
+              <div className="bg-white rounded-2xl overflow-hidden border border-slate-200">
+
+                {/* Image ou illustration de remplacement */}
+                {project.imageUrl ? (
+                  <img
+                    src={project.imageUrl}
+                    alt={project.titre}
+                    className="w-full h-[320px] md:h-[420px] object-cover"
+                  />
+                ) : (
+                  <div className="h-[320px] md:h-[420px] bg-[#f8f0e5] relative overflow-hidden flex items-center justify-center">
+                    <div className="absolute w-72 h-72 rounded-full bg-[#f3dfc7] -top-20 -right-10" />
+                    <div className="absolute w-80 h-80 rounded-full bg-[#e5efe8] -bottom-40 -left-10" />
+
+                    <div className="relative z-10 w-44 h-44 rounded-[35%] border-2 border-[#d8b58d] bg-[#fffaf0] flex items-center justify-center">
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="#914000"
+                        strokeWidth="1.7"
+                        className="w-20 h-20"
+                      >
+                        <rect x="3" y="7" width="18" height="14" rx="1" />
+                        <path d="M8 7V4h8v3M3 12h18M10 12v2h4v-2" />
+                      </svg>
+                    </div>
+                  </div>
+                )}
+
+                <div className="p-6 md:p-8 space-y-5">
+
+                  <div className="flex items-center gap-3 flex-wrap">
+                    <span className={`px-3 py-1.5 rounded-full text-xs font-semibold ${statusStyles[project.statut] ?? 'bg-slate-100 text-slate-700'
+                      }`}>
+                      {statusLabels[project.statut] ?? project.statut}
+                    </span>
+
+                    <span className="text-sm text-slate-600">
+                      {project.domaine?.titre ?? 'Projet'}
+                    </span>
+                  </div>
+
+                  <div>
+                    <h2 className="text-2xl md:text-3xl font-bold text-slate-900 mb-3">
+                      Présentation du projet
+                    </h2>
+
+                    <p className="text-slate-600 leading-relaxed">
+                      {project.presentation || project.resume || 'Aucune présentation disponible.'}
+                    </p>
+                  </div>
+
+                  <div className="bg-[#fff4e8] rounded-xl p-5">
+                    <p className="text-sm text-[#81400d]">
+                      <strong>Bénéficiaires :</strong>{' '}
+                      {project.beneficiaires || 'Non renseignés'}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Objectifs et activités */}
+              <div className="grid md:grid-cols-2 gap-5">
+
+                <div className="bg-white border border-slate-200 rounded-2xl p-6">
+                  <h2 className="text-xl font-bold text-green-900 mb-5">
+                    Objectifs
+                  </h2>
+
+                  {objectives.length > 0 ? (
+                    <ul className="space-y-4">
+                      {objectives.map((item, index) => (
+                        <li key={index} className="flex gap-3 text-sm text-slate-700 leading-relaxed">
+                          <span className="text-[#914000]">•</span>
+                          {item}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-sm text-slate-500">Aucun objectif renseigné.</p>
+                  )}
+                </div>
+
+                <div className="bg-white border border-slate-200 rounded-2xl p-6">
+                  <h2 className="text-xl font-bold text-green-900 mb-5">
+                    Activités
+                  </h2>
+
+                  {activities.length > 0 ? (
+                    <ul className="space-y-4">
+                      {activities.map((item, index) => (
+                        <li key={index} className="flex gap-3 text-sm text-slate-700 leading-relaxed">
+                          <span className="text-[#914000]">•</span>
+                          {item}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-sm text-slate-500">Aucune activité renseignée.</p>
+                  )}
+                </div>
+              </div>
+
+              {/* Résultats */}
+              <div className="bg-white border border-slate-200 rounded-2xl p-6">
+                <h2 className="text-xl font-bold text-green-900 mb-4">
+                  Résultats
+                </h2>
+
+                {results.length > 0 ? (
+                  <ul className="space-y-3">
+                    {results.map((item, index) => (
+                      <li key={index} className="text-slate-700 text-sm leading-relaxed">
+                        {item}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-slate-600 text-sm">
+                    Aucun résultat renseigné.
+                  </p>
+                )}
+              </div>
+
+              {/* Histoires d'impact */}
+              {project.histoiresImpact?.length > 0 && (
+                <div>
+                  <h2 className="text-2xl font-bold text-slate-900 mb-4">
+                    Histoires d’impact
+                  </h2>
+
+                  <div className="space-y-4">
+                    {project.histoiresImpact.map((story, index) => (
+                      <div
+                        key={index}
+                        className="bg-[#e9f6ee] rounded-2xl p-6 md:p-7 text-green-900"
+                      >
+                        <div className="flex items-center gap-3 mb-5">
+                          <div className="w-12 h-12 rounded-full bg-green-900 text-white flex items-center justify-center text-2xl font-bold">
+                            “
+                          </div>
+
+                          <h3 className="font-bold text-lg">
+                            {story.titre}
+                          </h3>
+                        </div>
+
+                        <p className="leading-relaxed mb-5">
+                          {story.recit}
+                        </p>
+
+                        <p className="text-sm">
+                          <strong>{story.nomTemoin}</strong>
+                          {story.fonctionTemoin && ` · ${story.fonctionTemoin}`}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Actualités */}
+              {project.actualites?.length > 0 && (
+                <div>
+                  <h2 className="text-2xl font-bold text-slate-900 mb-5">
+                    Actualités associées
+                  </h2>
+
+                  <div className="space-y-4">
+                    {project.actualites.map(item => (
+                      <button
+                        key={item.id}
+                        onClick={() => navigate('news-detail', item.slug)}
+                        className="w-full text-left bg-white border border-slate-200 rounded-2xl p-5 hover:border-orange-300 transition-colors"
+                      >
+                        <p className="text-sm text-slate-500 mb-3">
+                          {item.categorie?.libelle ?? 'Actualité'}
+                          {' · '}
+                          {formatDate(item.datePublication)}
+                        </p>
+
+                        <h3 className="font-bold text-[#914000] mb-2">
+                          {item.titre} →
+                        </h3>
+
+                        <p className="text-sm text-slate-600">
+                          {item.resume}
+                        </p>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Médias et documents */}
+              <div className="bg-white border border-dashed border-slate-300 rounded-2xl p-6">
+                <h2 className="text-xl font-bold text-slate-900 mb-3">
+                  Médias et documents
+                </h2>
+
+                {project.medias.length === 0 && project.documents.length === 0 ? (
+                  <p className="text-sm text-slate-600">
+                    Aucun média ni document publié pour ce projet.
+                  </p>
+                ) : (
+                  <p className="text-sm text-slate-600">
+                    Des médias ou documents sont disponibles pour ce projet.
+                    Leur affichage sera ajouté après vérification de leur structure.
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {/* COLONNE DROITE : INFORMATIONS */}
+            <aside>
+              <div className="bg-white border border-slate-200 rounded-2xl p-6 lg:sticky lg:top-24">
+
+                <h2 className="text-xl font-bold text-slate-900 mb-5">
+                  Informations clés
+                </h2>
+
+                {/* Budget */}
+                <div className="bg-[#fff4e8] rounded-xl p-5 mb-5">
+                  <p className="text-sm font-bold text-[#81400d] mb-2">
+                    Budget
+                  </p>
+
+                  <p className="text-2xl font-extrabold text-[#81400d]">
+                    {project.budget != null
+                      ? formatBudget(project.budget)
+                      : 'Non renseigné'}
+                  </p>
+
+                  <p className="text-sm text-slate-600 mt-1">
+                    Devise non précisée
+                  </p>
+                </div>
+
+                <div className="space-y-4 text-sm">
+
+                  <div>
+                    <p className="font-bold text-slate-900">Zone</p>
+                    <p className="text-slate-600">{project.zone || 'Non renseignée'}</p>
+                  </div>
+
+                  <div>
+                    <p className="font-bold text-slate-900">Région</p>
+                    <p className="text-slate-600">
+                      {project.region?.libelle ?? 'Non renseignée'}
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="font-bold text-slate-900">Public cible</p>
+                    <p className="text-slate-600">
+                      {project.publicCible?.libelle ?? 'Non renseigné'}
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="font-bold text-slate-900">Début</p>
+                    <p className="text-slate-600">{formatDate(project.dateDebut)}</p>
+                  </div>
+
+                  <div>
+                    <p className="font-bold text-slate-900">Fin</p>
+                    <p className="text-slate-600">{formatDate(project.dateFin)}</p>
+                  </div>
+                </div>
+
+                <div className="border-t border-slate-200 my-6" />
+
+                <h3 className="font-bold text-slate-900 mb-4">
+                  Partenaires
+                </h3>
+
+                <div className="space-y-4">
+                  {project.partenaires.length > 0 ? (
+                    project.partenaires.map((item, index) => (
+                      <div key={index}>
+                        <p className="font-semibold text-sm text-slate-900">
+                          {item.partenaire.nom}
+                        </p>
+                        <p className="text-sm text-slate-600">
+                          {item.role}
+                        </p>
+                      </div>
+                    ))
+                  ) : (
+                    <p className="text-sm text-slate-500">
+                      Aucun partenaire renseigné.
+                    </p>
+                  )}
+                </div>
+
+                <button
+                  onClick={() => navigate('projects')}
+                  className="mt-8 text-sm font-bold text-[#914000] hover:underline"
+                >
+                  ← Retour aux projets
+                </button>
+              </div>
+            </aside>
+
+          </div>
+        </div>
+      </section>
+    </>
+  );
+}
+export default function ProjectsPage(
+  props: Omit<
+    Parameters<typeof ProjectsPageContent>[0],
+    | 'projects'
+    | 'domains'
+    | 'newsItems'
+    | 'search'
+    | 'onSearchChange'
+    | 'pagination'
+    | 'onPageChange'
+    | 'references'
+    | 'partnersList'
+    | 'filters'
+    | 'onFilterChange'
+  >
+) {
+  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState('');
+
+  const [filters, setFilters] = useState({
+    domaineId: '',
+    regionId: '',
+    annee: '',
+    publicCibleId: '',
+    partenaireId: '',
+    statut: '',
+  });
+
+  const { selectedId } = useNavigation();
+
+  const q_projectDetail = useProject(
+    props.detail ? selectedId ?? undefined : undefined
+  );
+
+  const q_projects = useProjects({
+    page,
+    pageSize: 9,
+    q: search,
+    domaineId: filters.domaineId
+      ? Number(filters.domaineId)
+      : undefined,
+    regionId: filters.regionId
+      ? Number(filters.regionId)
+      : undefined,
+    annee: filters.annee
+      ? Number(filters.annee)
+      : undefined,
+    publicCibleId: filters.publicCibleId
+      ? Number(filters.publicCibleId)
+      : undefined,
+    partenaireId: filters.partenaireId
+      ? Number(filters.partenaireId)
+      : undefined,
+    statut: filters.statut
+      ? filters.statut as
+      | 'EN_COURS'
+      | 'EN_SUSPENDU'
+      | 'EN_PREPARATION'
+      | 'TERMINE'
+      : undefined,
+  });
+
   const q_domains = useDomains();
   const q_newsItems = useNews();
+  const q_references = useReferences();
+  const q_partners = usePartners();
+
+  const handleFilterChange = (name: string, value: string) => {
+    setFilters(previous => ({
+      ...previous,
+      [name]: value,
+    }));
+    setPage(1);
+  };
+
+  if (props.detail && selectedId) {
+    return (
+      <QueryState queries={[q_projectDetail]}>
+        {() => (
+          <ProjectDetailContent
+            project={q_projectDetail.data!}
+          />
+        )}
+      </QueryState>
+    );
+  }
+
   return (
-    <QueryState queries={[q_projects, q_domains, q_newsItems]}>
-      {() => <ProjectsPageContent {...props} projects={q_projects.data!} domains={q_domains.data!} newsItems={q_newsItems.data!} />}
+    <QueryState
+      queries={[
+        q_projects,
+        q_domains,
+        q_newsItems,
+        q_references,
+        q_partners,
+      ]}
+    >
+      {() => (
+        <ProjectsPageContent
+          {...props}
+          detail={false}
+          projects={q_projects.data!.items.map(mapApiProject)}
+          domains={q_domains.data!}
+          newsItems={q_newsItems.data!}
+          references={q_references.data!}
+          partnersList={q_partners.data!}
+          filters={filters}
+          onFilterChange={handleFilterChange}
+          search={search}
+          onSearchChange={value => {
+            setSearch(value);
+            setPage(1);
+          }}
+          pagination={q_projects.data!.meta}
+          onPageChange={setPage}
+        />
+      )}
     </QueryState>
   );
 }

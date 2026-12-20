@@ -38,7 +38,7 @@ export class PartnersService {
     }
 
     async creer(dto: PartenaireDto, user: UtilisateurConnecte) {
-        await this.referentiels.verifier(dto.typeId, "TYPE_PARTENAIRE");
+        if (dto.typeId != null) await this.referentiels.verifier(dto.typeId, "TYPE_PARTENAIRE");
         const p = await this.prisma.partenaire.create({ data: dto, include: INCLUDE });
         await this.journal.enregistrer({
             userId: user.id,
@@ -52,7 +52,7 @@ export class PartnersService {
 
     async modifier(id: number, dto: PartenaireMajDto, user: UtilisateurConnecte) {
         const actuel = await this.prisma.partenaire.findUniqueOrThrow({ where: { id } });
-        if (dto.typeId !== undefined) await this.referentiels.verifier(dto.typeId, "TYPE_PARTENAIRE", actuel.typeId);
+        if (dto.typeId !== undefined && dto.typeId !== null) await this.referentiels.verifier(dto.typeId, "TYPE_PARTENAIRE", actuel.typeId);
         const p = await this.prisma.partenaire.update({ where: { id }, data: dto, include: INCLUDE });
         const action =
             dto.visibleAccueil !== undefined && Object.keys(dto).length === 1

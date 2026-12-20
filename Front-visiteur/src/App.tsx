@@ -13,7 +13,7 @@ import TransparencyPage from './pages/TransparencyPage';
 import DelegationsPage from './pages/DelegationsPage';
 import NewsPage from './pages/NewsPage';
 import OpportunitiesPage from './pages/OpportunitiesPage';
-import OPHPage from './pages/OPHPage';
+
 import ResourcesPage from './pages/ResourcesPage';
 import MediaPage from './pages/MediaPage';
 import CabinetPage from './pages/CabinetPage';
@@ -25,13 +25,12 @@ import AdhesionPage from './pages/AdhesionPage';
 import { AdhesionInfoPage } from './pages/adhesion/AdhesionInfoPage';
 import { TrackPage } from './pages/adhesion/TrackPage';
 import { WizardPage } from './pages/adhesion/WizardPage';
-import MembersPage from './pages/MembersPage';
-import MemberDashboardPage from './pages/MemberDashboardPage';
 import InstitutionalTextPage from './pages/InstitutionalTextPage';
 import NotFoundPage from './pages/NotFoundPage';
 import CardReader from './components/CardReader';
 import useCardReader from './hooks/useCardReader';
 import LoginPage, { AuthLayout } from './pages/LoginPage';
+import ForgotPasswordPage from "./pages/ForgotPasswordPage";
 import { DirectoryDetailPage, DirectoryPage } from './pages/DirectoryPage';
 
 type FontSize = 'sm' | 'base' | 'lg' | 'xl';
@@ -96,6 +95,7 @@ export function AppRoutes() {
           path="/connexion"
           element={<LoginPage />}
         />
+             <Route path="mot-de-passe-oublie" element={<ForgotPasswordPage />} />
       </Route>
       <Route element={<Layout />}>
         <Route path={p.home} element={<HomePage />} />
@@ -114,8 +114,8 @@ export function AppRoutes() {
         <Route path={p['agenda-detail']} element={<AgendaPage />} />
         <Route path={p.opportunities} element={<OpportunitiesPage />} />
         <Route path={p['opportunity-detail']} element={<OpportunitiesPage detail />} />
-        <Route path={p.oph} element={<OPHPage />} />
-        <Route path={p['oph-detail']} element={<OPHPage detail />} />
+        <Route path="/oph" element={<DirectoryPage />} />
+        <Route path={p['oph-detail']} element={<DirectoryDetailPage />} />
         <Route path={p.media} element={<MediaPage />} />
         <Route path={p.resources} element={<ResourcesPage />} />
         <Route path={p['resource-detail']} element={<ResourcesPage detail />} />
@@ -126,18 +126,13 @@ export function AppRoutes() {
         <Route path="/adherer/informations" element={<AdhesionInfoPage />} />
         <Route path={p['adhesion-form']} element={<WizardPage />} />
         <Route path={p['adhesion-track']} element={<TrackPage />} />
-        <Route path="/annuaire" element={<DirectoryPage />} />
-<Route path="/annuaire/:id" element={<DirectoryDetailPage />} />
+
         <Route path={p.partner} element={<PartnerPage />} />
         <Route path={p.partnerPage} element={<PartnerPage />} />
         <Route path={p['partner-confirm']} element={<PartnerPage confirmed />} />
         <Route path={p.donate} element={<DonatePage />} />
         <Route path={p['donate-confirm']} element={<DonatePage confirmed />} />
         <Route path={p.contact} element={<ContactPage />} />
-        <Route path={p.members} element={<MembersPage />} />
-        <Route element={<ProtectedRoute />}>
-          <Route path={p['members-dashboard']} element={<MemberDashboardPage />} />
-        </Route>
         <Route path={p.legal} element={<InstitutionalTextPage kind="legal" />} />
         <Route path={p.privacy} element={<InstitutionalTextPage kind="privacy" />} />
         <Route path={p.accessibility} element={<InstitutionalTextPage kind="accessibility" />} />

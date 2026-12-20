@@ -3,10 +3,11 @@ import { usePageTitle } from '../lib/usePageTitle';
 import { site } from '../lib/site';
 import { LinkButton } from '../ui/Button';
 import PageHero from '../components/PageHero';
+import { useSiteInfo } from '../hooks/queries';
 
 export default function AdhesionPage() {
   usePageTitle('Adhérer');
-
+  const { data: siteInfo } = useSiteInfo();
   return (
     <div className="adhesion-page">
       <PageHero
@@ -23,13 +24,13 @@ export default function AdhesionPage() {
             </h1>
 
             <p className="hero__lead">
-              La {site.fullName} accompagne ses organisations membres.
+              La {siteInfo?.nom || site.fullName} accompagne ses organisations membres.
               Retrouvez ici votre espace, ou déposez votre demande d’adhésion.
             </p>
 
             <div className="row">
-              <LinkButton to="/connexion">
-                Se connecter
+              <LinkButton to="/adherer/suivi">
+                Suivre ma demande 
               </LinkButton>
 
               <LinkButton to="/adherer/informations" variant="secondary">
@@ -40,8 +41,8 @@ export default function AdhesionPage() {
 
           <img
             className="hero__logo"
-            src="/logo-caph-ci.png"
-            alt="Logo de la CAPH-CI : des personnes réunies autour d’une personne en fauteuil roulant, sur la carte de la Côte d’Ivoire"
+            src={siteInfo?.logoUrl || '/logo-caph-ci.png'}
+            alt={`Logo ${siteInfo?.sigle || 'CAPH-CI'}`}
             width="352"
             height="291"
           />
@@ -88,7 +89,7 @@ export default function AdhesionPage() {
               L’annuaire des organisations membres qui ont accepté d’y figurer.
             </p>
 
-            <LinkButton to="/annuaire" variant="secondary">
+            <LinkButton to="/oph" variant="secondary">
               Consulter l’annuaire
             </LinkButton>
           </section>

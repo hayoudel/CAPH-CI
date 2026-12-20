@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { api, type ListParams } from '../api';
-import type { MembershipRequestView } from '../types';
+
 
 // ─── Query Keys ─────────────────────────────────────
 
@@ -12,12 +12,18 @@ export const queryKeys = {
   news: (p?: ListParams) => ['news', p ?? {}] as const,
   agenda: ['agenda'] as const,
   delegations: ['delegations'] as const,
-  opportunities: ['opportunities'] as const,
+opportunities: (p?: ListParams) =>
+  ['opportunities', p ?? {}] as const,
   organizations: ['organizations'] as const,
   media: ['media'] as const,
   resources: ['resources'] as const,
   testimonials: ['testimonials'] as const,
   consulting: ['consulting'] as const,
+  indicators: ['indicators'] as const,
+  siteInfo: ['siteInfo'] as const,
+  partners: ['partners'] as const,
+  references: ['references'] as const,
+  albums: ['albums'] as const,
 
   // Adhésions
   membershipCategories: ['membership', 'categories'] as const,
@@ -44,12 +50,22 @@ export const useDomain = (slug: string) =>
     queryFn: () => api.domain(slug),
     enabled: Boolean(slug),
   });
-
+export const useReferences = () =>
+  useQuery({
+    queryKey: queryKeys.references,
+    queryFn: api.references,
+  });
 export const useProjects = (params?: ListParams) =>
   useQuery({
     queryKey: queryKeys.projects(params),
     queryFn: () => api.projects(params),
-    select: d => d.items,
+    placeholderData: previousData => previousData,
+  });
+  export const useProject = (slug?: string) =>
+  useQuery({
+    queryKey: ['projects', 'detail', slug],
+    queryFn: () => api.project(slug!),
+    enabled: Boolean(slug),
   });
 
 export const useNews = (params?: ListParams) =>
@@ -75,21 +91,52 @@ export const useAgendaEvent = (slug?: string) =>
     queryFn: () => api.agendaEvent(slug!),
     enabled: Boolean(slug),
   });
+  export const useIndicators = () =>
+  useQuery({
+    queryKey: queryKeys.indicators,
+    queryFn: api.indicators,
+  });
+  export const usePartners = () =>
+  useQuery({
+    queryKey: queryKeys.partners,
+    queryFn: api.partners,
+  });
 
 export const useDelegations = () =>
   useQuery({ queryKey: queryKeys.delegations, queryFn: api.delegations });
-
-export const useOpportunities = () =>
-  useQuery({ queryKey: queryKeys.opportunities, queryFn: api.opportunities });
+export const useOpportunities = (params?: ListParams) =>
+  useQuery({
+    queryKey: queryKeys.opportunities(params),
+    queryFn: () => api.opportunities(params),
+    placeholderData: previousData => previousData,
+  });
+  export const useOpportunity = (slug: string) =>
+  useQuery({
+    queryKey: ['opportunity', slug],
+    queryFn: () => api.opportunity(slug),
+    enabled: Boolean(slug),
+  });
 
 export const useOrganizations = () =>
   useQuery({ queryKey: queryKeys.organizations, queryFn: api.organizations });
 
-export const useMedia = () =>
-  useQuery({ queryKey: queryKeys.media, queryFn: api.media });
-
-export const useResources = () =>
-  useQuery({ queryKey: queryKeys.resources, queryFn: api.resources });
+export const useMedia = (page: number) =>
+  useQuery({
+    queryKey: [...queryKeys.media, page],
+    queryFn: () => api.media(page),
+    placeholderData: previousData => previousData,
+  });
+export const useResources = (
+  page: number,
+  q?: string,
+  categorieId?: number,
+  annee?: number
+) =>
+  useQuery({
+    queryKey: [...queryKeys.resources, page, q, categorieId, annee],
+    queryFn: () => api.resources({ page, q, categorieId, annee }),
+    placeholderData: previousData => previousData,
+  });
 
 export const useTestimonials = () =>
   useQuery({ queryKey: queryKeys.testimonials, queryFn: api.testimonials });
@@ -100,82 +147,11 @@ export const useConsulting = () =>
     queryFn: api.consulting,
   });
 
-// ─── Hooks Adhésion ──────────────────────────────────
-
-// Récupérer les catégories d'adhésion
-export const useMembershipCategories = () =>
+export const useSiteInfo = () =>
   useQuery({
-    queryKey: queryKeys.membershipCategories,
-    queryFn: api.membershipCategories,
+    queryKey: queryKeys.siteInfo,
+    queryFn: api.siteInfo,
   });
-
-// Récupérer les exigences et les champs d'une catégorie
-export const useMembershipRequirements = (categoryCode: string) =>
-  useQuery({
-    queryKey: queryKeys.membershipRequirements(categoryCode),
-    queryFn: () => api.membershipRequirements(categoryCode),
-    enabled: Boolean(categoryCode),
-  });
-
-// Récupérer un brouillon ou un dossier avec son code de suivi
-export const useMembershipRequest = (
-  draft: { id: string; code: string } | null,
-) =>
-  useQuery<MembershipRequestView>({
-    queryKey: queryKeys.membershipRequest(draft?.id),
-    queryFn: () => api.membershipRequest(draft!.id, draft!.code),
-    enabled: Boolean(draft),
-    retry: false,
-  });
-
-// Créer un brouillon d'adhésion
-export const useCreateMembershipRequest = () =>
-  useMutation({
-    mutationFn: api.createMembershipRequest,
-  });
-
-// Modifier un brouillon d'adhésion
-export const useUpdateMembershipRequest = () =>
-  useMutation({
-    mutationFn: ({
-      id,
-      code,
-      data,
-    }: {
-      id: string;
-      code: string;
-      data: Record<string, unknown>;
-    }) => api.updateMembershipRequest(id, code, data),
-  });
-
-// Ajouter une pièce justificative
-export const useUploadMembershipDocument = () =>
-  useMutation({
-    mutationFn: ({
-      id,
-      code,
-      formData,
-    }: {
-      id: string;
-      code: string;
-      formData: FormData;
-    }) => api.uploadMembershipDocument(id, code, formData),
-  });
-
-// Supprimer une pièce justificative
-export const useRemoveMembershipDocument = () =>
-  useMutation({
-    mutationFn: ({
-      id,
-      docId,
-      code,
-    }: {
-      id: string;
-      docId: string;
-      code: string;
-    }) => api.removeMembershipDocument(id, docId, code),
-  });
-
 // Soumettre définitivement une demande
 export const useSubmitMembershipRequest = () =>
   useMutation({
@@ -195,11 +171,19 @@ export const useSubmitMembershipRequest = () =>
       };
     }) => api.submitMembershipRequest(id, code, data),
   });
+// Liste des albums
+export const useAlbums = () =>
+  useQuery({
+    queryKey: queryKeys.albums,
+    queryFn: api.albums,
+  });
 
-// Suivre une demande d'adhésion
-export const useTrackMembership = () =>
-  useMutation({
-    mutationFn: api.trackMembership,
+// Détail d'un album avec ses médias
+export const useAlbum = (slug: string) =>
+  useQuery({
+    queryKey: [...queryKeys.albums, slug],
+    queryFn: () => api.album(slug),
+    enabled: Boolean(slug),
   });
 
 // Abandonner un brouillon

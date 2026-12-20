@@ -13,7 +13,7 @@ export type HeaderProps = {
   highContrast: boolean;
   onToggleContrast: () => void;
 
-    // Lecture audio au survol
+  // Lecture audio au survol
   readingEnabled: boolean;
   onToggleReading: () => void;
 };
@@ -53,10 +53,7 @@ const navGroups: NavGroup[] = [
 
 const navGroupsSecondary: NavGroup[] = [];
 
-const ophMenuItems = [
-  { icon: '🔐', label: 'Se connecter', page: 'connexion' as PageName },
-  { icon: '📋', label: 'Accéder à mon espace', page: 'members' as PageName },
-];
+
 
 // ─── Pages → groupe parent (pour surbrillance active) ────────────────────────
 
@@ -78,19 +75,18 @@ const pageParent: Partial<Record<PageName, string>> = {
   'news-detail': 'news',
   agenda: 'agenda',
   media: 'media',
-  members: 'home',
   opportunities: 'opportunities',
   'opportunity-detail': 'opportunities',
- partnerPage: 'partenaire',
-partner: 'partenaire',
-'partner-confirm': 'partenaire',
+  partnerPage: 'partenaire',
+  partner: 'partenaire',
+  'partner-confirm': 'partenaire',
   resources: 'resources',
   'resource-detail': 'resources',
   contact: 'contact',
   adhesion: 'home',
   'adhesion-form': 'home',
   'adhesion-confirm': 'home',
-  connexion:'connexion'
+  connexion: 'connexion'
 };
 
 function activeGroup(current: PageName): string {
@@ -120,9 +116,8 @@ function Dropdown({
     return (
       <button
         onClick={() => { navigate(group.page!); onClose(); }}
-        className={`flex items-center gap-1 px-3 py-2 rounded-lg text-sm font-bold min-h-11 transition-colors whitespace-nowrap cursor-pointer ${
-          isGroupActive ? NAV_ACTIVE : NAV_IDLE
-        }`}
+        className={`flex items-center gap-1 px-3 py-2 rounded-lg text-sm font-bold min-h-11 transition-colors whitespace-nowrap cursor-pointer ${isGroupActive ? NAV_ACTIVE : NAV_IDLE
+          }`}
         aria-current={isGroupActive ? 'page' : undefined}
       >
         {group.label}
@@ -141,9 +136,8 @@ function Dropdown({
         onClick={isOpen ? onClose : onOpen}
         aria-haspopup="true"
         aria-expanded={isOpen}
-        className={`flex items-center gap-1 px-3 py-2 rounded-lg text-sm font-bold min-h-11 transition-colors whitespace-nowrap ${
-          isGroupActive ? 'text-blue-600 bg-blue-50 font-semibold' : 'text-slate-700 hover:text-blue-600 hover:bg-slate-50'
-        }`}
+        className={`flex items-center gap-1 px-3 py-2 rounded-lg text-sm font-bold min-h-11 transition-colors whitespace-nowrap ${isGroupActive ? 'text-blue-600 bg-blue-50 font-semibold' : 'text-slate-700 hover:text-blue-600 hover:bg-slate-50'
+          }`}
       >
         {group.label}
         <svg
@@ -166,9 +160,8 @@ function Dropdown({
                 key={item.page}
                 onClick={() => { navigate(item.page); onClose(); }}
                 role="menuitem"
-                className={`w-full flex items-start gap-3 px-4 py-3 text-left transition-colors ${
-                  itemActive ? 'bg-blue-50' : 'hover:bg-slate-50'
-                }`}
+                className={`w-full flex items-start gap-3 px-4 py-3 text-left transition-colors ${itemActive ? 'bg-blue-50' : 'hover:bg-slate-50'
+                  }`}
               >
                 <span className="text-lg flex-shrink-0 mt-0.5" aria-hidden="true">{item.icon}</span>
                 <div>
@@ -179,7 +172,7 @@ function Dropdown({
             );
           })}
         </div>
-        
+
       )}
     </div>
   );
@@ -187,37 +180,16 @@ function Dropdown({
 
 // ─── OPH Dropdown ────────────────────────────────────────────────────────────
 
-function OphDropdown({ isOpen, onOpen, onClose }: { isOpen: boolean; onOpen: () => void; onClose: () => void }) {
+function OphDropdown() {
   const { navigate } = useNavigation();
+
   return (
-    <div className="relative" onMouseEnter={onOpen} onMouseLeave={onClose}>
-      <button
-        onClick={isOpen ? onClose : onOpen}
-        aria-haspopup="true"
-        aria-expanded={isOpen}
-        className="flex items-center gap-1.5 px-3 py-2 rounded-full text-sm font-bold min-h-11 bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors border border-slate-200 whitespace-nowrap cursor-pointer"
-      >
-        Espace membres
-        <svg className={`w-3 h-3 transition-transform ${isOpen ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M19 9l-7 7-7-7" />
-        </svg>
-      </button>
-      {isOpen && (
-        <div className="absolute top-full right-0 mt-1.5 w-52 bg-white rounded-xl shadow-xl border border-slate-100 py-1.5 z-50" role="menu">
-          {ophMenuItems.map(item => (
-            <button
-              key={item.label}
-              onClick={() => { navigate(item.page); onClose(); }}
-              role="menuitem"
-              className="w-full flex items-center gap-2.5 px-4 py-2.5 text-left text-sm text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
-            >
-              <span aria-hidden="true">{item.icon}</span>
-              {item.label}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
+    <button
+      onClick={() => navigate('connexion')}
+      className="px-3 py-2 text-sm font-bold min-h-11 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors whitespace-nowrap"
+    >
+      Se connecter
+    </button>
   );
 }
 
@@ -235,11 +207,11 @@ export default function Header({
 }: HeaderProps) {
   const { currentPage, navigate } = useNavigation();
   const [openGroup, setOpenGroup] = useState<string | null>(null);
-  const [ophOpen, setOphOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [mobileExpanded, setMobileExpanded] = useState<string | null>(null);
-
-  const close = useCallback(() => { setOpenGroup(null); setOphOpen(false); }, []);
+  const close = useCallback(() => {
+    setOpenGroup(null);
+  }, []);
 
   // Close on outside click
   useEffect(() => {
@@ -296,42 +268,41 @@ export default function Header({
             <div className="w-px h-4 bg-slate-700 mx-1.5" aria-hidden="true" />
 
             {/* Lecture (text-to-speech) */}
-          
-<button
-  type="button"
-  onClick={onToggleReading}
-  aria-pressed={readingEnabled}
-  aria-label={
-    readingEnabled
-      ? 'Désactiver la lecture au survol'
-      : 'Activer la lecture au survol'
-  }
-  title={
-    readingEnabled
-      ? 'Désactiver la lecture'
-      : 'Activer la lecture'
-  }
-  className={`px-2 py-0.5 rounded text-xs transition-colors flex items-center gap-1 ${
-    readingEnabled
-      ? 'bg-blue-600 text-white'
-      : 'hover:bg-slate-700 text-slate-300'
-  }`}
->
-  <svg
-    className="w-3 h-3"
-    fill="currentColor"
-    viewBox="0 0 20 20"
-    aria-hidden="true"
-  >
-    <path
-      fillRule="evenodd"
-      d="M9.383 3.076A1 1 0 0110 4v12a1 1 0 01-1.617.784L4.17 13H2a1 1 0 01-1-1V8a1 1 0 011-1h2.17l4.213-3.784a1 1 0 011 .076zM14.657 2.929a9.972 9.972 0 011.414 0A9.972 9.972 0 0119 10a9.972 9.972 0 01-2.929 7.071 1 1 0 01-1.414-1.414A7.971 7.971 0 0017 10c0-2.21-.894-4.208-2.343-5.657a1 1 0 010-1.414zm-2.829 2.828a5.983 5.983 0 011.415 0A5.983 5.983 0 0115 10a5.984 5.984 0 01-1.757 4.243 1 1 0 01-1.415-1.415A3.984 3.984 0 0013 10a3.983 3.983 0 00-1.172-2.828 1 1 0 010-1.415z"
-      clipRule="evenodd"
-    />
-  </svg>
 
-  {readingEnabled ? 'Lecture activée' : 'Lecture'}
-</button>
+            <button
+              type="button"
+              onClick={onToggleReading}
+              aria-pressed={readingEnabled}
+              aria-label={
+                readingEnabled
+                  ? 'Désactiver la lecture au survol'
+                  : 'Activer la lecture au survol'
+              }
+              title={
+                readingEnabled
+                  ? 'Désactiver la lecture'
+                  : 'Activer la lecture'
+              }
+              className={`px-2 py-0.5 rounded text-xs transition-colors flex items-center gap-1 ${readingEnabled
+                  ? 'bg-blue-600 text-white'
+                  : 'hover:bg-slate-700 text-slate-300'
+                }`}
+            >
+              <svg
+                className="w-3 h-3"
+                fill="currentColor"
+                viewBox="0 0 20 20"
+                aria-hidden="true"
+              >
+                <path
+                  fillRule="evenodd"
+                  d="M9.383 3.076A1 1 0 0110 4v12a1 1 0 01-1.617.784L4.17 13H2a1 1 0 01-1-1V8a1 1 0 011-1h2.17l4.213-3.784a1 1 0 011 .076zM14.657 2.929a9.972 9.972 0 011.414 0A9.972 9.972 0 0119 10a9.972 9.972 0 01-2.929 7.071 1 1 0 01-1.414-1.414A7.971 7.971 0 0017 10c0-2.21-.894-4.208-2.343-5.657a1 1 0 010-1.414zm-2.829 2.828a5.983 5.983 0 011.415 0A5.983 5.983 0 0115 10a5.984 5.984 0 01-1.757 4.243 1 1 0 01-1.415-1.415A3.984 3.984 0 0013 10a3.983 3.983 0 00-1.172-2.828 1 1 0 010-1.415z"
+                  clipRule="evenodd"
+                />
+              </svg>
+
+              {readingEnabled ? 'Lecture activée' : 'Lecture'}
+            </button>
 
 
             <div className="w-px h-4 bg-slate-700 mx-1.5" aria-hidden="true" />
@@ -389,11 +360,7 @@ export default function Header({
 
             {/* Action zone — desktop */}
             <div className="hidden lg:flex items-center gap-2 flex-shrink-0 ml-auto">
-              <OphDropdown
-                isOpen={ophOpen}
-                onOpen={() => setOphOpen(true)}
-                onClose={() => setOphOpen(false)}
-              />
+              <OphDropdown />
               <div className="w-4" aria-hidden="true" />
               <button
                 onClick={() => navigate('partner')}
@@ -453,9 +420,8 @@ export default function Header({
                   <button
                     key={group.id}
                     onClick={() => navigate(group.page!)}
-                    className={`w-full text-left px-4 py-2.5 rounded-xl text-sm font-medium transition-colors ${
-                      isActive ? 'text-blue-600 bg-blue-50 font-semibold' : 'text-slate-700 hover:bg-slate-50'
-                    }`}
+                    className={`w-full text-left px-4 py-2.5 rounded-xl text-sm font-medium transition-colors ${isActive ? 'text-blue-600 bg-blue-50 font-semibold' : 'text-slate-700 hover:bg-slate-50'
+                      }`}
                     aria-current={isActive ? 'page' : undefined}
                   >
                     {group.label}
@@ -469,9 +435,8 @@ export default function Header({
                   <button
                     onClick={() => setMobileExpanded(expanded ? null : group.id)}
                     aria-expanded={expanded}
-                    className={`w-full flex items-center justify-between px-4 py-2.5 rounded-xl text-sm font-medium transition-colors ${
-                      isActive ? 'text-blue-600 bg-blue-50 font-semibold' : 'text-slate-700 hover:bg-slate-50'
-                    }`}
+                    className={`w-full flex items-center justify-between px-4 py-2.5 rounded-xl text-sm font-medium transition-colors ${isActive ? 'text-blue-600 bg-blue-50 font-semibold' : 'text-slate-700 hover:bg-slate-50'
+                      }`}
                   >
                     {group.label}
                     <svg
@@ -487,9 +452,8 @@ export default function Header({
                         <button
                           key={item.page}
                           onClick={() => navigate(item.page)}
-                          className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-colors text-left ${
-                            currentPage === item.page ? 'text-blue-600 font-semibold bg-blue-50' : 'text-slate-600 hover:bg-slate-50'
-                          }`}
+                          className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-colors text-left ${currentPage === item.page ? 'text-blue-600 font-semibold bg-blue-50' : 'text-slate-600 hover:bg-slate-50'
+                            }`}
                         >
                           <span aria-hidden="true">{item.icon}</span>
                           {item.label}
@@ -503,17 +467,12 @@ export default function Header({
 
             {/* Mobile action buttons */}
             <div className="pt-4 border-t border-slate-100 space-y-2">
-              <div className="flex flex-col gap-1">
-                {ophMenuItems.map(item => (
-                  <button
-                    key={item.label}
-                    onClick={() => navigate(item.page)}
-                    className="w-full flex items-center gap-2.5 px-4 py-2.5 rounded-xl text-sm text-slate-600 hover:bg-slate-50 text-left"
-                  >
-                    <span aria-hidden="true">{item.icon}</span>{item.label}
-                  </button>
-                ))}
-              </div>
+              <button
+                onClick={() => navigate('connexion')}
+                className="w-full flex items-center gap-2.5 px-4 py-2.5 rounded-xl text-sm font-semibold text-blue-600 hover:bg-blue-50 text-left"
+              >
+                Se connecter
+              </button>
               <button onClick={() => navigate('partner')} className="w-full py-2.5 rounded-xl text-sm font-semibold border border-blue-600 text-blue-600 hover:bg-blue-50 transition-colors">Devenir partenaire</button>
               <button onClick={() => navigate('donate')} className="w-full py-2.5 rounded-xl text-sm font-semibold bg-blue-600 text-white hover:bg-blue-700 transition-colors">Faire un don</button>
               <button onClick={() => navigate('adhesion')} className="w-full py-2.5 rounded-xl text-sm font-semibold bg-slate-900 text-white hover:bg-slate-800 transition-colors">Adhérer à la CAPH-CI</button>

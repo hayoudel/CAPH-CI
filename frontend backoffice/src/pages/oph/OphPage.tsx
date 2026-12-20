@@ -1,23 +1,23 @@
 import { useState } from "react";
-import { CheckCircle2, Download, FileText, MapPin, Paperclip, XCircle } from "lucide-react";
+import { CheckCircle2, MapPin, Paperclip, XCircle } from "lucide-react";
 import { peutValider, peutVoir, STATUTS } from "@/constants";
 import { useAuth } from "@/context/AuthContext";
 import { useAction, useDonnee, useListe } from "@/hooks/useApi";
-import { useToast } from "@/context/ToastContext";
-import { apiError, downloadFile, fileUrl } from "@/lib/api";
+import { fileUrl } from "@/lib/api";
 import { useDebounce } from "@/hooks/useDebounce";
-import { formatDate, formatDateTime, formatFCFA, formatSize } from "@/lib/format";
+import { formatDate } from "@/lib/format";
 import { StatusBadge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, InfoRow } from "@/components/ui/Card";
 import { DataTable } from "@/components/ui/DataTable";
-import { Alert, EmptyState, OrgLogo } from "@/components/ui/Feedback";
+import { EmptyState, OrgLogo } from "@/components/ui/Feedback";
 import { SearchInput, Select } from "@/components/ui/Field";
 import { Drawer, useConfirm } from "@/components/ui/Modal";
 import { Pagination } from "@/components/ui/Pagination";
 import { Tabs } from "@/components/ui/Tabs";
 import { Barre, Erreur, Page } from "@/components/shared";
-import type { Actualite, Evenement, OphCarte, Opportunite, PieceJointe, Projet, Soumission } from "@/types";
+import type { Actualite, Evenement, OphCarte, Opportunite, Projet, Soumission } from "@/types";
+import { PiecesJointes } from "@/components/PiecesJointes";
 import { FicheOphContenu } from "./FicheOphDrawer";
 import { RapportsOph } from "./RapportsOph";
 import { VueDetail } from "./VueDetail";
@@ -131,14 +131,13 @@ function PanneauOph({ oph, onglets, onClose }: { oph: OphCarte; onglets: { id: E
     );
 }
 
-/** Propositions d'un module pour l'OPH : liste, puis détail avec validation ou refus sur place. */
+/** Propositions d'un module pour l'OPH : liste + détail en drawer superposé (le drawer OPH reste derrière, flouté). */
 function PropositionsOph({ oph, module }: { oph: OphCarte; module: ModuleS }) {
     const [statut, setStatut] = useState("");
     const [page, setPage] = useState(1);
     const [detail, setDetail] = useState<Soumission | null>(null);
     const { data, isLoading, error, refetch } = useListe<Soumission>(`/admin/oph/${oph.id}/submissions`, { module, statutValidation: statut, page, limit: 10 });
 
-    if (detail) return <DetailSoumission module={module} item={detail} onClose={() => setDetail(null)} />;
     return (
         <>
             <Barre>
@@ -162,6 +161,9 @@ function PropositionsOph({ oph, module }: { oph: OphCarte; module: ModuleS }) {
                 />
             )}
             <Pagination meta={data?.meta} onPage={setPage} />
+            <Drawer open={!!detail} onClose={() => setDetail(null)} width="max-w-3xl" title={detail?.titre ?? "Détail"} subtitle={detail ? `Soumission · ${MODULES.find((m) => m.id === module)?.label ?? ""}` : undefined}>
+                {detail && <DetailSoumission module={module} item={detail} onClose={() => setDetail(null)} />}
+            </Drawer>
         </>
     );
 }
@@ -196,53 +198,27 @@ function DetailSoumission({ module, item, onClose }: { module: ModuleS; item: So
     return (
         <>
             <VueDetail
-                onRetour={onClose}
                 titre={item.titre}
                 statut={<StatusBadge options={STATUTS.validation} value={item.statutValidation} />}
-                actions={
-                    enAttente && autorise ? (
-                        <>
-                            <Button variant="outline-danger" icon={<XCircle className="size-4" />} onClick={refuser}>Refuser</Button>
-                            <Button icon={<CheckCircle2 className="size-4" />} onClick={valider}>Valider</Button>
-                        </>
-                    ) : undefined
-                }
+                onRetour={onClose}
             >
-                <>
-                    {enAttente && !autorise && <Alert kind="info">Votre rôle permet de consulter cette soumission, pas de la valider.</Alert>}
-                    {item.statutValidation === "REFUSEE" && item.motifRefus && <Alert kind="error" title="Motif du refus">{item.motifRefus}</Alert>}
-                    <dl className="divide-y divide-line">
-                        <InfoRow label="Soumis par">{item.soumisPar ? `${item.soumisPar.prenoms} ${item.soumisPar.nom}` : "—"}</InfoRow>
-                        <InfoRow label="Reçu le">{formatDateTime((item as Actualite).createdAt)}</InfoRow>
-                        {module === "news" && <InfoRow label="Catégorie">{(item as Actualite).categorie?.libelle}</InfoRow>}
-                        {module === "projects" && (
-                            <>
-                                <InfoRow label="Domaine">{(item as Projet).domaine?.titre}</InfoRow>
-                                <InfoRow label="Zone">{[(item as Projet).zone, (item as Projet).region?.libelle].filter(Boolean).join(", ") || "—"}</InfoRow>
-                                <InfoRow label="Période">{`${formatDate((item as Projet).dateDebut)} → ${formatDate((item as Projet).dateFin)}`}</InfoRow>
-                                <InfoRow label="Budget">{formatFCFA((item as Projet).budget)}</InfoRow>
-                            </>
-                        )}
-                        {module === "opportunities" && (
-                            <>
-                                <InfoRow label="Type">{(item as Opportunite).type?.libelle}</InfoRow>
-                                <InfoRow label="Région">{(item as Opportunite).region?.libelle}</InfoRow>
-                                <InfoRow label="Date limite">{formatDate((item as Opportunite).dateLimite)}</InfoRow>
-                            </>
-                        )}
-                        {module === "events" && (
-                            <>
-                                <InfoRow label="Type">{(item as Evenement).type?.libelle}</InfoRow>
-                                <InfoRow label="Date">{formatDateTime((item as Evenement).dateDebut)}</InfoRow>
-                                <InfoRow label="Lieu">{(item as Evenement).lieu}</InfoRow>
-                            </>
-                        )}
-                    </dl>
-                    <Contenu module={module} item={item} />
-                    {pieces.length > 0 && (
-                        <Fichiers titre="Pièces jointes" fichiers={pieces} chemin={(f) => `/admin/submissions/${module}/${item.id}/files/${f.id}`} />
-                    )}
-                </>
+                <dl>
+                    <InfoRow label="Proposé par">{item.soumisPar ? `${item.soumisPar.prenoms} ${item.soumisPar.nom}` : "—"}</InfoRow>
+                    {item.motifRefus && <InfoRow label="Motif du refus"><span className="text-red-700">{item.motifRefus}</span></InfoRow>}
+                </dl>
+                <Contenu module={module} item={item} />
+                {pieces.length > 0 && (
+                    <section>
+                        <h3 className="mb-2 flex items-center gap-1.5 text-sm font-semibold"><Paperclip className="size-4" aria-hidden />Pièces jointes ({pieces.length})</h3>
+                        <PiecesJointes fichiers={pieces} chemin={(f) => `/admin/submissions/${module}/${item.id}/files/${f.id}`} />
+                    </section>
+                )}
+                {enAttente && autorise && (
+                    <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-4">
+                        <Button variant="secondary" icon={<XCircle className="size-4" />} onClick={refuser} disabled={action.isPending}>Refuser</Button>
+                        <Button icon={<CheckCircle2 className="size-4" />} onClick={valider} disabled={action.isPending}>Valider</Button>
+                    </div>
+                )}
             </VueDetail>
             {dialog}
         </>
@@ -271,30 +247,4 @@ function Contenu({ module, item }: { module: ModuleS; item: Soumission }) {
     const texte =
         module === "opportunities" ? (item as Opportunite).description : (item as Evenement).description;
     return texte ? <p className="whitespace-pre-line text-sm">{texte}</p> : null;
-}
-
-/** Fichiers d'une soumission : téléchargement authentifié (fichiers privés). */
-function Fichiers({ titre, fichiers, chemin }: { titre: string; fichiers: Pick<PieceJointe, "id" | "nomFichier" | "taille">[]; chemin: (f: Pick<PieceJointe, "id">) => string }) {
-    const toast = useToast();
-    return (
-        <div>
-            <h3 className="mb-2 flex items-center gap-1.5 text-sm font-semibold"><Paperclip className="size-4" aria-hidden />{titre}</h3>
-            <ul className="divide-y divide-line rounded-lg border border-line">
-                {fichiers.map((f) => (
-                    <li key={f.id} className="flex items-center gap-3 px-3 py-2 text-sm">
-                        <FileText className="size-4 shrink-0 text-brand-600" aria-hidden />
-                        <span className="min-w-0 flex-1 truncate">{f.nomFichier} <span className="text-xs text-muted">· {formatSize(f.taille)}</span></span>
-                        <Button
-                            variant="secondary"
-                            size="sm"
-                            icon={<Download className="size-4" />}
-                            onClick={() => downloadFile(chemin(f), undefined, f.nomFichier).catch((e) => toast.error("Téléchargement impossible", apiError(e).message))}
-                        >
-                            Télécharger
-                        </Button>
-                    </li>
-                ))}
-            </ul>
-        </div>
-    );
 }

@@ -1,6 +1,6 @@
 
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 
 import { api } from '../../api';
@@ -22,12 +22,45 @@ type TypeAdherent = 'PERSONNE_MORALE' | 'PERSONNE_PHYSIQUE';
 
 type Valeurs = Record<string, string>;
 
+const DRAFT_KEY = 'caphci-membership-draft';
+
+interface MembershipDraft {
+  type: TypeAdherent | '';
+  renouvellement: boolean | null;
+  valeurs: Valeurs;
+  currentStep: number;
+}
+
+function loadMembershipDraft(): MembershipDraft | null {
+  try {
+    const saved = localStorage.getItem(DRAFT_KEY);
+
+    if (!saved) return null;
+
+    const draft = JSON.parse(saved) as MembershipDraft;
+
+    if (
+      ![1, 2, 3].includes(draft.currentStep) ||
+      !['', 'PERSONNE_MORALE', 'PERSONNE_PHYSIQUE'].includes(draft.type) ||
+      ![null, true, false].includes(draft.renouvellement) ||
+      typeof draft.valeurs !== 'object' ||
+      draft.valeurs === null ||
+      Array.isArray(draft.valeurs)
+    ) {
+      return null;
+    }
+
+    return draft;
+  } catch {
+    return null;
+  }
+}
+
+
 interface PieceAdhesion {
   libelle: string;
   obligatoire: boolean;
 }
-
-type PiecesAdhesion = Record<TypeAdherent, PieceAdhesion[]>;
 
 interface Reference {
   id: number;
@@ -209,22 +242,41 @@ export function WizardPage() {
         auth: false,
       }),
     staleTime: 3_600_000,
-  });
-    const [type, setType] = useState<TypeAdherent | ''>('');
+  });  
+ 
+const [initialDraft, setInitialDraft] = useState<MembershipDraft | null>(
+  () => loadMembershipDraft()
+);
+
+const [type, setType] = useState<TypeAdherent | ''>(
+  initialDraft?.type ?? ''
+);
+
+const [renouvellement, setRenouvellement] = useState<boolean | null>(
+  initialDraft?.renouvellement ?? null
+);
+
+const [v, setV] = useState<Valeurs>(
+  initialDraft?.valeurs ?? {}
+);
+
+const [fichiers, setFichiers] = useState<Record<string, File | null>>({});
+const [autres, setAutres] = useState<File[]>([]);
+
+const [errors, setErrors] = useState<Record<string, string>>({});
+
+const [currentStep, setCurrentStep] = useState(
+  initialDraft?.currentStep ?? 1
+);
+
   const piecesType = type
   ? pieces.data?.[type as TypeAdherent] ?? []
   : [];
 
 
-const [renouvellement, setRenouvellement] = useState<boolean | null>(null);
-  const [v, setV] = useState<Valeurs>({});
-  const [fichiers, setFichiers] = useState<Record<string, File | null>>({});
-  const [autres, setAutres] = useState<File[]>([]);
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [currentStep, setCurrentStep] = useState(1);
 
 function nextStep() {
-  // Vérification de la première étape
+  // Validation de l'étape 1
   if (currentStep === 1) {
     const selectionErrors: Record<string, string> = {};
 
@@ -236,6 +288,11 @@ function nextStep() {
       selectionErrors.demande = 'Veuillez choisir le type de demande.';
     }
 
+    if (renouvellement === true && !v.numeroAdherent?.trim()) {
+      selectionErrors.numeroAdherent =
+        'Veuillez renseigner votre numéro d’adhérent pour continuer.';
+    }
+
     setErrors(selectionErrors);
 
     if (Object.keys(selectionErrors).length > 0) {
@@ -244,13 +301,16 @@ function nextStep() {
     }
   }
 
-  // Vérification des informations de la deuxième étape
-  if (currentStep === 2) {
-    if (!type || renouvellement === null) return;
+  // Validation de l'étape 2
+if (currentStep === 2) {
+  if (!type || renouvellement === null) {
+    setCurrentStep(1);
+    return;
+  }
 
-    const validation = valider(type, v, renouvellement);
+  const validation = valider(type, v, renouvellement);
 
-    setErrors(validation);
+  setErrors(validation);
 
     if (Object.keys(validation).length > 0) {
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -258,10 +318,34 @@ function nextStep() {
     }
   }
 
+  // Passer à l'étape suivante uniquement si tout est valide
   setCurrentStep((step) => Math.min(step + 1, 3));
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
+const deleteDraft = () => {
+  const confirmed = window.confirm(
+    'Voulez-vous vraiment supprimer votre brouillon ? Toutes les informations saisies seront perdues.'
+  );
 
+  if (!confirmed) return;
+
+  localStorage.removeItem(DRAFT_KEY);
+
+  // Masquer le message de restauration
+  setInitialDraft(null);
+
+  // Réinitialiser les informations du formulaire
+  setType('');
+  setRenouvellement(null);
+  setV({});
+  setFichiers({});
+  setAutres([]);
+  setErrors({});
+  setCurrentStep(1);
+
+  // Réinitialiser l'état de la mutation
+  deposer.reset();
+};
 function previousStep() {
   setCurrentStep((step) => Math.max(step - 1, 1));
   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -304,6 +388,7 @@ function previousStep() {
       if (!type || renouvellement === null) {
   throw new Error('Veuillez compléter les choix de la première étape.');
 }
+
 
 const typeAdherent: TypeAdherent = type;
 const estRenouvellement: boolean = renouvellement;
@@ -398,7 +483,42 @@ const estRenouvellement: boolean = renouvellement;
 
       window.scrollTo({ top: 0 });
     },
+
+    onSuccess: () => {
+  localStorage.removeItem(DRAFT_KEY);
+},
   });
+
+useEffect(() => {
+  // Après une soumission réussie, supprimer le brouillon.
+  if (deposer.isSuccess) {
+    localStorage.removeItem(DRAFT_KEY);
+    return;
+  }
+
+  // Ne pas enregistrer un brouillon complètement vide.
+  const hasStarted =
+    type !== '' ||
+    renouvellement !== null ||
+    Object.keys(v).length > 0 ||
+    currentStep > 1;
+
+  if (!hasStarted) return;
+
+  const draft: MembershipDraft = {
+    type,
+    renouvellement,
+    valeurs: v,
+    currentStep,
+  };
+
+  try {
+    localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+  } catch (error) {
+    console.error('Impossible de sauvegarder le brouillon :', error);
+  }
+}, [type, renouvellement, v, currentStep, deposer.isSuccess]);
+
 
 function submit(event: FormEvent<HTMLFormElement>) {
   event.preventDefault();
@@ -564,6 +684,8 @@ function submit(event: FormEvent<HTMLFormElement>) {
     );
   }
 
+
+
   const optionsDelegations = (delegations.data ?? []).map(
     (delegation) => ({
       value: String(delegation.id),
@@ -608,20 +730,7 @@ function submit(event: FormEvent<HTMLFormElement>) {
         </p>
       </div>
 
-      {Object.keys(errors).length > 0 && (
-        <div id="form-errors" tabIndex={-1}>
-          <Alert
-            kind="error"
-            title="Le formulaire contient des erreurs"
-          >
-            <ul>
-              {Object.values(errors).map((message) => (
-                <li key={message}>{message}</li>
-              ))}
-            </ul>
-          </Alert>
-        </div>
-      )}
+   
 <div className="mb-7 rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:p-5">
   <div className="grid grid-cols-3 gap-3">
     {[
@@ -670,6 +779,32 @@ function submit(event: FormEvent<HTMLFormElement>) {
     })}
   </div>
 </div>
+{initialDraft && (
+  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3">
+    <div className="flex items-start gap-3">
+      <span className="text-emerald-700 text-lg">✓</span>
+
+      <div>
+        <p className="text-sm font-semibold text-emerald-900">
+          Votre brouillon a été restauré.
+        </p>
+
+        <p className="mt-1 text-xs text-emerald-800">
+          Vous pouvez continuer votre demande là où vous vous étiez arrêté.
+          Les pièces justificatives devront être ajoutées à nouveau.
+        </p>
+      </div>
+    </div>
+
+    <button
+      type="button"
+      onClick={deleteDraft}
+      className="shrink-0 rounded-lg border border-red-300 px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50 transition-colors"
+    >
+      Supprimer mon brouillon
+    </button>
+  </div>
+)}
       {deposer.isError && !Object.keys(errors).length && (
         <Alert kind="error" title="Dépôt impossible">
           {deposer.error.message}
@@ -774,7 +909,7 @@ function submit(event: FormEvent<HTMLFormElement>) {
         required: true,
       })}
 
-      <p className="mt-1 text-xs leading-relaxed text-gray-500">
+      <p className="mt-1 text-xs leading-relaxed text-gray-500 " >
         Saisissez le numéro figurant sur votre carte ou votre attestation d’adhésion.
       </p>
     </div>
@@ -872,90 +1007,19 @@ function submit(event: FormEvent<HTMLFormElement>) {
 
 </div>
           </section>
-
-          {/* 02 - REPRÉSENTANT LÉGAL */}
-          <section
-            className="space-y-6 rounded-2xl border border-gray-200 bg-white p-6 sm:p-8"
-            aria-labelledby="representant"
-          >
-            <div className="flex items-center gap-3">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-orange-600 text-base font-bold text-white">
-                02
-              </span>
-
-              <div>
-                <h2 id="representant" className="text-lg font-bold text-gray-900">
-                  Représentant légal
-                </h2>
-                <p className="text-sm text-gray-500">
-                  Personne habilitée à représenter l’organisation.
-                </p>
-              </div>
-            </div>
-
-           <div className="grid grid-cols-1 gap-5">
-              {t('representantNom', 'Nom et prénoms', { required: true })}
-
-              {t('representantFonction', 'Fonction')}
-
-              {t('representantTelephone', 'Téléphone', { type: 'tel' })}
-
-              {t('representantEmail', 'E-mail', {
-                required: true,
-                type: 'email',
-                hint: 'Son compte de l’espace membres sera créé avec cette adresse.',
-              })}
-            </div>
-          </section>
-
-          {/* 03 - SECRÉTAIRE ET TRÉSORIER */}
-         <section
-  className="space-y-6 rounded-2xl border border-gray-200 bg-white p-6 sm:p-8"
-  aria-labelledby="secretaire"
->
-  <div className="flex items-center gap-3">
-    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-700 text-base font-bold text-white">
-      03
-    </span>
-
-    <div>
-      <h2 id="secretaire" className="text-lg font-bold text-gray-900">
-        Secrétaire général et trésorier
-      </h2>
-      <p className="text-sm text-gray-500">
-        Facultatif
-      </p>
-    </div>
-  </div>
-
-  <div className="grid grid-cols-1 gap-5">
-    {t('secretaireNom', 'Secrétaire général : nom')}
-
-    {t('secretaireEmail', 'Secrétaire général : e-mail', {
-      type: 'email',
-    })}
-
-    {t('tresorierNom', 'Trésorier : nom')}
-
-    {t('tresorierEmail', 'Trésorier : e-mail', {
-      type: 'email',
-    })}
-  </div>
-</section>
-
-          {/* 04 - CONTACT ET DÉLÉGATION */}
+   {/* 02 - CONTACT ET DÉLÉGATION */}
         <section
   className="space-y-6 rounded-2xl border border-emerald-100 bg-emerald-50/60 p-6 sm:p-8"
   aria-labelledby="ctc"
 >
   <div className="flex items-center gap-3">
     <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-yellow-400 text-base font-bold text-gray-900">
-      04
+      02
     </span>
 
     <div>
       <h2 id="ctc" className="text-lg font-bold text-gray-900">
-        Contact et délégation
+        Contact de la  Délégation
       </h2>
       <p className="text-sm text-gray-500">
         Coordonnées de suivi et rattachement territorial.
@@ -1012,6 +1076,77 @@ function submit(event: FormEvent<HTMLFormElement>) {
 
   </div>
 </section>
+          {/* 03 - REPRÉSENTANT LÉGAL */}
+          <section
+            className="space-y-6 rounded-2xl border border-gray-200 bg-white p-6 sm:p-8"
+            aria-labelledby="representant"
+          >
+            <div className="flex items-center gap-3">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-orange-600 text-base font-bold text-white">
+                03
+              </span>
+
+              <div>
+                <h2 id="representant" className="text-lg font-bold text-gray-900">
+                  Représentant légal
+                </h2>
+                <p className="text-sm text-gray-500">
+                  Personne habilitée à représenter l’organisation.
+                </p>
+              </div>
+            </div>
+
+           <div className="grid grid-cols-1 gap-5">
+              {t('representantNom', 'Nom et prénoms', { required: true })}
+
+              {t('representantFonction', 'Fonction')}
+
+              {t('representantTelephone', 'Téléphone', { type: 'tel' })}
+
+              {t('representantEmail', 'E-mail', {
+                required: true,
+                type: 'email',
+                hint: 'Son compte de l’espace membres sera créé avec cette adresse.',
+              })}
+            </div>
+          </section>
+
+          {/* 04 - SECRÉTAIRE ET TRÉSORIER */}
+         <section
+  className="space-y-6 rounded-2xl border border-gray-200 bg-white p-6 sm:p-8"
+  aria-labelledby="secretaire"
+>
+  <div className="flex items-center gap-3">
+    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-700 text-base font-bold text-white">
+      04
+    </span>
+
+    <div>
+      <h2 id="secretaire" className="text-lg font-bold text-gray-900">
+        Secrétaire général et trésorier
+      </h2>
+      <p className="text-sm text-gray-500">
+        Facultatif
+      </p>
+    </div>
+  </div>
+
+  <div className="grid grid-cols-1 gap-5">
+    {t('secretaireNom', 'Secrétaire général : nom')}
+
+    {t('secretaireEmail', 'Secrétaire général : e-mail', {
+      type: 'email',
+    })}
+
+    {t('tresorierNom', 'Trésorier : nom')}
+
+    {t('tresorierEmail', 'Trésorier : e-mail', {
+      type: 'email',
+    })}
+  </div>
+</section>
+
+        
         </div>
 
       ) : (
@@ -1109,7 +1244,7 @@ function submit(event: FormEvent<HTMLFormElement>) {
 
               <div>
                 <h2 id="ctc" className="text-lg font-bold text-gray-900">
-                  Contact et délégation
+                  Contact De la Délégation
                 </h2>
                 <p className="text-sm text-gray-500">
                   Coordonnées de suivi et rattachement territorial.
@@ -1356,25 +1491,34 @@ function submit(event: FormEvent<HTMLFormElement>) {
       </div>
 
       {/* Actions */}
-      <div className="flex flex-col-reverse gap-3 border-t border-gray-200 pt-6 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-col gap-3 sm:flex-row">
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={previousStep}
-          >
-            Précédent
-          </Button>
+      <div className="flex flex-col-reverse gap-4 border-t border-gray-200 pt-6 sm:flex-row sm:items-center sm:justify-between">
+  <div className="flex flex-col gap-3 sm:flex-row">
+    <Button
+      type="button"
+      variant="secondary"
+      onClick={previousStep}
+      className="min-h-11 rounded-lg border border-gray-300 bg-white px-6 py-3 font-semibold text-gray-700 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-emerald-700 hover:bg-emerald-50 hover:text-emerald-800"
+    >
+      ← Précédent
+    </Button>
 
-          <LinkButton to="/adhesion" variant="secondary">
-            Annuler
-          </LinkButton>
-        </div>
+    <LinkButton
+      to="/adhesion"
+      variant="secondary"
+      className="min-h-11 rounded-lg border border-gray-200 bg-gray-50 px-6 py-3 text-center font-medium text-gray-500 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+    >
+      Annuler
+    </LinkButton>
+  </div>
 
-        <Button type="submit" loading={deposer.isPending}>
-          {deposer.isPending ? 'Envoi en cours…' : 'Déposer ma demande'}
-        </Button>
-      </div>
+  <Button
+    type="submit"
+    loading={deposer.isPending}
+    className="min-h-12 rounded-lg bg-orange-600 px-7 py-3 font-semibold text-white shadow-md transition-all duration-200 hover:-translate-y-0.5 hover:bg-orange-700 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-2"
+  >
+    {deposer.isPending ? 'Envoi en cours…' : 'Déposer ma demande →'}
+  </Button>
+</div>
     </div>
   </section>
 )}

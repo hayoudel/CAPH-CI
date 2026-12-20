@@ -5,6 +5,7 @@
  * Source unique de vérité pour les routes de l'application.
  */
 
+
 export type PageName =
   | 'home' | 'about' | 'mission' | 'gouvernance'
   | 'actions' | 'action-detail'
@@ -20,15 +21,14 @@ export type PageName =
   | 'cabinet' | 'devis'
   | 'partner' | 'partner-confirm' | 'partnerPage'
   | 'donate' | 'donate-confirm'
-  | 'adhesion'
-| 'adhesion-form'
-| 'adhesion-confirm'
-| 'adhesion-resume'
-| 'adhesion-track'
+  | 'adhesion' | 'adhesion-form'
+  | 'adhesion-confirm' | 'adhesion-resume'
+  | 'adhesion-track'
   | 'contact'
   | 'legal' | 'privacy' | 'accessibility'
   | 'search' | 'not-found'
   | 'connexion';
+
 
 /** Pattern React Router de chaque page. */
 export const pagePatterns: Record<Exclude<PageName, 'search' | 'not-found'>, string> = {
@@ -57,7 +57,7 @@ export const pagePatterns: Record<Exclude<PageName, 'search' | 'not-found'>, str
   opportunities: '/opportunites',
   'opportunity-detail': '/opportunites/:opportunityId',
 
-  oph: '/annuaire-oph',
+  oph: '/oph',
   'oph-detail': '/annuaire-oph/:organizationId',
 
   resources: '/ressources',

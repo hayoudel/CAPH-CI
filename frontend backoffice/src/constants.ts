@@ -8,6 +8,7 @@ const opts = (map: Record<string, [string, Tone?]>): Option[] => Object.entries(
 export const STATUTS = {
     publication: opts({ BROUILLON: ["Brouillon", "neutral"], PLANIFIEE: ["Programmée", "sky"], PUBLIEE: ["Publiée", "green"], ARCHIVEE: ["Archivée", "violet"] }),
     validation: opts({ EN_ATTENTE: ["En attente", "amber"], VALIDEE: ["Validée", "green"], REFUSEE: ["Refusée", "red"] }),
+    devis: opts({ NOUVELLE: ["Nouvelle", "sky"], EN_ETUDE: ["En étude", "amber"], DEVIS_ENVOYE: ["Devis envoyé", "violet"], ACCEPTE: ["Accepté", "green"], REFUSE: ["Refusé", "red"] }),
     projet: opts({ EN_PREPARATION: ["En préparation", "sky"], EN_COURS: ["En cours", "blue"], TERMINE: ["Terminé", "green"], SUSPENDU: ["Suspendu", "amber"] }),
     delegation: opts({ ACTIVE: ["Active", "green"], EN_CREATION: ["En création", "sky"], INACTIVE: ["Inactive", "neutral"] }),
     adherent: opts({ ACTIF: ["Active", "green"], SUSPENDU: ["Suspendue", "amber"], RADIE: ["Radiée", "red"] }),
@@ -39,7 +40,7 @@ export const toneOf = (list: Option[], value?: string | null): Tone => list.find
 
 export type Module =
     | "tableau" | "oph" | "actualites" | "projets" | "opportunites" | "agenda" | "delegations" | "annuaire" | "partenaires"
-    | "documents" | "mediatheque" | "indicateurs" | "adhesions" | "partenariats" | "inscriptions" | "communications" | "rapports"
+    | "documents" | "mediatheque" | "indicateurs" | "domaines" | "cabinet" | "adhesions" | "partenariats" | "inscriptions" | "communications" | "rapports"
     | "utilisateurs" | "journal" | "parametres";
 
 export type ModuleSoumission = "news" | "projects" | "opportunities" | "events" | "documents";

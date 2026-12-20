@@ -5,16 +5,17 @@ import { useAuth } from "@/context/AuthContext";
 import { Avatar } from "@/components/ui/Feedback";
 import { Menu } from "@/components/ui/Menu";
 import { Notifications } from "./Notifications";
+import type { NotificationsState } from "./AdminLayout";
 
 type Props = {
     boutonRef: RefObject<HTMLButtonElement | null>;
-    /** Bouton menu affiché sur mobile seulement : sur ordinateur, la barre latérale est toujours visible */
     boutonMenu: boolean;
     menuOuvert: boolean;
     onOuvrirMenu: () => void;
+    notifications: NotificationsState;
 };
 
-export function Topbar({ boutonRef, boutonMenu, menuOuvert, onOuvrirMenu }: Props) {
+export function Topbar({ boutonRef, boutonMenu, menuOuvert, onOuvrirMenu, notifications }: Props) {
     const { user, logout } = useAuth();
     const navigate = useNavigate();
     if (!user) return null;
@@ -22,20 +23,12 @@ export function Topbar({ boutonRef, boutonMenu, menuOuvert, onOuvrirMenu }: Prop
     return (
         <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-line bg-white/95 px-4 backdrop-blur sm:px-6 lg:px-8">
             {boutonMenu && (
-                <button
-                    ref={boutonRef}
-                    type="button"
-                    onClick={onOuvrirMenu}
-                    aria-controls="barre-laterale"
-                    aria-expanded={menuOuvert}
-                    aria-label="Ouvrir le menu"
-                    className="flex size-11 items-center justify-center rounded-lg text-muted hover:bg-slate-100 hover:text-ink"
-                >
+                <button ref={boutonRef} type="button" onClick={onOuvrirMenu} aria-controls="barre-laterale" aria-expanded={menuOuvert} aria-label="Ouvrir le menu" className="flex size-11 items-center justify-center rounded-lg text-muted hover:bg-slate-100 hover:text-ink">
                     <MenuIcon className="size-5" />
                 </button>
             )}
             <div className="ml-auto flex items-center gap-2">
-                <Notifications />
+                <Notifications state={notifications} />
                 <Menu
                     label="Mon compte"
                     trigger={

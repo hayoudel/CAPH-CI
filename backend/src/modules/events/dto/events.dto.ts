@@ -19,6 +19,7 @@ export class EvenementDto extends OrganisationDto {
     @IsOptional() @IsBoolean() journeeEntiere?: boolean;
     @IsOptional() @IsString() @MaxLength(200) lieu?: string;
     @IsOptional() @IsString() description?: string;
+    @IsOptional() @Transform(vide) @IsString() @MaxLength(500) imageUrl?: string | null;
     @IsOptional() @Transform(vide) @Type(() => Number) @IsInt() delegationId?: number | null;
     @IsOptional() @IsBoolean() inscriptionOuverte?: boolean;
     @IsOptional() @Transform(vide) @Type(() => Number) @IsInt() @Min(1) placesMax?: number | null;

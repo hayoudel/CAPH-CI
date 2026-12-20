@@ -32,6 +32,8 @@ export class PublicPartnershipsService {
         const details: [string, string][] = [
             ["Référence", ref],
             ["Organisation", d.organisation],
+            ["Type d'organisation", d.typeOrganisation],
+            ["Site internet", d.siteWeb ?? "—"],
             ["Domaine", d.domainePartenariat],
             ["Type de collaboration", d.typeCollaboration],
         ];

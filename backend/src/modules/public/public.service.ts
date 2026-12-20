@@ -142,6 +142,7 @@ export class PublicService {
             select: {
                 ...PUB.domaine.select,
                 resume: true,
+                contenu: true,
                 _count: { select: { projets: { where: this.projetPublie } } },
             },
             orderBy: { ordre: "asc" },
@@ -461,18 +462,23 @@ export class PublicService {
     // ─── Agenda ───
 
     evenements(q: PublicEventsQueryDto) {
+        const toutes = q.periode === "toutes";
         const du = q.du ? new Date(q.du) : new Date(new Date().setHours(0, 0, 0, 0));
         const au = q.au ? new Date(q.au) : new Date(du.getTime() + 90 * 86_400_000);
         return this.prisma.evenement.findMany({
             where: {
                 ...this.evenementPublie,
                 typeId: q.typeId,
-                dateDebut: { lt: au },
-                OR: [{ dateFin: { gte: du } }, { dateFin: null, dateDebut: { gte: du } }],
+                ...(toutes
+                    ? {}
+                    : {
+                          dateDebut: { lt: au },
+                          OR: [{ dateFin: { gte: du } }, { dateFin: null, dateDebut: { gte: du } }],
+                      }),
             },
             select: PUB.evenement,
             orderBy: { dateDebut: "asc" },
-            take: 300,
+            ...(toutes ? {} : { take: 300 }),
         });
     }
 
@@ -515,6 +521,7 @@ export class PublicService {
                 logoUrl: true,
                 siteWeb: true,
                 pays: true,
+                description: true,
                 type: PUB.option,
             },
             orderBy: [{ ordre: "asc" }, { nom: "asc" }],
@@ -575,7 +582,30 @@ export class PublicService {
         ]);
         return resultat(items, total, page, limit);
     }
+async previsualiserDocument(id: number, res: Response) {
+    const doc = await this.prisma.document.findFirst({
+        where: {
+            id,
+            visibilite: "PUBLIC",
+            statut: "PUBLIEE",
+            statutValidation: "VALIDEE",
+        },
+    });
 
+    if (!doc) {
+        throw new NotFoundException("Document introuvable.");
+    }
+
+    const chemin = this.uploads.chemin(doc.fichierUrl);
+
+    res.setHeader("Content-Type", doc.mimeType);
+    res.setHeader(
+        "Content-Disposition",
+        `inline; filename*=UTF-8''${encodeURIComponent(doc.nomFichier)}`,
+    );
+
+    return res.sendFile(chemin);
+}
     async telechargerDocument(id: number, res: Response) {
         const doc = await this.prisma.document.findFirst({
             where: { id, visibilite: "PUBLIC", statut: "PUBLIEE", statutValidation: "VALIDEE" },
@@ -645,7 +675,7 @@ export class PublicService {
     // ─── Cabinet de Conseil ───
 
     async cabinet() {
-        const [expertises, formations, catalogue] = await Promise.all([
+        const [expertises, formations, catalogues, infos] = await Promise.all([
             this.prisma.cabinetExpertise.findMany({
                 where: { actif: true },
                 select: {
@@ -675,7 +705,7 @@ export class PublicService {
                 },
                 orderBy: { dateSession: { sort: "asc", nulls: "last" } },
             }),
-            this.prisma.document.findFirst({
+            this.prisma.document.findMany({
                 where: {
                     visibilite: "PUBLIC",
                     statut: "PUBLIEE",
@@ -684,7 +714,9 @@ export class PublicService {
                 select: PUB.document,
                 orderBy: { updatedAt: "desc" },
             }),
+            this.prisma.parametre.findUnique({ where: { cle: "cabinet" } }),
         ]);
-        return { expertises, formations, catalogue };
+        // « catalogue » (le plus récent) est conservé pour les clients existants
+        return { infos: infos?.valeur ?? {}, expertises, formations, catalogue: catalogues[0] ?? null, catalogues };
     }
 }

@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { api, ApiError } from '../../api/client';
 import type { DelegationPublique, TypeAdherent } from '../../api/types';
@@ -8,6 +8,7 @@ import { useOptions } from '../../lib/useReferences';
 import { Alert } from '../../ui/Alert';
 import { ACCEPT, checkFile } from '../../ui/Attachments';
 import { Button, LinkButton } from '../../ui/Button';
+import { ActionsEtape, Progression, ResumeErreurs, sansVides, TitreEtape } from '../../ui/Etapes';
 import { RadioGroup, SelectField, TextAreaField, TextField } from '../../ui/Field';
 import { Spinner } from '../../ui/Spinner';
 import { usePiecesAdhesion } from './AdhesionInfoPage';
@@ -49,6 +50,21 @@ function valider(type: TypeAdherent, v: Valeurs, renouvellement: boolean): Recor
   return e;
 }
 
+/** Champs de l'étape 1 ; tous les autres (contact, délégation, pièces) relèvent de l'étape 2. */
+const ETAPE1 = new Set(['numeroAdherent', 'denomination', 'siege', 'numeroRecepisse', 'domaineZoneIntervention', ...CHAMPS.PERSONNE_PHYSIQUE, 'typeHandicapId']);
+const etapeDe = (k: string) => (ETAPE1.has(k) ? 0 : 1);
+
+const LIBELLES: Record<string, string> = {
+  numeroAdherent: 'Numéro d’adhérent', denomination: 'Nom officiel (dénomination)', siege: 'Siège (adresse)', numeroRecepisse: 'N° de récépissé de déclaration',
+  domaineZoneIntervention: 'Domaine et zone d’intervention', nom: 'Nom', prenoms: 'Prénoms', dateNaissance: 'Date de naissance', lieuNaissance: 'Lieu de naissance',
+  ville: 'Ville', commune: 'Commune', quartier: 'Quartier', profession: 'Profession', categoriePersonne: 'Votre situation', typeHandicapId: 'Type de handicap',
+  besoinsAmenagement: 'Besoins d’aménagement', tuteurNom: 'Tuteur ou représentant', tuteurContact: 'Contact du tuteur',
+  representantNom: 'Représentant légal : prénoms et nom', representantFonction: 'Représentant légal : fonction', representantTelephone: 'Représentant légal : téléphone',
+  representantEmail: 'Représentant légal : e-mail', secretaireNom: 'Secrétaire général : nom', secretaireEmail: 'Secrétaire général : e-mail',
+  tresorierNom: 'Trésorier : nom', tresorierEmail: 'Trésorier : e-mail', telephone: 'Téléphone', email: 'E-mail', delegationSolliciteeId: 'Délégation sollicitée',
+  delegationDerogatoireId: 'Autre délégation souhaitée', motifDerogation: 'Motif de la dérogation', pieces: 'Pièces justificatives',
+};
+
 export function WizardPage() {
   usePageTitle('Demande d’adhésion');
   const pieces = usePiecesAdhesion();
@@ -60,10 +76,44 @@ export function WizardPage() {
   const [fichiers, setFichiers] = useState<Record<string, File | null>>({});
   const [autres, setAutres] = useState<File[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const set = (k: string, val: string) => setV((p) => ({ ...p, [k]: val }));
-  const t = (k: string, label: string, opts: { required?: boolean; type?: string; hint?: string } = {}) => (
-    <TextField label={label} required={opts.required} type={opts.type} hint={opts.hint} value={v[k] ?? ''} error={errors[k]} onChange={(e) => set(k, e.target.value)} />
+  const [resume, setResume] = useState<Record<string, string>>({});
+  const [etape, setEtape] = useState(0);
+  const titre = useRef<HTMLHeadingElement>(null);
+  const resumeRef = useRef<HTMLDivElement>(null);
+  const premierRendu = useRef(true);
+  const [focusResume, setFocusResume] = useState(0);
+  /** Verrou synchrone : un double clic ne doit jamais créer deux dossiers. */
+  const envoi = useRef(false);
+
+  useEffect(() => { if (premierRendu.current) { premierRendu.current = false; return; } titre.current?.focus(); }, [etape]);
+  useEffect(() => { if (focusResume) resumeRef.current?.focus(); }, [focusResume]);
+
+  const set = (k: string, val: string) => {
+    setV((p) => ({ ...p, [k]: val }));
+    // Une erreur affichée disparaît dès que la valeur devient correcte.
+    if (errors[k] && !valider(type, { ...v, [k]: val }, renouvellement)[k]) setErrors((e) => sansVides({ ...e, [k]: undefined }));
+  };
+  /** Validation à la sortie du champ, seulement s'il a été rempli ou s'il est déjà en erreur. */
+  const sortie = (k: string) => {
+    if (!v[k]?.trim() && !errors[k]) return;
+    const msg = valider(type, v, renouvellement)[k];
+    setErrors((e) => sansVides({ ...e, [k]: msg }));
+  };
+  const t = (k: string, label: string, opts: { required?: boolean; type?: string; hint?: string; autoComplete?: string; inputMode?: 'tel' | 'email' } = {}) => (
+    <TextField name={k} label={label} required={opts.required} optional={!opts.required} type={opts.type} hint={opts.hint} autoComplete={opts.autoComplete} inputMode={opts.inputMode}
+      value={v[k] ?? ''} error={errors[k]} onChange={(e) => set(k, e.target.value)} onBlur={() => sortie(k)} />
   );
+
+  function erreursEtape(n: number) {
+    const tout = valider(type, v, renouvellement);
+    if (n === 1) {
+      const requises = (pieces.data?.[type] ?? []).filter((p) => p.obligatoire && !fichiers[p.libelle]);
+      if (requises.length) tout.pieces = `Joignez : ${requises.map((p) => p.libelle).join(', ')}.`;
+      for (const f of [...Object.values(fichiers), ...autres]) if (f) { const p = checkFile(f); if (p) tout.pieces = `${f.name} : ${p}`; }
+      if (Object.values(fichiers).filter(Boolean).length + autres.length > 10) tout.pieces = '10 fichiers au maximum.';
+    }
+    return Object.fromEntries(Object.entries(tout).filter(([k]) => etapeDe(k) === n));
+  }
 
   const deposer = useMutation({
     mutationFn: async () => {
@@ -83,23 +133,36 @@ export function WizardPage() {
       for (const [, f] of liste) body.append('pieces', f);
       return api<{ numeroDossier: string; statutLibelle: string }>('/public/membership-requests', { method: 'POST', auth: false, body });
     },
+    onSettled: () => { envoi.current = false; },
     onError: (e) => {
-      if (e instanceof ApiError && e.fieldErrors.length) setErrors(Object.fromEntries(e.fieldErrors.map((f) => [f.field, f.message])));
-      window.scrollTo({ top: 0 });
+      // Erreurs renvoyées par le service : retour à la première étape concernée, réponses conservées.
+      if (e instanceof ApiError && e.fieldErrors.length) {
+        const err = Object.fromEntries(e.fieldErrors.map((f) => [f.field, f.message]));
+        setErrors(err); setResume(err);
+        setEtape(Math.min(...Object.keys(err).map(etapeDe)));
+        setFocusResume((n) => n + 1);
+      } else window.scrollTo({ top: 0 });
     },
   });
 
-  function submit(e: FormEvent) {
+  function continuer(e: FormEvent) {
     e.preventDefault();
-    const next = valider(type, v, renouvellement);
-    const requises = (pieces.data?.[type] ?? []).filter((p) => p.obligatoire && !fichiers[p.libelle]);
-    if (requises.length) next.pieces = `Joignez : ${requises.map((p) => p.libelle).join(', ')}.`;
-    for (const f of [...Object.values(fichiers), ...autres]) if (f) { const p = checkFile(f); if (p) next.pieces = `${f.name} : ${p}`; }
-    if (Object.values(fichiers).filter(Boolean).length + autres.length > 10) next.pieces = '10 fichiers au maximum.';
-    setErrors(next);
-    if (Object.keys(next).length) { setTimeout(() => document.getElementById('form-errors')?.focus(), 0); return; }
+    if (etape < 2) {
+      const err = erreursEtape(etape);
+      setErrors((x) => ({ ...sansVides(Object.fromEntries(Object.entries(x).filter(([k]) => etapeDe(k) !== etape))), ...err }));
+      setResume(err);
+      if (Object.keys(err).length) { setFocusResume((n) => n + 1); return; }
+      setEtape(etape + 1);
+      return;
+    }
+    // Vérification : contrôle global avant l'envoi (une seule soumission à la fois).
+    const err = { ...erreursEtape(0), ...erreursEtape(1) };
+    if (Object.keys(err).length) { setErrors(err); setResume(err); setEtape(Math.min(...Object.keys(err).map(etapeDe))); setFocusResume((n) => n + 1); return; }
+    if (envoi.current) return;
+    envoi.current = true;
     deposer.mutate();
   }
+  const aller = (n: number) => { setResume({}); setEtape(n); };
 
   if (deposer.isSuccess) {
     return (
@@ -114,6 +177,19 @@ export function WizardPage() {
   }
   if (pieces.isLoading) return <div className="container"><Spinner /></div>;
   const optionsDelegations = (delegations.data ?? []).map((d) => ({ value: String(d.id), label: d.nom }));
+  const morale = type === 'PERSONNE_MORALE';
+  const ETAPES = [morale ? 'Organisation' : 'Identité', 'Contact et pièces', 'Vérification'];
+  const nomDelegation = (id?: string) => optionsDelegations.find((o) => o.value === id)?.label;
+  const recap = (n: number, titreSection: string, lignes: [string, string | undefined][]) => (
+    <section className="recap__section" aria-labelledby={`recap-${n}-${titreSection}`}>
+      <div className="recap__head">
+        <h3 id={`recap-${n}-${titreSection}`}>{titreSection}</h3>
+        <Button variant="secondary" className="btn--sm" onClick={() => aller(n)}>Modifier<span className="sr-only"> : {titreSection}</span></Button>
+      </div>
+      <dl className="dl recap">{lignes.filter(([, x]) => x?.trim()).map(([l, x]) => <div key={l} style={{ display: 'contents' }}><dt>{l}</dt><dd>{x}</dd></div>)}</dl>
+    </section>
+  );
+  const ligne = (k: string): [string, string | undefined] => [LIBELLES[k], v[k]];
 
   return (
     <div className="container container--narrow stack">
@@ -121,100 +197,130 @@ export function WizardPage() {
         <h1>Demande d’adhésion</h1>
         <p>Les champs marqués d’un astérisque sont obligatoires. <Link to="/adhesion">Voir les conditions et les pièces à fournir</Link>.</p>
       </div>
-      {Object.keys(errors).length > 0 && (
-        <div id="form-errors" tabIndex={-1}><Alert kind="error" title="Le formulaire contient des erreurs"><ul>{Object.values(errors).map((m) => <li key={m}>{m}</li>)}</ul></Alert></div>
+      <Progression etapes={ETAPES} courante={etape} onAller={aller} />
+      <ResumeErreurs ref={resumeRef} erreurs={resume} libelles={LIBELLES} />
+      {deposer.isError && !Object.keys(resume).length && (
+        <Alert kind="error" title="Dépôt impossible">{deposer.error.message} Vos réponses sont conservées : vous pouvez réessayer.</Alert>
       )}
-      {deposer.isError && !Object.keys(errors).length && <Alert kind="error" title="Dépôt impossible">{deposer.error.message}</Alert>}
-      <form onSubmit={submit} noValidate className="stack">
-        <section className="panel">
-          <RadioGroup legend="Vous êtes" value={type} onChange={(x) => { setType(x as TypeAdherent); setErrors({}); }}
-            options={[{ value: 'PERSONNE_MORALE', label: 'Une organisation (OPH)' }, { value: 'PERSONNE_PHYSIQUE', label: 'Une personne physique' }]} />
-          <RadioGroup legend="Votre demande" value={renouvellement ? 'R' : 'P'} onChange={(x) => setRenouvellement(x === 'R')}
-            options={[{ value: 'P', label: 'Première adhésion' }, { value: 'R', label: 'Renouvellement', hint: 'Vous êtes déjà adhérent.' }]} />
-          {renouvellement && t('numeroAdherent', 'Numéro d’adhérent', { required: true })}
-        </section>
-
-        {type === 'PERSONNE_MORALE' ? (
-          <section className="panel" aria-labelledby="org">
-            <h2 id="org" className="panel__title">L’organisation</h2>
-            {t('denomination', 'Dénomination', { required: true })}
-            <div className="form-grid">
-              {t('siege', 'Siège (adresse)')}
-              {t('numeroRecepisse', 'N° de récépissé de déclaration')}
-            </div>
-            {t('domaineZoneIntervention', 'Domaine et zone d’intervention', { hint: 'Exemple : Éducation inclusive — Gôh' })}
-            <h3>Représentant légal</h3>
-            <div className="form-grid">
-              {t('representantNom', 'Nom et prénoms', { required: true })}
-              {t('representantFonction', 'Fonction')}
-              {t('representantTelephone', 'Téléphone', { type: 'tel' })}
-              {t('representantEmail', 'E-mail', { required: true, type: 'email', hint: 'Son compte de l’espace membres sera créé avec cette adresse.' })}
-            </div>
-            <h3>Secrétaire général et trésorier (facultatif)</h3>
-            <div className="form-grid">
-              {t('secretaireNom', 'Secrétaire général : nom')}
-              {t('secretaireEmail', 'Secrétaire général : e-mail', { type: 'email' })}
-              {t('tresorierNom', 'Trésorier : nom')}
-              {t('tresorierEmail', 'Trésorier : e-mail', { type: 'email' })}
-            </div>
+      <form onSubmit={continuer} noValidate className="stack">
+        {etape === 0 && (
+          <section className="panel" aria-labelledby="etape-titre">
+            <TitreEtape ref={titre}><span id="etape-titre">{morale ? 'L’organisation' : 'Vous'}</span></TitreEtape>
+            <RadioGroup legend="Vous êtes" value={type} onChange={(x) => { setType(x as TypeAdherent); setErrors({}); setResume({}); }}
+              options={[{ value: 'PERSONNE_MORALE', label: 'Une organisation (OPH)' }, { value: 'PERSONNE_PHYSIQUE', label: 'Une personne physique' }]} />
+            <RadioGroup legend="Votre demande" value={renouvellement ? 'R' : 'P'} onChange={(x) => setRenouvellement(x === 'R')}
+              options={[{ value: 'P', label: 'Première adhésion' }, { value: 'R', label: 'Renouvellement', hint: 'Vous êtes déjà adhérent.' }]} />
+            {renouvellement && t('numeroAdherent', 'Numéro d’adhérent', { required: true })}
+            {morale ? (
+              <>
+                {t('denomination', 'Nom officiel (dénomination)', { required: true, autoComplete: 'organization' })}
+                {t('siege', 'Siège (adresse)', { autoComplete: 'street-address' })}
+                {t('numeroRecepisse', 'N° de récépissé de déclaration')}
+                {t('domaineZoneIntervention', 'Domaine et zone d’intervention', { hint: 'Exemple : Éducation inclusive — Gôh' })}
+              </>
+            ) : (
+              <>
+                {t('nom', 'Nom', { required: true, autoComplete: 'family-name' })}
+                {t('prenoms', 'Prénoms', { required: true, autoComplete: 'given-name' })}
+                {t('dateNaissance', 'Date de naissance', { type: 'date', autoComplete: 'bday' })}
+                {t('lieuNaissance', 'Lieu de naissance')}
+                {t('ville', 'Ville', { autoComplete: 'address-level2' })}
+                {t('commune', 'Commune')}
+                {t('quartier', 'Quartier')}
+                {t('profession', 'Profession', { autoComplete: 'organization-title' })}
+                <SelectField name="categoriePersonne" label="Votre situation" required value={v.categoriePersonne ?? ''} placeholder="Choisir…" options={CATEGORIES} error={errors.categoriePersonne}
+                  onChange={(e) => set('categoriePersonne', e.target.value)} onBlur={() => sortie('categoriePersonne')} />
+                <SelectField name="typeHandicapId" label="Type de handicap" optional value={v.typeHandicapId ?? ''} placeholder="Non précisé" options={handicaps} onChange={(e) => set('typeHandicapId', e.target.value)} />
+                <TextAreaField name="besoinsAmenagement" label="Besoins d’aménagement" optional rows={3} value={v.besoinsAmenagement ?? ''} onChange={(e) => set('besoinsAmenagement', e.target.value)}
+                  hint="Exemple : documents en gros caractères, interprète en langue des signes." />
+                {t('tuteurNom', 'Tuteur ou représentant (si mineur ou sous tutelle)')}
+                {t('tuteurContact', 'Contact du tuteur')}
+              </>
+            )}
           </section>
-        ) : (
-          <section className="panel" aria-labelledby="pers">
-            <h2 id="pers" className="panel__title">Vous</h2>
-            <div className="form-grid">
-              {t('nom', 'Nom', { required: true })}
-              {t('prenoms', 'Prénoms', { required: true })}
-              {t('dateNaissance', 'Date de naissance', { type: 'date' })}
-              {t('lieuNaissance', 'Lieu de naissance')}
-              {t('ville', 'Ville')}
-              {t('commune', 'Commune')}
-              {t('quartier', 'Quartier')}
-              {t('profession', 'Profession')}
-            </div>
-            <SelectField label="Votre situation" required value={v.categoriePersonne ?? ''} placeholder="Choisir…" options={CATEGORIES} error={errors.categoriePersonne} onChange={(e) => set('categoriePersonne', e.target.value)} />
-            <SelectField label="Type de handicap" value={v.typeHandicapId ?? ''} placeholder="Non précisé" options={handicaps} onChange={(e) => set('typeHandicapId', e.target.value)} />
-            <TextAreaField label="Besoins d’aménagement" rows={3} value={v.besoinsAmenagement ?? ''} onChange={(e) => set('besoinsAmenagement', e.target.value)}
-              hint="Facultatif. Exemple : documents en gros caractères, interprète en langue des signes." />
-            <div className="form-grid">
-              {t('tuteurNom', 'Tuteur ou représentant (si mineur ou sous tutelle)')}
-              {t('tuteurContact', 'Contact du tuteur')}
+        )}
+
+        {etape === 1 && (
+          <section className="panel" aria-labelledby="etape-titre">
+            <TitreEtape ref={titre}><span id="etape-titre">Contact et pièces</span></TitreEtape>
+            {morale && (
+              <>
+                <h3>Représentant légal</h3>
+                {t('representantNom', 'Prénoms et nom', { required: true, autoComplete: 'name' })}
+                {t('representantFonction', 'Fonction', { autoComplete: 'organization-title' })}
+                {t('representantTelephone', 'Téléphone', { type: 'tel', autoComplete: 'tel', inputMode: 'tel' })}
+                {t('representantEmail', 'E-mail', { required: true, type: 'email', autoComplete: 'email', inputMode: 'email', hint: 'Son compte de l’espace membres sera créé avec cette adresse.' })}
+                <h3>Secrétaire général et trésorier</h3>
+                {t('secretaireNom', 'Secrétaire général : nom')}
+                {t('secretaireEmail', 'Secrétaire général : e-mail', { type: 'email', inputMode: 'email' })}
+                {t('tresorierNom', 'Trésorier : nom')}
+                {t('tresorierEmail', 'Trésorier : e-mail', { type: 'email', inputMode: 'email' })}
+                <h3>Coordonnées de la demande</h3>
+              </>
+            )}
+            {t('telephone', 'Téléphone', { required: true, type: 'tel', autoComplete: 'tel', inputMode: 'tel' })}
+            {t('email', 'E-mail', { required: !morale, type: 'email', autoComplete: 'email', inputMode: 'email', hint: 'Pour recevoir le numéro de dossier et la décision.' })}
+            <SelectField name="delegationSolliciteeId" label="Délégation sollicitée" optional value={v.delegationSolliciteeId ?? ''} placeholder="Choisir…" options={optionsDelegations}
+              onChange={(e) => set('delegationSolliciteeId', e.target.value)} hint="La délégation CAPH-CI de votre zone." />
+            <SelectField name="delegationDerogatoireId" label="Autre délégation souhaitée (dérogation)" optional value={v.delegationDerogatoireId ?? ''} placeholder="Aucune" options={optionsDelegations}
+              onChange={(e) => set('delegationDerogatoireId', e.target.value)} />
+            {v.delegationDerogatoireId && (
+              <TextAreaField name="motifDerogation" label="Motif de la dérogation" required rows={3} value={v.motifDerogation ?? ''} error={errors.motifDerogation}
+                onChange={(e) => set('motifDerogation', e.target.value)} onBlur={() => sortie('motifDerogation')} />
+            )}
+            <h3 id="pj">Pièces justificatives</h3>
+            {errors.pieces && <p className="field__error">{errors.pieces}</p>}
+            {(pieces.data?.[type] ?? []).map((p, n) => (
+              <div className="field" key={p.libelle}>
+                <label className="field__label" htmlFor={`piece-${p.libelle}`}>{p.libelle}{p.obligatoire ? <span className="field__req" aria-hidden="true"> *</span> : <span className="field__opt"> (facultatif)</span>}</label>
+                <input id={`piece-${p.libelle}`} name={n === 0 ? 'pieces' : undefined} className="file-input" type="file" accept={ACCEPT}
+                  onChange={(e) => setFichiers((x) => ({ ...x, [p.libelle]: e.target.files?.[0] ?? null }))} />
+                {fichiers[p.libelle] && <div className="field__hint">Fichier choisi : {fichiers[p.libelle]!.name}</div>}
+              </div>
+            ))}
+            <div className="field">
+              <label className="field__label" htmlFor="piece-autres">Autres pièces<span className="field__opt"> (facultatif)</span></label>
+              <input id="piece-autres" name={(pieces.data?.[type] ?? []).length ? undefined : 'pieces'} className="file-input" type="file" multiple accept={ACCEPT} onChange={(e) => setAutres(Array.from(e.target.files ?? []))} />
+              <div className="field__hint">PDF, Word ou image, 10 Mo au plus par fichier, 10 fichiers au maximum en tout.{autres.length > 0 && ` ${autres.length} fichier(s) choisi(s).`}</div>
             </div>
           </section>
         )}
 
-        <section className="panel" aria-labelledby="ctc">
-          <h2 id="ctc" className="panel__title">Contact et délégation</h2>
-          <div className="form-grid">
-            {t('telephone', 'Téléphone', { required: true, type: 'tel' })}
-            {t('email', 'E-mail', { required: type === 'PERSONNE_PHYSIQUE', type: 'email', hint: 'Pour recevoir le numéro de dossier et la décision.' })}
-          </div>
-          <SelectField label="Délégation sollicitée" value={v.delegationSolliciteeId ?? ''} placeholder="Choisir…" options={optionsDelegations} onChange={(e) => set('delegationSolliciteeId', e.target.value)}
-            hint="La délégation CAPH-CI de votre zone." />
-          <SelectField label="Autre délégation souhaitée (dérogation)" value={v.delegationDerogatoireId ?? ''} placeholder="Aucune" options={optionsDelegations} onChange={(e) => set('delegationDerogatoireId', e.target.value)} />
-          {v.delegationDerogatoireId && <TextAreaField label="Motif de la dérogation" required rows={3} value={v.motifDerogation ?? ''} error={errors.motifDerogation} onChange={(e) => set('motifDerogation', e.target.value)} />}
-        </section>
-
-        <section className="panel" aria-labelledby="pj">
-          <h2 id="pj" className="panel__title">Pièces justificatives</h2>
-          {errors.pieces && <p className="field__error" role="alert">{errors.pieces}</p>}
-          {(pieces.data?.[type] ?? []).map((p) => (
-            <div className="field" key={p.libelle}>
-              <label className="field__label" htmlFor={`piece-${p.libelle}`}>{p.libelle}{p.obligatoire && <span className="field__req" aria-hidden="true"> *</span>}</label>
-              <input id={`piece-${p.libelle}`} className="file-input" type="file" accept={ACCEPT} onChange={(e) => setFichiers((x) => ({ ...x, [p.libelle]: e.target.files?.[0] ?? null }))} />
+        {etape === 2 && (
+          <section className="panel" aria-labelledby="etape-titre">
+            <TitreEtape ref={titre}><span id="etape-titre">Vérification</span></TitreEtape>
+            <p className="muted">Relisez votre demande. « Modifier » vous ramène à l’étape concernée sans perdre vos réponses.</p>
+            <div className="recap">
+              {recap(0, morale ? 'L’organisation' : 'Vous', [
+                ['Vous êtes', morale ? 'Une organisation (OPH)' : 'Une personne physique'],
+                ['Votre demande', renouvellement ? 'Renouvellement' : 'Première adhésion'],
+                ...(renouvellement ? [ligne('numeroAdherent')] : []),
+                ...(morale ? ['denomination', 'siege', 'numeroRecepisse', 'domaineZoneIntervention'].map(ligne)
+                  : [...['nom', 'prenoms', 'dateNaissance', 'lieuNaissance', 'ville', 'commune', 'quartier', 'profession'].map(ligne),
+                    [LIBELLES.categoriePersonne, CATEGORIES.find((c) => c.value === v.categoriePersonne)?.label] as [string, string | undefined],
+                    [LIBELLES.typeHandicapId, handicaps.find((h) => h.value === v.typeHandicapId)?.label] as [string, string | undefined],
+                    ...['besoinsAmenagement', 'tuteurNom', 'tuteurContact'].map(ligne)]),
+              ])}
+              {recap(1, 'Contact et pièces', [
+                ...(morale ? ['representantNom', 'representantFonction', 'representantTelephone', 'representantEmail', 'secretaireNom', 'secretaireEmail', 'tresorierNom', 'tresorierEmail'].map(ligne) : []),
+                ligne('telephone'), ligne('email'),
+                [LIBELLES.delegationSolliciteeId, nomDelegation(v.delegationSolliciteeId)],
+                [LIBELLES.delegationDerogatoireId, nomDelegation(v.delegationDerogatoireId)],
+                ligne('motifDerogation'),
+                [LIBELLES.pieces, [...Object.entries(fichiers).filter(([, f]) => f).map(([l, f]) => `${l} : ${f!.name}`), ...autres.map((f) => `Autre pièce : ${f.name}`)].join(' · ') || 'Aucune'],
+              ])}
             </div>
-          ))}
-          <div className="field">
-            <label className="field__label" htmlFor="piece-autres">Autres pièces (facultatif)</label>
-            <input id="piece-autres" className="file-input" type="file" multiple accept={ACCEPT} onChange={(e) => setAutres(Array.from(e.target.files ?? []))} />
-            <div className="field__hint">PDF, Word ou image, 10 Mo au plus par fichier, 10 fichiers au maximum en tout.</div>
-          </div>
-        </section>
+            <p className="item__meta">En déposant cette demande, vous certifiez l’exactitude des informations fournies et acceptez leur traitement par la CAPH-CI pour l’étude de votre adhésion.</p>
+          </section>
+        )}
 
-        <p className="item__meta">En déposant cette demande, vous certifiez l’exactitude des informations fournies et acceptez leur traitement par la CAPH-CI pour l’étude de votre adhésion.</p>
-        <div className="form-actions">
-          <Button type="submit" loading={deposer.isPending}>{deposer.isPending ? 'Envoi en cours…' : 'Déposer ma demande'}</Button>
-          <LinkButton to="/adhesion" variant="secondary">Annuler</LinkButton>
-        </div>
+        <ActionsEtape
+          onPrecedent={etape > 0 ? () => aller(etape - 1) : undefined}
+          principale={etape < 2
+            ? <Button type="submit">Continuer</Button>
+            : <Button type="submit" loading={deposer.isPending}>{deposer.isPending ? 'Envoi en cours…' : 'Déposer ma demande'}</Button>}
+          autres={<LinkButton to="/adhesion" variant="ghost">Annuler</LinkButton>}
+        />
       </form>
     </div>
   );

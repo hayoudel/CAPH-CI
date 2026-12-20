@@ -1,3 +1,4 @@
+import { Check, Plus } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { api } from '../../api/client';
@@ -87,34 +88,44 @@ export function TeamPage() {
           <h1>Mon équipe</h1>
           <p>{manage ? 'Les personnes de votre organisation qui utilisent cet espace. Vous pouvez inviter un Secrétaire général et un Trésorier.' : 'Les personnes de votre organisation qui utilisent cet espace.'}</p>
         </div>
-        {manage && <div className="page-head__actions"><Button onClick={openInvite}>Inviter un membre</Button></div>}
+        {manage && <div className="page-head__actions"><Button onClick={openInvite}><Plus aria-hidden="true" size={18} />Inviter un membre</Button></div>}
       </div>
 
       <Flash notice={notice} />
 
-      <section className="panel" aria-labelledby="liste">
-        <h2 id="liste" className="panel__title">Personnes de l’équipe</h2>
+      <section aria-labelledby="liste">
+        <div className="section-head">
+          <h2 id="liste">Personnes de l’équipe</h2>
+          {list.data && <p>{members.length} {members.length > 1 ? 'personnes' : 'personne'}</p>}
+        </div>
         {list.isLoading && <Spinner />}
         {list.isError && <Alert kind="error" title="Chargement impossible">{list.error.message}</Alert>}
         {list.data && (
-          <ul className="plain-list">
+          <ul className="stack-list">
             {members.map((m) => {
               const locked = m.estMoi || m.role === 'REPRESENTANT_HABILITE' || m.statut === 'SUSPENDU';
               const name = `${m.prenoms} ${m.nom}`;
               const st = STATUS[m.statut];
               return (
-                <li key={m.id}>
-                  <span className="item__title">{name}{m.estMoi && ' (vous)'}</span>
-                  <span className="item__meta">
-                    {m.roleLibelle}{m.fonction ? ` · ${m.fonction}` : ''}{manage ? ` · ${m.email}` : ''}
-                    {m.derniereConnexion ? ` · dernière connexion le ${formatDate(m.derniereConnexion)}` : ''}
-                  </span>
-                  {manage && st && <> <span className={`badge ${st.cls}`}>{st.label}</span></>}
+                <li key={m.id} className="panel">
+                  <div className="ligne">
+                    <span className={`avatar${m.estMoi ? ' avatar--vert' : ''}`} aria-hidden="true">{`${m.prenoms?.[0] ?? ''}${m.nom?.[0] ?? ''}`.toUpperCase()}</span>
+                    <div className="ligne__corps">
+                      <h3 className="carte__titre">{name}{m.estMoi && ' (vous)'}</h3>
+                      <p className="carte__meta">
+                        {m.roleLibelle}{m.fonction ? ` · ${m.fonction}` : ''}{manage ? ` · ${m.email}` : ''}
+                        {m.derniereConnexion ? ` · dernière connexion le ${formatDate(m.derniereConnexion)}` : ''}
+                      </p>
+                    </div>
+                    {manage && st && <span className={`badge ${st.cls}`}>{m.statut === 'ACTIF' && <Check aria-hidden="true" size={14} />}{st.label}</span>}
+                  </div>
                   {manage && !locked && (
-                    <div className="row" style={{ marginTop: 'var(--space-3)' }}>
+                    <div className="membre__actions">
                       <SelectField label={`Rôle de ${name}`} value={m.role} options={ROLES} onChange={(e) => changeRole.mutate({ id: m.id, role: e.target.value })} />
-                      {m.statut === 'INVITE' && <Button variant="secondary" onClick={() => resend.mutate(m.id)} aria-label={`Renvoyer l’invitation à ${name}`}>Renvoyer l’invitation</Button>}
-                      <Button variant="secondary" onClick={() => setRemoving(m.id)} aria-label={`Retirer ${name} de l’équipe`}>Retirer</Button>
+                      <div className="row">
+                        {m.statut === 'INVITE' && <Button variant="secondary" onClick={() => resend.mutate(m.id)} aria-label={`Renvoyer l’invitation à ${name}`}>Renvoyer l’invitation</Button>}
+                        <Button variant="secondary" className="btn--danger-outline" onClick={() => setRemoving(m.id)} aria-label={`Retirer ${name} de l’équipe`}>Retirer</Button>
+                      </div>
                     </div>
                   )}
                   {removing === m.id && (

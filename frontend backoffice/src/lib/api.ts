@@ -75,18 +75,24 @@ export const apiError = (e: unknown): ApiErrorShape => {
 export const fileUrl = (url?: string | null) => (!url ? "" : url.startsWith("http") ? url : `${FILES_URL}${url}`);
 
 /** Téléchargement authentifié (documents privés, export CSV). */
-export const downloadFile = async (path: string, params: Record<string, unknown> | undefined, filename?: string) => {
+/** Récupère un fichier privé (blob authentifié). */
+export const fetchBlob = async (path: string, params?: Record<string, unknown>) => {
     const res = await api.get(path, { params, responseType: "blob" });
-    const nom = filename ?? /filename\*?=(?:UTF-8'')?"?([^";]+)/i.exec(res.headers["content-disposition"] ?? "")?.[1] ?? "fichier";
-    const url = URL.createObjectURL(res.data as Blob);
+    const nom = /filename\*?=(?:UTF-8'')?"?([^";]+)/i.exec(res.headers["content-disposition"] ?? "")?.[1];
+    return { blob: res.data as Blob, nom: nom ? decodeURIComponent(nom) : undefined, mime: (res.data as Blob).type || String(res.headers["content-type"] ?? "") };
+};
+
+/** Téléchargement authentifié (documents privés, export CSV). */
+export const downloadFile = async (path: string, params: Record<string, unknown> | undefined, filename?: string) => {
+    const { blob, nom } = await fetchBlob(path, params);
+    const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = decodeURIComponent(nom);
+    a.download = filename ?? nom ?? "fichier";
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
 
-/** Dépôt d'un fichier. prive=true pour les documents à accès restreint. */
 export const uploadFile = async (file: File, { prive = false, onProgress }: { prive?: boolean; onProgress?: (pct: number) => void } = {}) => {
     const fd = new FormData();
     fd.append("fichier", file);

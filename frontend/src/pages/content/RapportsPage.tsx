@@ -1,3 +1,5 @@
+import { Check, FileText, Plus } from 'lucide-react';
+import { LienFleche } from '../../ui/LienFleche';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
@@ -113,7 +115,7 @@ export function RapportsPage() {
           <h1>Rapports</h1>
           <p>Les rapports que votre organisation a transmis à la CAPH-CI et leur état de traitement.</p>
         </div>
-        <div className="page-head__actions"><Button onClick={() => { setFormNotice(null); setAdding(true); }}>+ Transmettre un rapport</Button></div>
+        <div className="page-head__actions"><Button onClick={() => { setFormNotice(null); setAdding(true); }}><Plus aria-hidden="true" size={18} />Transmettre un rapport</Button></div>
       </header>
       <Flash notice={notice} />
       {adding && (
@@ -125,29 +127,35 @@ export function RapportsPage() {
       {deleting && <ConfirmDelete what="Rapport" title={deleting.titre} path={`${BASE}/${deleting.id}`} invalidate={['rapports']} onClose={() => setDeleting(null)} onDone={(n) => { setDeleting(null); setNotice(n); }} note="Le rapport et ses pièces jointes seront définitivement supprimés." />}
       <div className="stack">
         <div className="panel">
+          <p className="filtres__titre">Filtres</p>
           <div className="filters">
             <SelectField label="État" value={f.get('statut')} placeholder="Tous les états" options={Object.entries(STATUTS_RAPPORT).map(([value, label]) => ({ value, label }))} onChange={(e) => f.set('statut', e.target.value)} />
             <SelectField label="Type" value={f.get('type')} placeholder="Tous les types" options={Object.entries(TYPES_RAPPORT).map(([value, label]) => ({ value, label }))} onChange={(e) => f.set('type', e.target.value)} />
           </div>
         </div>
-        <div aria-live="polite">
-          {list.isLoading && <Spinner />}
-          {list.isError && <Alert kind="error" title="Chargement impossible">{list.error.message}</Alert>}
-          {list.data && <p><strong>{total}</strong> {total > 1 ? 'rapports' : 'rapport'}</p>}
+        <div className="section-head" aria-live="polite">
+          <h2>Rapports transmis</h2>
+          {list.data && <p>{total} {total > 1 ? 'rapports' : 'rapport'}</p>}
         </div>
+        {list.isLoading && <Spinner />}
+        {list.isError && <Alert kind="error" title="Chargement impossible">{list.error.message}</Alert>}
         {list.data && total === 0 && <p className="empty">{f.has('statut', 'type') ? 'Aucun rapport ne correspond.' : 'Vous n’avez pas encore transmis de rapport.'}</p>}
         {list.data && total > 0 && (
           <ul className="stack-list">
             {list.data.items.map((r) => (
               <li key={r.id}>
-                <article className="panel">
-                  <h2 className="panel__title"><Link to={`/espace/rapports/${r.id}`}>{r.titre}</Link></h2>
-                  <p className="item__meta">
-                    <span className="badge badge--grey">{TYPES_RAPPORT[r.type]}</span> <span className={badgeRapport(r.statut)}>{STATUTS_RAPPORT[r.statut]}</span>{' '}
-                    Période : {r.periode} · Transmis le {formatDate(r.createdAt)}{r.soumisPar ? ` par ${r.soumisPar.prenoms} ${r.soumisPar.nom}` : ''}
-                  </p>
-                  {r.statut === 'A_COMPLETER' && <p style={{ margin: 0 }}><strong>À compléter :</strong> {r.commentaire}</p>}
+                <article className="panel ligne">
+                  <span className="icon-tile" aria-hidden="true"><FileText size={20} /></span>
+                  <div className="ligne__corps">
+                    <h3 className="carte__titre"><Link to={`/espace/rapports/${r.id}`}>{r.titre}</Link></h3>
+                    <p className="carte__meta">{TYPES_RAPPORT[r.type]} · Période : {r.periode} · Transmis le {formatDate(r.createdAt)}{r.soumisPar ? ` par ${r.soumisPar.prenoms} ${r.soumisPar.nom}` : ''}</p>
+                    {r.statut === 'A_COMPLETER' && <p style={{ margin: 'var(--space-1) 0 0' }}><strong>À compléter :</strong> {r.commentaire}</p>}
+                  </div>
+                  <div className="ligne__fin">
+                  <span className={badgeRapport(r.statut)}>{r.statut === 'VALIDE' && <Check aria-hidden="true" size={14} />}{STATUTS_RAPPORT[r.statut]}</span>
+                  <LienFleche to={`/espace/rapports/${r.id}`} label={`Voir le rapport « ${r.titre} »`}>Voir le rapport</LienFleche>
                   {modifiable(r) && <ItemActions title={r.titre} onEdit={() => navigate(`/espace/rapports/${r.id}`, { state: { edit: true } })} onDelete={r.statut === 'SOUMIS' ? () => { setNotice(null); setDeleting(r); } : () => navigate(`/espace/rapports/${r.id}`)} />}
+                  </div>
                 </article>
               </li>
             ))}
@@ -196,7 +204,7 @@ export function RapportDetailPage() {
     <div className="stack">
       <header className="page-head">
         <h1>{r.titre}</h1>
-        <p><span className="badge badge--grey">{TYPES_RAPPORT[r.type]}</span> <span className={badgeRapport(r.statut)}>{STATUTS_RAPPORT[r.statut]}</span></p>
+        <p className="tags"><span className="badge badge--grey">{TYPES_RAPPORT[r.type]}</span> <span className={badgeRapport(r.statut)}>{r.statut === 'VALIDE' && <Check aria-hidden="true" size={14} />}{STATUTS_RAPPORT[r.statut]}</span></p>
       </header>
       <Flash notice={notice} />
       {deleting && <ConfirmDelete what="Rapport" title={r.titre} path={`${BASE}/${r.id}`} invalidate={['rapports']} onClose={() => setDeleting(false)} onDone={() => navigate('/espace/rapports', { replace: true })} note="Le rapport et ses pièces jointes seront définitivement supprimés." />}
@@ -212,22 +220,26 @@ export function RapportDetailPage() {
         </section>
       ) : (
         <section className="panel" aria-labelledby="infos">
-          <h2 id="infos" className="panel__title">Informations</h2>
-          <dl className="dl">
-            <dt>Transmis le</dt><dd>{formatDate(r.createdAt)}{r.soumisPar ? ` par ${r.soumisPar.prenoms} ${r.soumisPar.nom}` : ''}</dd>
-            <dt>Période</dt><dd>{r.periode}</dd>
-            {r.description && <><dt>Description</dt><dd className="prose">{r.description}</dd></>}
-            <dt>Fichier</dt><dd>{r.nomFichier} ({formatSize(r.taille)})</dd>
+          <h2 id="infos" className="stat__tete"><span className="icon-tile icon-tile--sm" aria-hidden="true"><FileText size={18} /></span>Informations</h2>
+          <dl className="fiche">
+            <div><dt>Type</dt><dd>{TYPES_RAPPORT[r.type]}</dd></div>
+            <div><dt>Période couverte</dt><dd>{r.periode}</dd></div>
+            <div><dt>Transmis le</dt><dd>{formatDate(r.createdAt)}</dd></div>
+            <div><dt>Transmis par</dt><dd>{r.soumisPar ? `${r.soumisPar.prenoms} ${r.soumisPar.nom}` : '—'}</dd></div>
           </dl>
-          <div className="form-actions">
+          {r.description && <><h3 className="fiche__soustitre">Description</h3><p className="prose">{r.description}</p></>}
+          <div className="fichier">
+            <span className="icon-tile icon-tile--sm" aria-hidden="true"><FileText size={18} /></span>
+            <span className="ligne__corps"><strong>{r.nomFichier}</strong><span className="carte__meta" style={{ display: 'block' }}>{formatSize(r.taille)}</span></span>
             <DownloadButton path={`${BASE}/${r.id}/download`} name={r.nomFichier} label="Télécharger le rapport" />
+          </div>
+          <div className="form-actions">
             {mayEdit && <Button variant="secondary" onClick={() => { setNotice(null); setEditing(true); }}>Modifier le rapport</Button>}
             {r.statut === 'SOUMIS' && <Button variant="ghost" onClick={() => { setNotice(null); setDeleting(true); }}>Supprimer le rapport</Button>}
           </div>
         </section>
       )}
       <Attachments basePath={`${BASE}/${r.id}`} queryKey={key} items={r.piecesJointes} editable={mayEdit} />
-      <p><Link to="/espace/rapports">Retour aux rapports</Link></p>
     </div>
   );
 }

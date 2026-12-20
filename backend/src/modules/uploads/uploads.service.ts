@@ -5,6 +5,16 @@ import { unlink, writeFile } from "node:fs/promises";
 import { extname, join } from "node:path";
 import { DOSSIER_PRIVE, DOSSIER_PUBLIC, FichierEnregistre, TYPES_AUTORISES } from "./uploads.constants";
 
+/**
+ * Multer (busboy) lit le nom du fichier en latin1 : « IDENTITÉ » arrive en « IDENTITÃ\u0089 ».
+ * On le relit en UTF-8, sauf s'il contient déjà des caractères hors latin1 (déjà correct).
+ */
+export function nomUtf8(nom: string): string {
+    if (/[^\u0000-\u00ff]/.test(nom)) return nom;
+    const relu = Buffer.from(nom, "latin1").toString("utf8");
+    return relu.includes("\ufffd") ? nom : relu;
+}
+
 @Injectable()
 export class UploadsService {
     /** Fichiers publics (images, logos, médias) : servis tels quels sous /uploads. Privés : jamais exposés directement. */
@@ -20,7 +30,7 @@ export class UploadsService {
         await writeFile(join(prive ? DOSSIER_PRIVE : DOSSIER_PUBLIC, nom), fichier.buffer);
         return {
             url: prive ? `prive/${nom}` : `/uploads/${nom}`,
-            nomFichier: fichier.originalname.slice(0, 200),
+            nomFichier: nomUtf8(fichier.originalname).slice(0, 200),
             mimeType: fichier.mimetype,
             taille: fichier.size,
         };

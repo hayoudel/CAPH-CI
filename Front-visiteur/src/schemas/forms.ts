@@ -19,24 +19,36 @@ export type ContactValues = z.output<typeof contactSchema>;
 
 export const partnershipSchema = z.object({
   organisation: required('L’organisation'),
+  typeOrganisation: required('Le type d’organisation'),
   responsable: required('Le responsable'),
   fonction: required('La fonction'),
   telephone: phone(true),
   email,
-  typeOrg: required('Le type d’organisation'),
-  domaine: z.string().trim().optional().default(''),
-  collaboration: required('Le type de collaboration'),
+  siteWeb: z.string().trim().url('Saisissez une adresse valide (https://…).').optional().or(z.literal('')),
+  domainePartenariat: z.string().trim().optional().default(''),
+  typeCollaboration: required('Le type de collaboration'),
   message: required('Le message'),
 });
 export type PartnershipValues = z.infer<typeof partnershipSchema>;
-
 export const quoteSchema = z.object({
   organisation: required('L’organisation'),
-  contact: required('Le nom du contact'),
+  nomContact: required('Le nom du contact'),
+  fonction: required('La fonction'),
+  telephone: phone(true),
   email,
-  service: required('Le service souhaité'),
-  message: required('La description du besoin'),
+  expertiseId: z.number({
+    required_error: 'Veuillez sélectionner un domaine d’expertise.',
+    invalid_type_error: 'Veuillez sélectionner un domaine d’expertise.',
+  }).int().positive('Veuillez sélectionner un domaine d’expertise.'),
+  besoin: required('La description du besoin').refine(
+    value => value.length >= 10,
+    'Le besoin doit contenir au moins 10 caractères.'
+  ),
+  delaiSouhaite: required('Le délai souhaité'),
 });
+
+
+
 export type QuoteValues = z.infer<typeof quoteSchema>;
 
 /** Demande de soutien/don : AUCUNE donnée bancaire n'est modélisée ni transmise. */

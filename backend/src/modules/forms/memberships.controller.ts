@@ -29,10 +29,15 @@ export class MembershipsController {
     detail(@Param("id", ParseIntPipe) id: number) {
         return this.service.detail(id);
     }
-    @ApiOperation({ summary: "Télécharger une pièce jointe" })
+    @ApiOperation({ summary: "Télécharger / visualiser une pièce jointe" })
     @Get(":id/attachments/:pieceId")
-    piece(@Param("id", ParseIntPipe) id: number, @Param("pieceId", ParseIntPipe) pieceId: number, @Res() res: Response) {
-        return this.service.piece(id, pieceId, res);
+    piece(
+        @Param("id", ParseIntPipe) id: number,
+        @Param("pieceId", ParseIntPipe) pieceId: number,
+        @Query("download") download: string | undefined,
+        @Res() res: Response,
+    ) {
+        return this.service.piece(id, pieceId, res, download === "1");
     }
     @ApiOperation({
         summary: "Faire avancer la demande",

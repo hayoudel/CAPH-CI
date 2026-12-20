@@ -60,7 +60,7 @@ describe('projets', () => {
   });
 
   it('gère une erreur API avec possibilité de réessayer', async () => {
-    server.use(http.get('/api/projects', () => HttpResponse.json({ message: 'Service indisponible' }, { status: 500 })));
+    server.use(http.get('/api/public/projects', () => HttpResponse.json({ message: 'Service indisponible' }, { status: 500 })));
     renderApp('/projets');
     expect(await screen.findByRole('alert', undefined, { timeout: 6000 })).toHaveTextContent(/Impossible de charger/);
     expect(screen.getByRole('button', { name: 'Réessayer' })).toBeInTheDocument();

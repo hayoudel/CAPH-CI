@@ -16,7 +16,11 @@ import {
   setAccessToken,
 } from '../api/client';
 
-import type { SessionUser, SessionResponse } from '../types';
+import type {
+  SessionUser,
+  SessionResponse,
+  ApiLoginUser,
+} from '../types';
 import type { LoginValues } from '../schemas/forms';
 
 type Status = 'loading' | 'authenticated' | 'anonymous';
@@ -24,16 +28,39 @@ type Status = 'loading' | 'authenticated' | 'anonymous';
 interface AuthValue {
   status: Status;
   user: SessionUser | null;
-  login: (values: LoginValues, rememberMe?: boolean) => Promise<SessionUser>;
+  login: (values: LoginValues) => Promise<SessionUser>;
   logout: () => Promise<void>;
   can: (permission: string) => boolean;
 }
 
 const AuthContext = createContext<AuthValue | null>(null);
 
-/** Redirection selon le profil de l'utilisateur. */
+/** Convertit l'utilisateur du backend au format attendu par le frontend. */
+const mapLoginUser = (user: ApiLoginUser): SessionUser => ({
+  id: String(user.id),
+  email: user.email,
+  firstName: user.prenoms,
+  lastName: user.nom,
+  permissions: user.permissions ?? [],
+  roleCodes: user.role ? [user.role] : [],
+  organizationId:
+    user.adherentId !== null ? String(user.adherentId) : null,
+  organizationName: null,
+  organizationRole: user.role
+    ? {
+        code: user.role,
+        label: user.roleLibelle,
+      }
+    : null,
+  delegationIds:
+    user.delegationId !== null ? [String(user.delegationId)] : [],
+  isGlobalScope: false,
+  espace: user.espace,
+});
+
+/** Redirection selon l'espace de l'utilisateur. */
 export const homePathFor = (user: SessionUser) =>
-  user.organizationId ? '/espace' : '/admin';
+  user.espace === 'MEMBRES' ? '/espace' : '/connexion';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>('loading');
@@ -57,8 +84,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Connexion.
   const login = useCallback(
-    async (values: LoginValues, rememberMe = false) => {
-      const session = await api.login(values, rememberMe);
+    async (values: LoginValues) => {
+      const response = await api.login(values);
+
+      const session: SessionResponse = {
+        accessToken: response.accessToken,
+        user: mapLoginUser(response.user),
+      };
 
       setAccessToken(session.accessToken);
       apply(session);
@@ -81,14 +113,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [apply]);
 
   // Vérification des permissions.
- const can = useCallback(
-  (permission: string) => {
-    return Array.isArray(user?.permissions)
-      ? user.permissions.includes(permission)
-      : false;
-  },
-  [user],
-);
+  const can = useCallback(
+    (permission: string) => {
+      return Array.isArray(user?.permissions)
+        ? user.permissions.includes(permission)
+        : false;
+    },
+    [user],
+  );
 
   const value = useMemo<AuthValue>(
     () => ({

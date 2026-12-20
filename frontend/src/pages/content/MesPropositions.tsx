@@ -1,3 +1,4 @@
+import { FileText, type LucideIcon } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { api } from '../../api/client';
@@ -28,8 +29,9 @@ export function Vues({ vue, onChange, publies }: { vue: 'publies' | 'proposition
  * Liste des propositions de l'OPH pour un type (brouillon → soumise → validée ou refusée), avec soumission, modification et suppression.
  * `details` affiche le contenu propre au type ; `onEdit` ouvre le formulaire de la page.
  */
-export function MesPropositions<T extends Proposition>({ type, what, details, onEdit, notice, setNotice }: {
+export function MesPropositions<T extends Proposition>({ type, what, details, onEdit, notice, setNotice, onglets, icon: Icon = FileText }: {
   type: TypeProposition; what: string; details: (p: T) => ReactNode; onEdit: (p: T) => void; notice: Notice | null; setNotice: (n: Notice | null) => void;
+  /** Onglets de la page, affichés dans l'encart des filtres. */ onglets?: ReactNode; icon?: LucideIcon;
 }) {
   const qc = useQueryClient();
   const f = useListParams();
@@ -46,22 +48,30 @@ export function MesPropositions<T extends Proposition>({ type, what, details, on
     <>
       <Flash notice={notice} />
       {deleting && <ConfirmDelete what={what} title={deleting.titre} path={cheminProposition(type, deleting.id)} invalidate={[type]} onClose={() => setDeleting(null)} onDone={(n) => { setDeleting(null); setNotice(n); }} />}
-      <div className="panel"><div className="filters">
+      <div className="panel toolbar">{onglets}<div className="toolbar__filtres">
         <SelectField label="État" value={f.get('statut')} placeholder="Tous les états" options={OPTIONS_VALIDATION} onChange={(e) => f.set('statut', e.target.value)} />
       </div></div>
-      <div aria-live="polite">
-        {list.isLoading && <Spinner />}
-        {list.isError && <Alert kind="error" title="Chargement impossible">{list.error.message}</Alert>}
-        {list.data && <p><strong>{total}</strong> {total > 1 ? 'propositions' : 'proposition'}</p>}
+      <div className="section-head" aria-live="polite">
+        <h2>Mes propositions</h2>
+        {list.data && <p>{total} {total > 1 ? 'propositions' : 'proposition'}</p>}
       </div>
+      {list.isLoading && <Spinner />}
+      {list.isError && <Alert kind="error" title="Chargement impossible">{list.error.message}</Alert>}
       {list.data && total === 0 && <p className="empty">{f.get('statut') ? 'Aucune proposition dans cet état.' : 'Votre organisation n’a encore rien proposé ici.'}</p>}
       {list.data && total > 0 && (
         <ul className="stack-list">
           {list.data.items.map((p) => (
             <li key={p.id}>
               <article className="panel">
-                <h2 className="panel__title">{p.titre}</h2>
-                <p className="item__meta"><ValidationBadge statut={p.statutValidation} /> Modifiée le {formatDate(p.updatedAt)}{p.soumisPar ? ` par ${p.soumisPar.prenoms} ${p.soumisPar.nom}` : ''}</p>
+                <div className="ligne">
+                  <span className="icon-tile" aria-hidden="true"><Icon size={20} /></span>
+                  <div className="ligne__corps">
+                    <h3 className="carte__titre">{p.titre}</h3>
+                    <p className="carte__meta">Modifiée le {formatDate(p.updatedAt)}{p.soumisPar ? ` par ${p.soumisPar.prenoms} ${p.soumisPar.nom}` : ''}</p>
+                  </div>
+                  <ValidationBadge statut={p.statutValidation} />
+                </div>
+                <div className="carte__details">
                 {details(p)}
                 {p.statutValidation === 'REFUSEE' && <p style={{ margin: 0 }}><strong>Refusée :</strong> {p.motifRefus} Corrigez puis soumettez de nouveau.</p>}
                 {p.statutValidation === 'EN_ATTENTE' && <p className="item__meta" style={{ margin: 0 }}>En cours d’examen par la CAPH-CI : elle ne peut plus être modifiée.</p>}
@@ -79,6 +89,7 @@ export function MesPropositions<T extends Proposition>({ type, what, details, on
                     <Button variant="secondary" className="btn--sm" aria-label={`Modifier la publication « ${p.titre} »`} onClick={() => { setNotice(null); onEdit(p); }}>Modifier la publication</Button>
                   </div>
                 )}
+                </div>
               </article>
             </li>
           ))}

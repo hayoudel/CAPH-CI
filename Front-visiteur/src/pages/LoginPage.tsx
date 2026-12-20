@@ -14,17 +14,15 @@ import { homePathFor, useAuth } from '../context/AuthContext';
 import { ApiError } from '../api/client';
 import { site } from '../lib/site';
 
-import { BackLink } from '../ui/BackLink';
+
 import { Alert } from '../ui/Alert';
 import { Button } from '../ui/Button';
-import { Checkbox, PasswordField, TextField } from '../ui/Field';
+import { PasswordField, TextField } from '../ui/Field';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 /* =====================================================
    AUTH LAYOUT
-   Volet gauche : identité de la CAPH-CI
-   Volet droit : contenu des pages d'authentification
 ===================================================== */
 
 export function AuthLayout() {
@@ -34,11 +32,7 @@ export function AuthLayout() {
 
   return (
     <div className="auth">
-      <a className="skip-link" href="#contenu">
-        Aller au contenu
-      </a>
 
-      {/* VOLET GAUCHE */}
       <aside className="auth__aside on-dark">
         <Link to="/" aria-label={`${site.name} — retour à l'accueil`}>
           <img
@@ -64,7 +58,6 @@ export function AuthLayout() {
         <span className="tricolor" aria-hidden="true" />
       </aside>
 
-      {/* VOLET DROIT */}
       <main
         id="contenu"
         ref={main}
@@ -72,7 +65,6 @@ export function AuthLayout() {
         className="auth__main"
       >
         <div className="auth__back">
-          <BackLink fallback="/" />
           <Link to="/">Aller au site</Link>
         </div>
 
@@ -86,7 +78,6 @@ export function AuthLayout() {
 
 /* =====================================================
    LOGIN PAGE
-   Formulaire de connexion dans le volet droit
 ===================================================== */
 
 export default function LoginPage() {
@@ -101,7 +92,6 @@ export default function LoginPage() {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [remember, setRemember] = useState(false);
 
   const [errors, setErrors] = useState<{
     email?: string;
@@ -123,60 +113,52 @@ export default function LoginPage() {
     return <Navigate to={from ?? homePathFor(user)} replace />;
   }
 
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
 
-async function submit(e: FormEvent<HTMLFormElement>) {
-  e.preventDefault();
-  console.log('1. Formulaire soumis');
+    const next: typeof errors = {};
 
-  const next: typeof errors = {};
+    if (!email.trim()) {
+      next.email = 'Saisissez votre adresse e-mail.';
+    } else if (!EMAIL.test(email.trim())) {
+      next.email = 'Adresse e-mail invalide.';
+    }
 
-  if (!email.trim()) next.email = 'Saisissez votre adresse e-mail.';
-  else if (!EMAIL.test(email.trim())) next.email = 'Adresse e-mail invalide.';
+    if (!password) {
+      next.password = 'Saisissez votre mot de passe.';
+    }
 
-  if (!password) next.password = 'Saisissez votre mot de passe.';
+    setErrors(next);
+    setFormError(null);
 
-  setErrors(next);
-  setFormError(null);
+    if (next.email) {
+      emailRef.current?.focus();
+      return;
+    }
 
-  if (next.email) {
-    emailRef.current?.focus();
-    return;
+    if (next.password) {
+      passwordRef.current?.focus();
+      return;
+    }
+
+    setBusy(true);
+
+    try {
+      const connectedUser = await login({
+        email: email.trim(),
+        password,
+      });
+window.location.assign('http://localhost:5174/espace');
+    } catch (err) {
+      setFormError(
+        err instanceof ApiError
+          ? err.message
+          : 'Connexion impossible pour le moment. Réessayez.',
+      );
+
+      setBusy(false);
+    }
   }
-
-  if (next.password) {
-    passwordRef.current?.focus();
-    return;
-  }
-
-  setBusy(true);
-
-  try {
-    console.log('2. Appel de login()');
-
-    const connectedUser = await login(
-      { email: email.trim(), password },
-      remember,
-    );
-
-    console.log('3. Authentification réussie :', connectedUser);
-
-    console.log('4. Redirection vers A');
-
-    window.location.href = 'http://localhost:5173/admin';
-
-  } catch (err) {
-    console.error('Échec de connexion :', err);
-
-    setFormError(
-      err instanceof ApiError
-        ? err.message
-        : 'Connexion impossible pour le moment. Réessayez.',
-    );
-
-    setBusy(false);
-  }
-}
-
 
   return (
     <>
@@ -196,7 +178,7 @@ async function submit(e: FormEvent<HTMLFormElement>) {
         </Alert>
       )}
 
-     <form onSubmit={submit} noValidate>
+      <form onSubmit={submit} noValidate>
         <TextField
           ref={emailRef}
           label="Adresse e-mail"
@@ -219,12 +201,6 @@ async function submit(e: FormEvent<HTMLFormElement>) {
           error={errors.password}
         />
 
-        <Checkbox
-          label="Rester connecté(e) pendant 30 jours sur cet appareil"
-          checked={remember}
-          onChange={(e) => setRemember(e.target.checked)}
-        />
-
         <Button type="submit" block loading={busy}>
           {busy ? 'Connexion…' : 'Se connecter'}
         </Button>
@@ -235,11 +211,10 @@ async function submit(e: FormEvent<HTMLFormElement>) {
           Mot de passe oublié ?
         </Link>
 
-        <Link to="/adherer">
+        <Link to="/adherer/informations">
           Pas encore membre ?
         </Link>
       </div>
-     
     </>
   );
 }

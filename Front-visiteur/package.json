@@ -1,4 +1,4 @@
- {
+{
   "name": "caph-ci-portail",
   "private": true,
   "version": "1.1.0",
@@ -13,12 +13,14 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@hookform/resolvers": "^5.0.0",
+    "@hookform/resolvers": "^5.9.2",
     "@tanstack/react-query": "^5.60.0",
+    "i18n-iso-countries": "^7.14.0",
     "lucide-react": "^1.70.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "react-hook-form": "^7.54.0",
+    "react-hook-form": "^7.93.0",
+    "react-icons": "^5.7.0",
     "react-router": "^7.1.0",
     "react-router-dom": "^7.18.7",
     "zod": "^3.24.0"

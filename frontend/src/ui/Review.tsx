@@ -1,10 +1,11 @@
+import { Check } from 'lucide-react';
 import type { StatutValidation } from '../api/types';
 import { badgeValidation, STATUTS_VALIDATION } from '../lib/format';
 import { Alert } from './Alert';
 
 /** Où en est la validation d'une proposition de l'OPH par la CAPH-CI. */
 export function ValidationBadge({ statut }: { statut: StatutValidation }) {
-  return <span className={badgeValidation(statut)}>{STATUTS_VALIDATION[statut] ?? statut}</span>;
+  return <span className={badgeValidation(statut)}>{statut === 'VALIDEE' && <Check aria-hidden="true" size={14} />}{STATUTS_VALIDATION[statut] ?? statut}</span>;
 }
 
 /** Message d'état affiché sur la page d'une proposition. */

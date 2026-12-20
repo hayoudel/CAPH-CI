@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router';
 import { pagePath } from '../routes/paths';
 import PageHero from '../components/PageHero';
 import QueryState from '../components/QueryState';
-import { useAgenda,useAgendaEvent} from '../hooks/queries';
+import { useAgenda, useAgendaEvent } from '../hooks/queries';
 import type { AgendaEvent } from '../types';
 
 const typeColors: Record<string, string> = {
@@ -23,6 +23,15 @@ const typeBarColor: Record<string, string> = {
   'Forum': 'bg-orange-500',
   'Journée internationale': 'bg-green-500',
 };
+const isSameDay = (date: string, year: number, month: number, day: number) => {
+  const eventDate = new Date(date);
+
+  return (
+    eventDate.getFullYear() === year &&
+    eventDate.getMonth() === month &&
+    eventDate.getDate() === day
+  );
+};
 
 function AgendaPageContent({
   agendaEvents,
@@ -33,15 +42,45 @@ function AgendaPageContent({
 }) {
   const [view, setView] = useState<'list' | 'calendar'>('list');
   const [typeFilter, setTypeFilter] = useState('');
+    const [isImageOpen, setIsImageOpen] = useState(false);
   const { eventId } = useParams();
   const routerNavigate = useNavigate();
   const selectedEventId = eventId ?? null;
   const setSelectedEventId = (id: string | null) => routerNavigate(id ? pagePath('agenda-detail', id) : pagePath('agenda'));
+  const [currentMonth, setCurrentMonth] = useState(() => {
+    const firstEvent = agendaEvents[0];
+  
 
+    return firstEvent
+      ? new Date(`${firstEvent.dateDebut.slice(0, 10)}T12:00:00`)
+      : new Date();
+  });
   const types = Array.from(new Set(agendaEvents.map(e => e.type)));
   const filtered = typeFilter ? agendaEvents.filter(e => e.type === typeFilter) : agendaEvents;
-const selectedEvent =
-  eventDetail ?? agendaEvents.find(e => e.slug === selectedEventId);
+  const year = currentMonth.getFullYear();
+  const month = currentMonth.getMonth();
+
+  const firstDay = (new Date(year, month, 1).getDay() + 6) % 7;
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+  const calendarDays = [
+    ...Array(firstDay).fill(null),
+    ...Array.from({ length: daysInMonth }, (_, i) => i + 1),
+  ];
+
+  const getDayEvents = (day: number) => {
+    const dateKey = [
+      year,
+      String(month + 1).padStart(2, '0'),
+      String(day).padStart(2, '0'),
+    ].join('-');
+
+    return filtered.filter(
+      event => event.dateDebut.slice(0, 10) === dateKey
+    );
+  };
+  const selectedEvent =
+    eventDetail ?? agendaEvents.find(e => e.slug === selectedEventId);
 
   // Event detail view
   if (selectedEventId && selectedEvent) {
@@ -57,110 +96,196 @@ const selectedEvent =
           ]}
           compact
         />
-        <section className="py-12 bg-white">
-          <div className="max-w-4xl mx-auto px-4">
-            <button
-              onClick={() => setSelectedEventId(null)}
-              className="flex items-center gap-2 text-blue-600 text-sm font-medium hover:underline mb-8"
-            >
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-              </svg>
-              Retour à l'agenda
-            </button>
+        
+<section className="py-12 bg-slate-50">
+  <div className="max-w-7xl mx-auto px-4">
 
-            <div className="grid lg:grid-cols-3 gap-10">
-              <div className="lg:col-span-2">
-                {/* Image */}
-                <div className="rounded-2xl overflow-hidden mb-8">
-                  <img src={selectedEvent.image} alt={selectedEvent.title} className="w-full h-64 object-cover" />
-                </div>
+    {/* Retour à l'agenda */}
+    <button
+      onClick={() => setSelectedEventId(null)}
+      className="flex items-center gap-2 text-blue-600 text-sm font-medium hover:underline mb-8"
+    >
+      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+      </svg>
+      Retour à l'agenda
+    </button>
 
-                {/* Tags */}
-                <div className="flex flex-wrap gap-2 mb-6">
-                  <span className={`px-3 py-1.5 rounded-full text-sm font-semibold ${typeColors[selectedEvent.type] ?? 'bg-slate-100 text-slate-700'}`}>{selectedEvent.type}</span>
-                  <span className="px-3 py-1.5 rounded-full text-sm bg-slate-100 text-slate-600">{selectedEvent.location}</span>
-                </div>
+    <div className="grid lg:grid-cols-12 gap-8">
 
-                <p className="text-slate-600 leading-relaxed mb-8">{selectedEvent.description}</p>
+      {/* Partie gauche : présentation */}
+      <div className="lg:col-span-8">
+        <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
 
-                {/* Objectives */}
-                {selectedEvent.objectives && selectedEvent.objectives.length > 0 && (
-                  <div className="mb-8">
-                    <h2 className="text-xl font-bold text-slate-900 font-display mb-4">Objectifs</h2>
-                    <ul className="space-y-2">
-                      {selectedEvent.objectives.map((obj, i) => (
-                        <li key={i} className="flex gap-3 text-slate-600 text-sm">
-                          <span className="text-blue-600 font-bold flex-shrink-0">{i + 1}.</span>
-                          {obj}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
+          {/* Image */}
+<div className="h-64 sm:h-72 lg:h-80 overflow-hidden bg-black">
+  {selectedEvent.image ? (
+    <button
+      type="button"
+      onClick={() => setIsImageOpen(true)}
+      className="w-full h-full cursor-zoom-in"
+      aria-label="Agrandir l'image de l'événement"
+    >
+      <img
+        src={selectedEvent.image}
+        alt={selectedEvent.title}
+        className="w-full h-full object-contain"
+      />
+    </button>
+  ) : (
+    <div className="w-full h-full flex items-center justify-center text-slate-400">
+      Aucune image disponible
+    </div>
+  )}
+</div>
 
-                {/* Organizers */}
-                {selectedEvent.organizers && selectedEvent.organizers.length > 0 && (
-                  <div className="mb-8">
-                    <h2 className="text-xl font-bold text-slate-900 font-display mb-4">Organisateurs</h2>
-                    <div className="flex flex-wrap gap-2">
-                      {selectedEvent.organizers.map((org, i) => (
-                        <span key={i} className="px-3 py-1.5 rounded-full text-sm bg-blue-50 border border-blue-200 text-blue-700 font-medium">{org}</span>
-                      ))}
-                    </div>
-                  </div>
-                )}
+          {/* Description */}
+          <div className="p-6 sm:p-9">
+            <h2 className="text-2xl font-bold text-emerald-900 font-display mb-4">
+              À propos de l'événement
+            </h2>
 
-                {/* Practical info */}
-                {selectedEvent.practicalInfo && (
-                  <div className="bg-slate-50 border border-slate-200 rounded-xl p-6 mb-8">
-                    <h2 className="text-lg font-bold text-slate-900 font-display mb-3">Informations pratiques</h2>
-                    <p className="text-slate-600 text-sm leading-relaxed">{selectedEvent.practicalInfo}</p>
-                  </div>
-                )}
-              </div>
+            <p className="text-slate-600 leading-relaxed whitespace-pre-line">
+              {selectedEvent.description || 'Aucune description disponible pour cet événement.'}
+            </p>
+          </div>
+        </div>
+      </div>
 
-              {/* Sidebar */}
-              <div className="space-y-4">
-                <div className="p-5 rounded-xl bg-slate-50 border border-slate-200 space-y-4">
-                  <h3 className="font-bold text-slate-900 font-display">Détails</h3>
-                  <div>
-                    <div className="text-xs text-slate-500 mb-0.5">Date</div>
-                    <div className="font-semibold text-slate-900 text-sm">{selectedEvent.date}</div>
-                  </div>
-                  <div>
-                    <div className="text-xs text-slate-500 mb-0.5">Heure</div>
-                    <div className="font-semibold text-slate-900 text-sm">{selectedEvent.time}</div>
-                  </div>
-                  <div>
-                    <div className="text-xs text-slate-500 mb-0.5">Lieu</div>
-                    <div className="font-semibold text-slate-900 text-sm">{selectedEvent.location}</div>
-                  </div>
-                  <div>
-                    <div className="text-xs text-slate-500 mb-0.5">Type</div>
-                    <div className="font-semibold text-slate-900 text-sm">{selectedEvent.type}</div>
-                  </div>
-                </div>
+      {/* Partie droite : informations */}
+      <div className="lg:col-span-4 space-y-5">
 
-                {selectedEvent.contact && (
-                  <div className="p-5 rounded-xl bg-blue-50 border border-blue-200">
-                    <h3 className="font-bold text-slate-900 font-display text-sm mb-3">Contact</h3>
-                    <a href={`mailto:${selectedEvent.contact}`} className="text-blue-600 text-sm font-medium hover:underline break-all">
-                      {selectedEvent.contact}
-                    </a>
-                  </div>
-                )}
+        {/* Informations pratiques */}
+        <div className="bg-white rounded-2xl border border-slate-200 p-6">
+          <h2 className="text-xl font-bold text-emerald-900 font-display mb-5">
+            Informations pratiques
+          </h2>
 
-                <button className="w-full py-3 bg-blue-600 text-white rounded-xl font-semibold hover:bg-blue-700 transition-colors text-sm">
-                  S'inscrire à cet événement
-                </button>
-                <button className="w-full py-3 border border-slate-200 text-slate-700 rounded-xl font-medium hover:bg-slate-50 transition-colors text-sm">
-                  Ajouter à mon calendrier
-                </button>
-              </div>
+          {/* Date */}
+          <div className="flex items-center gap-4 mb-6">
+            <div className="w-18 min-w-[72px] h-20 rounded-xl bg-orange-50 flex flex-col items-center justify-center text-amber-800">
+              <span className="text-3xl font-extrabold">
+                {new Date(selectedEvent.dateDebut).getUTCDate()}
+              </span>
+              <span className="text-xs font-bold uppercase">
+                {new Date(selectedEvent.dateDebut).toLocaleDateString('fr-FR', {
+                  month: 'short',
+                  timeZone: 'UTC',
+                }).replace('.', '')}
+              </span>
+            </div>
+
+            <div>
+              <p className="font-bold text-slate-900 text-sm mb-1">
+                Date
+              </p>
+              <p className="text-slate-600 text-sm">
+                {new Date(selectedEvent.dateDebut).toLocaleDateString('fr-FR', {
+                  weekday: 'long',
+                  day: '2-digit',
+                  month: 'long',
+                  year: 'numeric',
+                  timeZone: 'UTC',
+                })}
+              </p>
             </div>
           </div>
-        </section>
+
+          {/* Horaire */}
+          <div className="mb-5">
+            <p className="font-bold text-slate-900 text-sm mb-2">
+              Horaire
+            </p>
+            <p className="text-slate-600 text-sm">
+              {selectedEvent.journeeEntiere ? 'Toute la journée' : selectedEvent.time}
+            </p>
+          </div>
+
+          {/* Lieu */}
+          <div>
+            <p className="font-bold text-slate-900 text-sm mb-2">
+              Lieu
+            </p>
+            <p className="text-slate-600 text-sm">
+              {selectedEvent.location}
+            </p>
+          </div>
+        </div>
+
+        {/* Inscriptions 
+        <div className="bg-white rounded-2xl border border-slate-200 p-6">
+          <h2 className="text-xl font-bold text-emerald-900 font-display mb-4">
+            Inscriptions
+          </h2>
+
+          <div className="mb-4">
+            {selectedEvent.inscriptionOuverte ? (
+              <span className="inline-block px-4 py-2 rounded-full bg-green-50 text-green-700 text-xs font-bold">
+                Inscriptions ouvertes
+              </span>
+            ) : (
+              <span className="inline-block px-4 py-2 rounded-full bg-orange-50 text-amber-800 text-xs font-bold">
+                Inscriptions fermées
+              </span>
+            )}
+          </div>
+
+          <p className="text-slate-600 text-sm">
+            {selectedEvent.inscriptionsCount} inscription
+            {selectedEvent.inscriptionsCount > 1 ? 's' : ''}
+          </p>
+
+          {selectedEvent.placesMax !== null && (
+            <p className="text-slate-500 text-xs mt-2">
+              {Math.max(0, selectedEvent.placesMax - selectedEvent.inscriptionsCount)} place(s) restante(s) sur {selectedEvent.placesMax}
+            </p>
+          )}
+        </div>*/}
+
+      </div>
+    </div>
+  </div>
+  {isImageOpen && selectedEvent.image && (
+  <div
+    className="fixed inset-0 z-[100] bg-black/90 flex items-center justify-center p-4"
+    onClick={() => setIsImageOpen(false)}
+    role="dialog"
+    aria-modal="true"
+    aria-label="Image de l'événement"
+  >
+    {/* Bouton fermer */}
+    <button
+      type="button"
+      onClick={() => setIsImageOpen(false)}
+      className="absolute top-5 right-5 z-10 p-3 rounded-full bg-white/15 text-white hover:bg-white/30 transition-colors"
+      aria-label="Fermer l'image"
+    >
+      <svg
+        className="w-7 h-7"
+        fill="none"
+        stroke="currentColor"
+        viewBox="0 0 24 24"
+      >
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          d="M6 18L18 6M6 6l12 12"
+        />
+      </svg>
+    </button>
+
+    {/* Image agrandie */}
+    <img
+      src={selectedEvent.image}
+      alt={selectedEvent.title}
+      onClick={e => e.stopPropagation()}
+      className="max-w-full max-h-[90vh] object-contain rounded-lg"
+    />
+  </div>
+)}
+</section>
+
       </>
     );
   }
@@ -185,7 +310,7 @@ const selectedEvent =
               <span aria-hidden="true" className="mr-1.5">📅</span>Calendrier
             </button>
           </div>
-          <div className="flex gap-2 overflow-x-auto">
+          <div className="hidden sm:flex gap-2 overflow-x-auto">
             <button onClick={() => setTypeFilter('')} className={`px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors ${!typeFilter ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>Tous</button>
             {types.map(t => (
               <button key={t} onClick={() => setTypeFilter(t)} className={`px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors ${typeFilter === t ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>{t}</button>
@@ -207,7 +332,17 @@ const selectedEvent =
                   <div className="flex gap-0">
                     {/* Image */}
                     <div className="relative flex-shrink-0 w-32 sm:w-48 bg-slate-100 overflow-hidden">
-                      <img src={event.image} alt={event.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                      {event.image ? (
+                        <img
+                          src={event.image}
+                          alt={event.title}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center text-xs text-slate-400">
+                          Aucune image
+                        </div>
+                      )}
                       <div className="absolute inset-0 bg-gradient-to-r from-transparent to-white/5" aria-hidden="true" />
                     </div>
 
@@ -247,58 +382,130 @@ const selectedEvent =
 
           {view === 'calendar' && (
             <div>
-              <div className="text-center mb-6">
-                <h2 className="text-xl font-bold text-slate-900 font-display">Octobre – Décembre 2026</h2>
+              {/* Navigation du calendrier */}
+              <div className="grid grid-cols-[auto_1fr_auto] items-center gap-2 mb-6">
+                <button
+                  onClick={() =>
+                    setCurrentMonth(new Date(year, month - 1, 1))
+                  }
+                  className="rounded-lg border border-slate-200 px-2 py-2 sm:px-4 text-xs sm:text-sm hover:bg-slate-50 whitespace-nowrap"
+                >
+                  ← Précédent
+                </button>
+
+                <h2 className="text-center text-base sm:text-xl font-bold text-slate-900 font-display capitalize">
+                  {currentMonth.toLocaleDateString('fr-FR', {
+                    month: 'long',
+                    year: 'numeric',
+                  })}
+                </h2>
+
+                <button
+                  onClick={() =>
+                    setCurrentMonth(new Date(year, month + 1, 1))
+                  }
+                  className="rounded-lg border border-slate-200 px-2 py-2 sm:px-4 text-xs sm:text-sm hover:bg-slate-50 whitespace-nowrap"
+                >
+                  Suivant →
+                </button>
               </div>
-              {/* Calendar grid */}
+
+              {/* Grille du calendrier */}
               <div className="rounded-xl border border-slate-200 overflow-hidden mb-8">
                 <div className="grid grid-cols-7 bg-slate-50 border-b border-slate-200">
-                  {['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'].map(d => (
-                    <div key={d} className="py-2 text-center text-xs font-semibold text-slate-500">{d}</div>
+                  {['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'].map(day => (
+                    <div
+                      key={day}
+                      className="py-3 text-center text-xs font-semibold text-slate-500"
+                    >
+                      {day}
+                    </div>
                   ))}
                 </div>
+
                 <div className="grid grid-cols-7">
-                  {/* October 2026: starts on Thursday */}
-                  {[...Array(3)].map((_, i) => <div key={`empty-${i}`} className="h-14 border-r border-b border-slate-100" />)}
-                  {[...Array(31)].map((_, i) => {
-                    const day = i + 1;
-                    const dayEvent = filtered.find(e => e.date.includes(String(day)));
+                  {calendarDays.map((day, index) => {
+                    if (day === null) {
+                      return (
+                        <div
+                          key={`empty-${index}`}
+                          className="min-h-24 border-r border-b border-slate-100 bg-slate-50/50"
+                        />
+                      );
+                    }
+
+                    const dayEvents = getDayEvents(day);
+
                     return (
-                      <button
+                      <div
                         key={day}
-                        onClick={() => dayEvent && setSelectedEventId(dayEvent.slug)}
-                        className={`h-14 border-r border-b border-slate-100 p-1.5 text-left transition-colors ${dayEvent ? 'bg-blue-50 hover:bg-blue-100 cursor-pointer' : 'cursor-default'}`}
-                        disabled={!dayEvent}
+                        className={`min-h-24 border-r border-b border-slate-100 p-1 sm:p-2 ${dayEvents.length > 0 ? 'bg-blue-50/50' : ''
+                          }`}
                       >
-                        <div className={`text-xs font-medium ${dayEvent ? 'text-blue-700 font-bold' : 'text-slate-500'}`}>{day}</div>
-                        {dayEvent && (
-                          <div className={`mt-0.5 text-xs px-1 rounded ${typeColors[dayEvent.type] ?? 'bg-slate-100 text-slate-600'} leading-tight line-clamp-1 hidden sm:block`}>
-                            {dayEvent.title.split(' ').slice(0, 2).join(' ')}…
-                          </div>
-                        )}
-                        {dayEvent && (
-                          <div className="w-2 h-2 rounded-full bg-blue-600 mt-0.5 sm:hidden" aria-label="Événement" />
-                        )}
-                      </button>
+                        <div
+                          className={`mb-1 text-xs font-semibold ${dayEvents.length > 0
+                            ? 'text-blue-700'
+                            : 'text-slate-500'
+                            }`}
+                        >
+                          {day}
+                        </div>
+
+                        <div className="space-y-1">
+                          {dayEvents.map(event => (
+                            <button
+                              key={event.id}
+                              onClick={() => setSelectedEventId(event.slug)}
+                              title={event.title}
+                              className={`block w-full rounded px-1 py-1 text-left text-[10px] sm:text-xs leading-tight hover:opacity-80 ${typeColors[event.type] ??
+                                'bg-slate-100 text-slate-700'
+                                }`}
+                            >
+                              <span className="line-clamp-2">
+                                {event.title}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
                     );
                   })}
                 </div>
               </div>
 
+              {/* Liste des événements */}
               <div className="space-y-3">
-                <h3 className="font-bold text-slate-900 font-display mb-4">Tous les événements</h3>
+                <h3 className="font-bold text-slate-900 font-display mb-4">
+                  Tous les événements
+                </h3>
+
                 {filtered.map(event => (
                   <button
                     key={event.id}
                     onClick={() => setSelectedEventId(event.slug)}
                     className="group w-full flex gap-4 p-4 rounded-xl border border-slate-200 hover:border-blue-300 hover:shadow-sm transition-all text-left"
                   >
-                    <div className={`w-1 rounded-full flex-shrink-0 ${typeBarColor[event.type] ?? 'bg-slate-400'}`} aria-hidden="true" />
+                    <div
+                      className={`w-1 rounded-full flex-shrink-0 ${typeBarColor[event.type] ?? 'bg-slate-400'
+                        }`}
+                    />
+
                     <div className="flex-1 min-w-0">
-                      <div className="font-semibold text-slate-900 text-sm font-display group-hover:text-blue-600 transition-colors">{event.title}</div>
-                      <div className="text-slate-500 text-xs mt-0.5">{event.date} · {event.time} · {event.location}</div>
+                      <div className="font-semibold text-slate-900 text-sm font-display group-hover:text-blue-600">
+                        {event.title}
+                      </div>
+
+                      <div className="text-slate-500 text-xs mt-0.5">
+                        {event.date} · {event.time} · {event.location}
+                      </div>
                     </div>
-                    <span className={`self-start px-2.5 py-1 rounded-full text-xs font-medium flex-shrink-0 ${typeColors[event.type] ?? 'bg-slate-100 text-slate-600'}`}>{event.type}</span>
+
+                    <span
+                      className={`self-start px-2.5 py-1 rounded-full text-xs font-medium ${typeColors[event.type] ?? 'bg-slate-100 text-slate-600'
+                        }`}
+                    >
+                      {event.type}
+                    </span>
                   </button>
                 ))}
               </div>

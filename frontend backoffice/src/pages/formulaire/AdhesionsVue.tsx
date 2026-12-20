@@ -1,13 +1,11 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Check, Download, FileText, MessageSquareWarning, Search, ShieldCheck, ThumbsDown, ThumbsUp } from "lucide-react";
+import { Check, MessageSquareWarning, Search, ShieldCheck, ThumbsDown, ThumbsUp } from "lucide-react";
 import { STATUTS, TYPES, labelOf } from "@/constants";
 import { useAction, useDonnee, useListe } from "@/hooks/useApi";
 import { useDebounce } from "@/hooks/useDebounce";
-import { useToast } from "@/context/ToastContext";
-import { apiError, downloadFile } from "@/lib/api";
 import { cn } from "@/lib/cn";
-import { formatDate, formatDateTime, formatSize } from "@/lib/format";
+import { formatDate, formatDateTime } from "@/lib/format";
 import { Badge, StatusBadge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { InfoRow } from "@/components/ui/Card";
@@ -17,6 +15,7 @@ import { SearchInput, Select } from "@/components/ui/Field";
 import { Drawer, useConfirm } from "@/components/ui/Modal";
 import { Pagination } from "@/components/ui/Pagination";
 import { Barre, Erreur } from "@/components/shared";
+import { PiecesJointes } from "@/components/PiecesJointes";
 import type { DemandeAdhesion, DemandeAdhesionResume, StatutDemandeAdhesion } from "@/types";
 
 const ETAPES: StatutDemandeAdhesion[] = ["DEMANDE_RECUE", "VERIFICATION", "COMPLEMENT_DEMANDE", "VALIDATION_EN_COURS", "DECISION_COMMUNIQUEE"];
@@ -76,7 +75,6 @@ export function AdhesionsVue() {
 function DetailAdhesion({ id, onClose }: { id: number; onClose: () => void }) {
     const { data: d, isLoading } = useDonnee<DemandeAdhesion>(`/admin/forms/memberships/${id}`);
     const action = useAction(["/admin/forms"]);
-    const toast = useToast();
     const { confirm, dialog } = useConfirm();
     if (isLoading || !d) return <Drawer open onClose={onClose} title="Demande d'adhésion"><div className="flex justify-center py-16"><Spinner /></div></Drawer>;
 
@@ -84,13 +82,21 @@ function DetailAdhesion({ id, onClose }: { id: number; onClose: () => void }) {
     const morale = d.typeDemandeur === "PERSONNE_MORALE";
     const etape = (statut: "VERIFICATION" | "VALIDATION_EN_COURS") =>
         action.mutate({ method: "post", path: `/admin/forms/memberships/${id}/step`, data: { statut }, succes: `Dossier passé à l'étape « ${labelOf(STATUTS.adhesion, statut)} »` });
+    const piecesRestantes = (() => {
+        const deja = new Set(d.pieces.map((p) => p.typePiece));
+        const AUTRES = "Autres pièces (facultatif)";
+        const base = ["Statuts de l'association","Règlement intérieur","Récépissé de déclaration","Procès-verbal de l'assemblée générale constitutive","Liste des membres du bureau"] as const;
+        return [...base.filter((p) => !deja.has(p)), AUTRES];
+    })();
     const complement = () =>
         confirm({
             title: "Demander un complément",
-            message: d.email ? `Le message sera envoyé à ${d.email}.` : "Aucun e-mail : contactez le demandeur par téléphone (" + d.telephone + ").",
+            message: (piecesRestantes.length <= 1
+                ? "Tous les documents demandables ont déjà été reçus. Vous pouvez uniquement demander des « Autres pièces » en précisant lesquelles."
+                : d.email ? `Le message sera envoyé à ${d.email}.` : "Aucun e-mail : contactez le demandeur par téléphone (" + d.telephone + ")."),
             confirmLabel: "Envoyer la demande",
-            requireReason: { label: "Informations ou pièces manquantes", placeholder: "Ex. : copie du récépissé de déclaration…" },
-            onConfirm: (message) => action.mutateAsync({ method: "post", path: `/admin/forms/memberships/${id}/step`, data: { statut: "COMPLEMENT_DEMANDE", message }, succes: "Complément demandé" }),
+            requirePieces: piecesRestantes,
+            onConfirm: (payload: any) => action.mutateAsync({ method: "post", path: `/admin/forms/memberships/${id}/step`, data: { statut: "COMPLEMENT_DEMANDE", ...payload }, succes: "Complément demandé" }),
         });
     const comptes = morale ? [d.representantEmail, d.secretaireEmail, d.tresorierEmail].filter(Boolean).length : d.email ? 1 : 0;
     const accepter = () =>
@@ -111,8 +117,6 @@ function DetailAdhesion({ id, onClose }: { id: number; onClose: () => void }) {
             requireReason: { label: "Motif du refus" },
             onConfirm: (motif) => action.mutateAsync({ method: "post", path: `/admin/forms/memberships/${id}/decision`, data: { decision: "REFUSEE", motif }, succes: "Demande refusée" }),
         });
-    const piece = (p: DemandeAdhesion["pieces"][number]) =>
-        downloadFile(`/admin/forms/memberships/${id}/attachments/${p.id}`, undefined, p.nomFichier).catch((e) => toast.error("Téléchargement impossible", apiError(e).message));
 
     return (
         <>
@@ -148,7 +152,19 @@ function DetailAdhesion({ id, onClose }: { id: number; onClose: () => void }) {
                         })}
                     </ol>
                     {d.decision && <Alert kind={d.decision === "ACCEPTEE" ? "success" : "error"} title={`Décision : ${labelOf(STATUTS.decision, d.decision)} le ${formatDate(d.dateDecision)}`}>{d.motifDecision ?? (d.adherent ? `Adhérent n° ${d.adherent.numeroAdherent}` : undefined)}</Alert>}
-                    {d.statut === "COMPLEMENT_DEMANDE" && d.complementDemande && <Alert kind="warning" title="Complément demandé">{d.complementDemande}</Alert>}
+                    {d.statut === "COMPLEMENT_DEMANDE" && ((d.complementPieces?.length ?? 0) > 0 || d.complementDemande) && (
+                        <Alert kind="warning" title="Complément demandé">
+                            {(d.complementPieces?.length ?? 0) > 0 && (
+                                <div>
+                                    <p className="font-medium">Documents demandés :</p>
+                                    <ul className="mt-1 list-disc pl-5">
+                                        {d.complementPieces!.map((p) => <li key={p}>{p}</li>)}
+                                    </ul>
+                                </div>
+                            )}
+                            {d.complementDemande && <p className={d.complementPieces?.length ? "mt-2" : ""}><span className="font-medium">Précision :</span> {d.complementDemande}</p>}
+                        </Alert>
+                    )}
 
                     <section>
                         <h3 className="mb-1 font-semibold">Demande</h3>
@@ -195,20 +211,15 @@ function DetailAdhesion({ id, onClose }: { id: number; onClose: () => void }) {
 
                     <section>
                         <h3 className="mb-2 font-semibold">Pièces jointes ({d.pieces.length})</h3>
-                        {d.pieces.length ? (
-                            <ul className="divide-y divide-line rounded-lg border border-line">
-                                {d.pieces.map((p) => (
-                                    <li key={p.id} className="flex items-center gap-3 px-3 py-2 text-sm">
-                                        <FileText className="size-4 text-brand-600" aria-hidden />
-                                        <span className="min-w-0 flex-1"><span className="font-medium">{p.typePiece}</span><span className="block truncate text-xs text-muted">{p.nomFichier} · {formatSize(p.taille)}</span></span>
-                                        <Button size="sm" variant="ghost" icon={<Download className="size-4" />} onClick={() => piece(p)}>Télécharger</Button>
-                                    </li>
-                                ))}
-                            </ul>
-                        ) : <p className="text-sm text-muted">Aucune pièce jointe.</p>}
+                        <PiecesJointes
+                            fichiers={d.pieces.map((p) => ({ id: p.id, nomFichier: p.nomFichier, taille: p.taille, libelle: p.typePiece, mimeType: p.mimeType }))}
+                            chemin={(f) => `/admin/forms/memberships/${id}/attachments/${f.id}`}
+                            paramsTelechargement={{ download: 1 }}
+                        />
                     </section>
                 </div>
             </Drawer>
+
             {dialog}
         </>
     );

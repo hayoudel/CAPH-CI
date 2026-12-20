@@ -109,6 +109,7 @@ export class PublicMembershipsService {
             statut: d.statut,
             statutLibelle: d.decision === "ACCEPTEE" ? "Adhésion acceptée" : d.decision === "REFUSEE" ? "Demande non retenue" : LIBELLES_STATUT_ADHESION[d.statut],
             complementDemande: d.statut === "COMPLEMENT_DEMANDE" ? d.complementDemande : null,
+            complementPieces: d.statut === "COMPLEMENT_DEMANDE" ? (d.complementPieces ?? []) : [],
             decision: d.decision,
             motifDecision: d.decision === "REFUSEE" ? d.motifDecision : null,
             dateDecision: d.dateDecision,
@@ -122,9 +123,15 @@ export class PublicMembershipsService {
     async completer(dto: ComplementMultipartDto, fichiers: Express.Multer.File[] = []) {
         const d = await this.trouver(dto);
         if (d.statut !== "COMPLEMENT_DEMANDE") throw new BadRequestException("Aucun complément n'est demandé pour ce dossier.");
-        if (!fichiers.length && !dto.message?.trim()) throw new BadRequestException("Joignez les pièces demandées ou un message.");
-        if (d.pieces.length + fichiers.length > PIECES_MAX * 2) throw new BadRequestException("Nombre maximum de pièces atteint pour ce dossier.");
+                const demandes = (d.complementPieces ?? []).filter((p) => p !== "Autres pièces (facultatif)");
+        if (!fichiers.length) throw new BadRequestException("Joignez les documents demandés.");
+        if (d.pieces.length + fichiers.length > PIECES_MAX) throw new BadRequestException(`Nombre maximum de ${PIECES_MAX} pièces atteint pour ce dossier.`);
         const types = this.lireTypes(dto.typesPieces, fichiers.length);
+        for (const attendu of demandes) {
+            if (!types.includes(attendu)) {
+                throw new BadRequestException(`Document manquant : ${attendu}.`);
+            }
+        }
         const pieces = [];
         for (const [i, f] of fichiers.entries()) {
             const e = await this.uploads.enregistrer(f, true);
@@ -136,7 +143,7 @@ export class PublicMembershipsService {
         await this.prisma.demandeAdhesion.update({
             where: { id: d.id },
             data: {
-                statut: "VERIFICATION", complementDemande: complement, pieces: { create: pieces },
+                statut: "VERIFICATION", complementDemande: complement, complementRecuLe: new Date(), pieces: { create: pieces },
             },
         });
         await this.journal.enregistrer({

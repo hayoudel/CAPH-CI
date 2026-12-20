@@ -34,8 +34,8 @@ export const useAction = (invalider: string[] = []) => {
         onSuccess: (_r, v) => {
             for (const prefixe of invalider) qc.invalidateQueries({ predicate: (q) => typeof q.queryKey[0] === "string" && (q.queryKey[0] as string).startsWith(prefixe) });
             qc.invalidateQueries({ queryKey: ["/admin/dashboard"] as QueryKey });
-            // Une demande traitée disparaît aussitôt de la cloche de notifications
-            qc.invalidateQueries({ queryKey: ["notifications"] as QueryKey });
+            // Rafraîchir les notifications/badges (formulaires + OPH)
+            qc.invalidateQueries({ predicate: (q) => Array.isArray(q.queryKey) && q.queryKey[0] === "notifications" });
             if (v.succes) toast.success(v.succes);
         },
         onError: (e, v) => {

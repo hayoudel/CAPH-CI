@@ -1,3 +1,5 @@
+import { Globe } from 'lucide-react';
+import { LienFleche } from '../../ui/LienFleche';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
@@ -42,15 +44,17 @@ export function VisibilityPage() {
       </div>
       <Flash notice={notice} />
       <form className="panel" onSubmit={submit} noValidate aria-labelledby="choix">
-        <h2 id="choix" className="panel__title">Coordonnées publiées</h2>
+        <h2 id="choix" className="stat__tete"><span className="icon-tile icon-tile--sm" aria-hidden="true"><Globe size={18} /></span>Coordonnées publiées</h2>
         <p className="muted">Le nom, le sigle, la ville, la région, la présentation et les types de handicap sont toujours affichés. Les coordonnées viennent de la page <Link to="/espace/organisation">Mon organisation</Link>.</p>
+        <div className="options">
         <Checkbox label={`Montrer le téléphone${o?.telephone ? ` (${o.telephone})` : ' (non renseigné)'}`} checked={v.publierTelephone} disabled={!editable} onChange={(e) => setV({ ...v, publierTelephone: e.target.checked })} />
         <Checkbox label={`Montrer l’e-mail${o?.email ? ` (${o.email})` : ' (non renseigné)'}`} checked={v.publierEmail} disabled={!editable} onChange={(e) => setV({ ...v, publierEmail: e.target.checked })} />
         <Checkbox label={`Montrer l’adresse du siège${o?.siege ? ` (${o.siege})` : ' (non renseignée)'}`} checked={v.publierAdresse} disabled={!editable} onChange={(e) => setV({ ...v, publierAdresse: e.target.checked })} />
+        </div>
         {editable ? <div className="form-actions"><Button type="submit" loading={save.isPending}>Enregistrer mes choix</Button></div>
           : <p className="item__meta">Seul le Représentant habilité peut modifier ces choix.</p>}
       </form>
-      {o && <p><Link to={`/annuaire/${o.id}`}>Voir la fiche de mon organisation dans l’annuaire</Link></p>}
+      {o && <p><LienFleche to={`/annuaire/${o.id}`}>Voir la fiche de mon organisation dans l’annuaire</LienFleche></p>}
     </div>
   );
 }

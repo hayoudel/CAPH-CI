@@ -115,8 +115,7 @@ export const handlers = [
   ...list('organizations', data.organizations),
   http.get(`${BASE}/media`, async () => { await delay(LATENCY); return HttpResponse.json(data.media); }),
   ...list('resources', data.resources),
-  // Aucun témoignage réel n'est disponible : la liste reste vide (jamais de témoignage inventé).
-  http.get(`${BASE}/testimonials`, async () => { await delay(LATENCY); return HttpResponse.json([]); }),
+
 http.get(`${BASE}/forms/partnership/status/:reference`, async ({ params }) => {
   await delay(LATENCY);
   const reference = String(params.reference).toUpperCase();

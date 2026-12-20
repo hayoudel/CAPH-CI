@@ -202,7 +202,7 @@ export class PublicController {
     @ApiTags("Public · Agenda")
     @ApiOperation({
         summary: "Agenda des événements",
-        description: "Événements publiés sur une période (par défaut : aujourd'hui → +90 jours), pour la vue calendrier ou liste.",
+        description: "Événements publiés sur une période (par défaut : aujourd'hui → +90 jours). `periode=toutes` renvoie tous les événements publiés, sans limite de période.",
     })
     @Get("events")
     evenements(@Query() q: PublicEventsQueryDto) {
@@ -258,6 +258,18 @@ export class PublicController {
         summary: "Télécharger un document public",
         description: "Renvoie le fichier et incrémente le compteur de téléchargements.",
     })
+    @ApiTags("Public · Ressources")
+@ApiOperation({
+    summary: "Prévisualiser un document public",
+    description: "Affiche le document dans le navigateur sans incrémenter le compteur de téléchargements.",
+})
+@Get("documents/:id/preview")
+previsualiser(
+    @Param("id", ParseIntPipe) id: number,
+    @Res() res: Response,
+) {
+    return this.service.previsualiserDocument(id, res);
+}
     @Get("documents/:id/download")
     telecharger(@Param("id", ParseIntPipe) id: number, @Res() res: Response) {
         return this.service.telechargerDocument(id, res);
@@ -298,7 +310,7 @@ export class PublicController {
     @ApiTags("Public · Cabinet de conseil")
     @ApiOperation({
         summary: "Cabinet de conseil et formation",
-        description: "Domaines d'expertise, catalogue des formations publiées et brochure téléchargeable.",
+        description: "Informations du cabinet (infos), services actifs (expertises), formations publiées, catalogue le plus récent (catalogue) et tous les catalogues publiés (catalogues).",
     })
     @Get("consulting")
     cabinet() {

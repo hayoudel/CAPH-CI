@@ -18,6 +18,7 @@ import { NewsModule } from "./modules/news/news.module";
 import { OphModule } from "./modules/oph/oph.module";
 import { OpportunitiesModule } from "./modules/opportunities/opportunities.module";
 import { PartnersModule } from "./modules/partners/partners.module";
+import { CabinetModule } from "./modules/cabinet/cabinet.module";
 import { ProjectsModule } from "./modules/projects/projects.module";
 import { PublicModule } from "./modules/public/public.module";
 import { ReferencesModule } from "./modules/references/references.module";
@@ -49,6 +50,7 @@ import { PrismaModule } from "./prisma/prisma.module";
         OphModule,
         OpportunitiesModule,
         PartnersModule,
+        CabinetModule,
         ProjectsModule,
         PublicModule,
         ReferencesModule,

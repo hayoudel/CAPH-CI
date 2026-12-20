@@ -469,9 +469,12 @@ model DemandeAdhesion {
   membreHonoraire Boolean               @default(false)
   statut          StatutDemandeAdhesion @default(DEMANDE_RECUE)
   decision        DecisionAdhesion?
-  motifDecision   String?
+  motifDecision     String?
   complementDemande String?
-  dateDecision    DateTime?
+  complementPieces  String[]  @default([])
+  /// Date de la dernière réponse du demandeur à un complément (remis à null quand l'admin fait avancer le dossier)
+  complementRecuLe  DateTime?
+  dateDecision      DateTime?
   // Renouvellement : adhérent existant. Première adhésion acceptée : adhérent créé.
   adherentId      Int?
   adherent        Adherent?             @relation(fields: [adherentId], references: [id], onDelete: SetNull)
@@ -721,6 +724,7 @@ model Evenement {
   journeeEntiere     Boolean           @default(false)
   lieu               String?
   description        String?           @db.Text
+  imageUrl           String?
   delegationId       Int?
   delegation         Delegation?       @relation(fields: [delegationId], references: [id], onDelete: SetNull)
   inscriptionOuverte Boolean           @default(false)
@@ -766,20 +770,22 @@ model HistoireImpact {
 }
 
 model Partenaire {
-  id             Int         @id @default(autoincrement())
+  id             Int          @id @default(autoincrement())
   nom            String
   sigle          String?
-  typeId         Int
-  type           Referentiel @relation("PartenaireType", fields: [typeId], references: [id])
+  typeId         Int?
+  type           Referentiel? @relation("PartenaireType", fields: [typeId], references: [id])
   pays           String?
   logoUrl        String?
   siteWeb        String?
-  description    String?     @db.Text
-  visibleAccueil Boolean     @default(true)
-  actif          Boolean     @default(true)
-  ordre          Int         @default(0)
-  createdAt      DateTime    @default(now())
-  updatedAt      DateTime    @updatedAt
+  description    String?      @db.Text
+  dateDebut      DateTime?    @db.Date
+  dateFin        DateTime?    @db.Date
+  visibleAccueil Boolean      @default(true)
+  actif          Boolean      @default(true)
+  ordre          Int          @default(0)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
 
   projets ProjetPartenaire[]
 
@@ -963,10 +969,12 @@ model MessageContact {
 model DemandePartenariat {
   id                 Int              @id @default(autoincrement())
   organisation       String
+  typeOrganisation   String
   responsable        String
   fonction           String?
   telephone          String
   email              String
+  siteWeb            String?
   domainePartenariat String
   typeCollaboration  String
   message            String           @db.Text

@@ -13,7 +13,7 @@ import { ActivityLogService } from "../activity-log/activity-log.service";
 import { InvitationsService } from "../auth/invitations.service";
 import { UploadsService } from "../uploads/uploads.service";
 import { AdhesionQueryDto, DecisionDto, EtapeDto } from "./dto/memberships.dto";
-import { LIBELLES_STATUT_ADHESION, SELECT_LISTE, nomDemandeur } from "./memberships.constants";
+import { AUTRES_PIECES_COMPLEMENT, LIBELLES_STATUT_ADHESION, SELECT_LISTE, nomDemandeur } from "./memberships.constants";
 
 @Injectable()
 export class MembershipsService {
@@ -31,6 +31,7 @@ export class MembershipsService {
             statut: q.statut,
             typeDemandeur: q.typeDemandeur,
             nature: q.nature,
+            ...(q.complementRecu === "1" ? { complementRecuLe: { not: null } } : {}),
             OR: recherche(q.q, ["numeroDossier", "denomination", "nom", "prenoms", "email", "telephone"]),
         };
         const [items, total] = await this.prisma.$transaction([
@@ -63,12 +64,37 @@ export class MembershipsService {
     async etape(id: number, dto: EtapeDto, user: UtilisateurConnecte) {
         const d = await this.prisma.demandeAdhesion.findUniqueOrThrow({ where: { id } });
         if (d.statut === "DECISION_COMMUNIQUEE") throw new BadRequestException("La décision a déjà été communiquée pour ce dossier.");
+
+        const complement = dto.statut === "COMPLEMENT_DEMANDE";
+        const pieces = complement ? [...new Set(dto.piecesManquantes ?? [])] : (d.complementPieces ?? []);
+        const message = dto.message?.trim() || null;
+        if (complement && pieces.length === 0) {
+            throw new BadRequestException("Sélectionnez au moins une pièce manquante.");
+        }
+        if (complement) {
+            const dejaFournies = new Set(((await this.prisma.demandeAdhesionPiece.findMany({ where: { demandeId: id }, select: { typePiece: true } })) ?? []).map((p) => p.typePiece));
+            const deja = pieces.filter((p) => p !== AUTRES_PIECES_COMPLEMENT && dejaFournies.has(p));
+            if (deja.length > 0) throw new BadRequestException(`Document(s) déjà reçu(s) : ${deja.join(", ")}.`);
+        }
+        if (complement && pieces.includes(AUTRES_PIECES_COMPLEMENT) && !message) {
+            throw new BadRequestException("Précisez les autres pièces demandées.");
+        }
+
         const maj = await this.prisma.demandeAdhesion.update({
             where: { id },
-            data: { statut: dto.statut, traiteeParId: user.id, complementDemande: dto.statut === "COMPLEMENT_DEMANDE" ? dto.message : d.complementDemande },
+            data: {
+                statut: dto.statut,
+                traiteeParId: user.id,
+                complementRecuLe: null,
+                complementDemande: complement ? message : d.complementDemande,
+                complementPieces: complement ? pieces : d.complementPieces,
+            },
             select: SELECT_LISTE,
         });
-        if (dto.statut === "COMPLEMENT_DEMANDE" && d.email) {
+
+        if (complement && d.email) {
+            const listePieces = pieces.map((p) => `- ${p}`).join("\n");
+            const texte = message ? `${listePieces}\n\nPrécision : ${message}` : listePieces;
             await this.mail.notifier({
                 to: d.email,
                 subject: `Dossier ${d.numeroDossier} : informations complémentaires demandées`,
@@ -77,7 +103,7 @@ export class MembershipsService {
                     titre: "Complément demandé",
                     salutation: "Bonjour,",
                     paragraphes: ["Pour poursuivre l'étude de votre demande d'adhésion, merci de nous transmettre les éléments suivants."],
-                    encadre: { ton: "alerte", titre: "Éléments à fournir", texte: dto.message! },
+                    encadre: { ton: "alerte", titre: "Éléments à fournir", texte },
                     details: [
                         ["N° de dossier", d.numeroDossier],
                         ["Étape", "Complément demandé"],
@@ -86,10 +112,10 @@ export class MembershipsService {
                 },
             });
         }
+
         await this.tracer(user, `Dossier ${d.numeroDossier} : ${LIBELLES_STATUT_ADHESION[dto.statut]}`, id);
         return { ...maj, nomDemandeur: nomDemandeur(maj) };
     }
-
     /** Décision finale. Acceptation : création (ou réactivation) de l'adhérent et invitation des comptes. */
     async decider(id: number, dto: DecisionDto, user: UtilisateurConnecte) {
         const d = await this.prisma.demandeAdhesion.findUniqueOrThrow({ where: { id } });
@@ -99,7 +125,7 @@ export class MembershipsService {
         if (dto.decision === "REFUSEE") {
             await this.prisma.demandeAdhesion.update({
                 where: { id },
-                data: { statut: "DECISION_COMMUNIQUEE", decision: "REFUSEE", motifDecision: dto.motif, dateDecision: new Date(), traiteeParId: user.id },
+                data: { statut: "DECISION_COMMUNIQUEE", complementRecuLe: null, decision: "REFUSEE", motifDecision: dto.motif, dateDecision: new Date(), traiteeParId: user.id },
             });
             if (d.email) {
                 await this.mail.notifier({
@@ -229,6 +255,7 @@ export class MembershipsService {
                 where: { id },
                 data: {
                     statut: "DECISION_COMMUNIQUEE",
+                    complementRecuLe: null,
                     decision: "ACCEPTEE",
                     motifDecision: null,
                     dateDecision: new Date(),
@@ -264,9 +291,18 @@ export class MembershipsService {
         return this.detail(id);
     }
 
-    async piece(id: number, pieceId: number, res: Response) {
+    async piece(id: number, pieceId: number, res: Response, telecharger = false) {
         const piece = await this.prisma.demandeAdhesionPiece.findFirstOrThrow({ where: { id: pieceId, demandeId: id } });
-        res.download(this.uploads.chemin(piece.fichierUrl), piece.nomFichier);
+        const chemin = this.uploads.chemin(piece.fichierUrl);
+        if (telecharger) return res.download(chemin, piece.nomFichier);
+        const type = piece.mimeType || "application/octet-stream";
+        const ascii = piece.nomFichier.normalize("NFD").replace(/[^\x20-\x7e]/g, "").replace(/"/g, "");
+        return res.sendFile(chemin, {
+            headers: {
+                "Content-Type": type,
+                "Content-Disposition": `inline; filename="${ascii || "piece"}"; filename*=UTF-8''${encodeURIComponent(piece.nomFichier)}`,
+            },
+        });
     }
 
     private tracer(user: UtilisateurConnecte, action: string, id: number) {

@@ -7,7 +7,9 @@ import { useFormulaire } from "@/hooks/useFormulaire";
 import { nomOrganisation, useOrganisations, useReferentiels } from "@/hooks/useReferentiels";
 import { cn } from "@/lib/cn";
 import { formatDateLong, formatDateTime, formatTime, toInputDate } from "@/lib/format";
+import { fileUrl } from "@/lib/api";
 import { Button, IconButton } from "@/components/ui/Button";
+import { FileDropzone } from "@/components/ui/FileDropzone";
 import { Card, InfoRow } from "@/components/ui/Card";
 import { Alert, EmptyState, Spinner } from "@/components/ui/Feedback";
 import { Checkbox, Input, SearchInput, Select, Textarea } from "@/components/ui/Field";
@@ -154,6 +156,7 @@ export default function AgendaPage() {
                             <InfoRow label="Délégation">{detail.delegation?.nom}</InfoRow>
                             <InfoRow label="Inscriptions">{detail.inscriptionOuverte ? `Ouvertes${detail.placesMax ? ` · ${detail._count?.inscriptions ?? 0} / ${detail.placesMax} places` : ` · ${detail._count?.inscriptions ?? 0} inscrit(s)`}` : "Fermées"}</InfoRow>
                         </dl>
+                        {detail.imageUrl && <img src={fileUrl(detail.imageUrl)} alt={detail.titre} className="max-h-72 w-full rounded-lg object-cover" />}
                         {detail.description && <p className="whitespace-pre-line text-sm">{detail.description}</p>}
                     </div>
                 </Drawer>
@@ -175,7 +178,7 @@ function FormulaireEvenement({ init, onClose }: { init: Evenement | { date: stri
     const f = useFormulaire({
         titre: e?.titre ?? "", typeId: versChaine(e?.typeId), date: e ? toInputDate(e.dateDebut) : (init as { date: string }).date,
         heure: e ? heure(e.dateDebut) : "09:00", dateFin: toInputDate(e?.dateFin), heureFin: heure(e?.dateFin), journeeEntiere: e?.journeeEntiere ?? false,
-        lieu: e?.lieu ?? "", description: e?.description ?? "", adherentId: versChaine(e?.adherentId), delegationId: versChaine(e?.delegationId),
+        lieu: e?.lieu ?? "", description: e?.description ?? "", imageUrl: e?.imageUrl ?? "", adherentId: versChaine(e?.adherentId), delegationId: versChaine(e?.delegationId),
         inscriptionOuverte: e?.inscriptionOuverte ?? false, placesMax: e?.placesMax ? String(e.placesMax) : "",
     });
     const v = f.valeurs;
@@ -187,7 +190,7 @@ function FormulaireEvenement({ init, onClose }: { init: Evenement | { date: stri
             () => {
                 const corps = {
                     titre: v.titre.trim(), typeId: Number(v.typeId), dateDebut: debut().toISOString(), dateFin: fin()?.toISOString() ?? null,
-                    journeeEntiere: v.journeeEntiere, lieu: v.lieu, description: v.description, adherentId: versId(v.adherentId), delegationId: versId(v.delegationId),
+                    journeeEntiere: v.journeeEntiere, lieu: v.lieu, description: v.description, imageUrl: v.imageUrl || null, adherentId: versId(v.adherentId), delegationId: versId(v.delegationId),
                     inscriptionOuverte: v.inscriptionOuverte, placesMax: v.placesMax ? Number(v.placesMax) : null,
                 };
                 return e
@@ -222,6 +225,17 @@ function FormulaireEvenement({ init, onClose }: { init: Evenement | { date: stri
                 </Grille>
                 <Input label="Lieu" value={v.lieu} onChange={(x) => f.set("lieu", x.target.value)} />
                 <Textarea label="Description" rows={4} value={v.description} onChange={(x) => f.set("description", x.target.value)} />
+                <div className="space-y-2">
+                    <p className="text-[13px] font-semibold">Image</p>
+                    {v.imageUrl ? (
+                        <div className="flex items-start gap-3">
+                            <img src={fileUrl(v.imageUrl)} alt="Aperçu de l'image de l'événement" className="h-24 w-36 rounded-lg border border-line object-cover" />
+                            <Button variant="ghost" size="sm" onClick={() => f.set("imageUrl", "")}>Retirer l'image</Button>
+                        </div>
+                    ) : (
+                        <FileDropzone compact accept="image/jpeg,image/png,image/webp" hint="JPG, PNG ou WebP — 25 Mo maximum" onUploaded={(x) => f.set("imageUrl", x.url)} />
+                    )}
+                </div>
                 <Grille>
                     <Select label="Organisation" options={orgs.options} value={v.adherentId} onChange={(x) => f.set("adherentId", x.target.value)} />
                     <Select label="Délégation" options={(delegations ?? []).map((d) => ({ value: String(d.id), label: d.nom }))} placeholder="Aucune" value={v.delegationId} onChange={(x) => f.set("delegationId", x.target.value)} />

@@ -26,7 +26,7 @@ export type StatutValidation = "EN_ATTENTE" | "VALIDEE" | "REFUSEE";
 export type ListeReferentiel = "REGION" | "CATEGORIE_ACTUALITE" | "TYPE_OPPORTUNITE" | "SECTEUR" | "TYPE_EVENEMENT" | "TYPE_HANDICAP" | "TYPE_PARTENAIRE" | "CATEGORIE_DOCUMENT" | "PUBLIC_CIBLE";
 export type Referentiel = OptionRef & { liste: ListeReferentiel; ordre: number };
 export type ListeRef = { liste: ListeReferentiel; libelle: string; module: string; actives: number; options: Referentiel[] };
-export type Domaine = { id: number; slug: string; titre: string; icone: string | null; resume: string | null; actif: boolean; ordre: number };
+export type Domaine = { id: number; slug: string; titre: string; icone: string | null; resume: string | null; contenu?: string | null; actif: boolean; ordre: number };
 
 type Validation = {
     adherent: AdherentRef | null; adherentId: number | null; soumisPar: Personne | null;
@@ -61,7 +61,7 @@ export type Opportunite = Validation & {
 
 export type Evenement = Validation & {
     id: number; titre: string; slug: string; type: OptionRef; typeId: number; dateDebut: string; dateFin: string | null; journeeEntiere: boolean;
-    lieu: string | null; description: string | null; delegation: { id: number; nom: string } | null; delegationId: number | null;
+    lieu: string | null; description: string | null; imageUrl: string | null; delegation: { id: number; nom: string } | null; delegationId: number | null;
     inscriptionOuverte: boolean; placesMax: number | null; statut: StatutPublication; validePar: Personne | null;
     _count?: { inscriptions: number }; createdAt: string;
 };
@@ -122,8 +122,8 @@ export type Delegation = {
 };
 
 export type Partenaire = {
-    id: number; nom: string; sigle: string | null; type: OptionRef; typeId: number; pays: string | null; logoUrl: string | null;
-    siteWeb: string | null; description: string | null; visibleAccueil: boolean; actif: boolean; ordre: number; _count: { projets: number };
+    id: number; nom: string; sigle: string | null; type: OptionRef | null; typeId: number | null; pays: string | null; logoUrl: string | null;
+    siteWeb: string | null; description: string | null; dateDebut: string | null; dateFin: string | null; visibleAccueil: boolean; actif: boolean; ordre: number; _count: { projets: number };
 };
 
 export type Visibilite = "PUBLIC" | "MEMBRES" | "INTERNE";
@@ -154,11 +154,11 @@ export type StatutDemandeAdhesion = "DEMANDE_RECUE" | "VERIFICATION" | "COMPLEME
 export type DemandeAdhesionResume = {
     id: number; numeroDossier: string; nature: "PREMIERE_ADHESION" | "RENOUVELLEMENT"; typeDemandeur: "PERSONNE_MORALE" | "PERSONNE_PHYSIQUE";
     membreHonoraire: boolean; statut: StatutDemandeAdhesion; decision: "ACCEPTEE" | "REFUSEE" | null; nomDemandeur: string;
-    telephone: string; email: string | null; createdAt: string; updatedAt: string;
+    telephone: string; email: string | null; createdAt: string; updatedAt: string; complementRecuLe?: string | null;
     delegationSollicitee: { id: number; nom: string } | null; traiteePar: Personne | null;
 };
 export type DemandeAdhesion = DemandeAdhesionResume & {
-    motifDecision: string | null; complementDemande: string | null; dateDecision: string | null; motifDerogation: string | null;
+    motifDecision: string | null; complementDemande: string | null; complementPieces?: string[]; dateDecision: string | null; motifDerogation: string | null;
     delegationDerogatoire: { id: number; nom: string } | null;
     denomination: string | null; siege: string | null; domaineZoneIntervention: string | null; numeroRecepisse: string | null;
     representantNom: string | null; representantFonction: string | null; representantTelephone: string | null; representantEmail: string | null;
@@ -167,7 +167,7 @@ export type DemandeAdhesion = DemandeAdhesionResume & {
     nom: string | null; prenoms: string | null; dateNaissance: string | null; lieuNaissance: string | null; pays: string | null; ville: string | null;
     commune: string | null; quartier: string | null; profession: string | null; categoriePersonne: string | null; categoriePrecision: string | null;
     typeHandicap: OptionRef | null; besoinsAmenagement: string | null; tuteurNom: string | null; tuteurContact: string | null;
-    pieces: { id: number; typePiece: string; nomFichier: string; taille: number }[];
+    pieces: { id: number; typePiece: string; nomFichier: string; taille: number; mimeType?: string | null }[];
     adherent: { id: number; numeroAdherent: string } | null;
 };
 
@@ -194,3 +194,18 @@ export type RoleInfo = { value: Role; label: string; description: string; espace
 export type EntreeJournal = { id: number; horodatage: string; userId: number | null; utilisateurNom: string; module: string; action: string };
 
 export type FichierEnvoye = { url: string; nomFichier: string; mimeType: string; taille: number };
+
+// ─── Cabinet de conseil ───
+export type CabinetService = { id: number; slug: string; titre: string; description: string | null; icone: string | null; ordre: number; actif: boolean; _count: { formations: number; devis: number } };
+export type CabinetFormation = {
+    id: number; slug: string; titre: string; expertiseId: number | null; expertise: { id: number; titre: string } | null; description: string | null;
+    duree: string | null; publicVise: string | null; modalite: string | null; prix: number | null; dateSession: string | null; lieu: string | null;
+    inscriptionOuverte: boolean; placesMax: number | null; statut: StatutPublication; createdAt: string; updatedAt: string; _count: { inscriptions: number };
+};
+export type StatutDevis = "NOUVELLE" | "EN_ETUDE" | "DEVIS_ENVOYE" | "ACCEPTE" | "REFUSE";
+export type DemandeDevis = {
+    id: number; reference: string; organisation: string; nomContact: string; fonction: string | null; telephone: string; email: string;
+    expertiseId: number | null; expertise: { id: number; titre: string } | null; besoin: string; delaiSouhaite: string | null; statut: StatutDevis;
+    noteInterne: string | null; traiteePar: { id: number; nom: string; prenoms: string } | null; createdAt: string; updatedAt: string;
+};
+export type CabinetInfos = { presentation?: string; mission?: string; adresse?: string; telephone?: string; email?: string | null; horaires?: string; imageUrl?: string | null; siteWeb?: string | null };

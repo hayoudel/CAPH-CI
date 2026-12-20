@@ -7,204 +7,103 @@ import { useZodForm } from '../components/forms/useZodForm';
 import { a11y, ApiErrorAlert, ErrorSummary, FieldError } from '../components/forms/FormKit';
 import { useNavigation } from '../context/NavigationContext';
 import { useConsulting } from '../hooks/queries';
-import type { ApiConsultingExpertise } from '../types';
+import type {
+  ApiConsultingExpertise,
+  ApiConsultingFormation,
+} from '../types';
 
+import {
+  Accessibility,
+  Briefcase,
+  MonitorSmartphone,
+  Award,
+  Network,
+  Brain,
+  Languages,
+  Settings,
+  type LucideIcon,
+} from 'lucide-react';
 
-const trainings = [
-  {
-    id: 't1',
-    title: 'Sensibilisation au handicap en milieu professionnel',
-    duration: '1 jour',
-    level: 'Tous niveaux',
-    price: 'Sur devis',
-    format: 'Présentiel / Distanciel',
-    description: 'Module clé en main pour sensibiliser les collaborateurs et managers au handicap : représentations, types de handicap, communication adaptée, bonnes pratiques RH.',
-    objectives: ['Démystifier les représentations sur le handicap', 'Acquérir un vocabulaire approprié', 'Identifier les ajustements raisonnables possibles', 'Savoir accueillir et intégrer un collaborateur handicapé'],
-    audience: 'Tous collaborateurs, managers, DRH',
-    certification: false,
-  },
-  {
-    id: 't2',
-    title: 'Accessibilité numérique — standards WCAG 2.2',
-    duration: '5 jours',
-    level: 'Développeurs & UX',
-    price: 'Sur devis',
-    format: 'Présentiel / En ligne',
-    description: 'Formation intensive sur les standards d\'accessibilité web : WCAG 2.2, ARIA, tests avec lecteurs d\'écran, outils d\'audit automatique, mise en conformité.',
-    objectives: ['Maîtriser les 4 principes WCAG (POUR)', 'Utiliser les technologies d\'assistance en test', 'Auditer et corriger l\'accessibilité d\'une interface', 'Obtenir la certification d\'auditeur accessibilité'],
-    audience: 'Développeurs web, designers UX/UI, chefs de projet digital',
-    certification: true,
-  },
-  {
-    id: 't3',
-    title: 'Manager inclusif — Intégrer le handicap en équipe',
-    duration: '2 jours',
-    level: 'Managers & DRH',
-    price: 'Sur devis',
-    format: 'Présentiel',
-    description: 'Formation pratique pour les managers et DRH : comment accueillir, maintenir dans l\'emploi et manager efficacement un collaborateur en situation de handicap.',
-    objectives: ['Comprendre le cadre légal de l\'emploi des PH', 'Mener un entretien d\'intégration adapté', 'Identifier et mettre en place des aménagements de poste', 'Gérer les situations délicates avec bienveillance'],
-    audience: 'Managers de proximité, DRH, responsables d\'équipe',
-    certification: false,
-  },
-  {
-    id: 't4',
-    title: 'Communication accessible et inclusive',
-    duration: '2 jours',
-    level: 'Communicants',
-    price: 'Sur devis',
-    format: 'Présentiel / Distanciel',
-    description: 'Apprenez à produire des contenus accessibles : documents Word et PDF, présentations, réseaux sociaux, vidéos avec sous-titres, langage simple (FALC).',
-    objectives: ['Rédiger des documents accessibles', 'Créer des visuels conformes aux standards d\'accessibilité', 'Produire des vidéos accessibles (sous-titres, audiodescription)', 'Appliquer le FALC dans les communications institutionnelles'],
-    audience: 'Chargés de communication, graphistes, community managers',
-    certification: false,
-  },
-  {
-    id: 't5',
-    title: 'Stratégie RSE/ESG et handicap',
-    duration: '1 jour',
-    level: 'Dirigeants & DRH',
-    price: 'Sur devis',
-    format: 'Présentiel',
-    description: 'Formation stratégique pour les dirigeants : comment intégrer le handicap dans la politique RSE/ESG, les reporting extra-financiers et la marque employeur.',
-    objectives: ['Comprendre les enjeux RSE liés au handicap', 'Structurer un plan d\'action inclusion handicap', 'Piloter les indicateurs et le reporting handicap', 'Valoriser l\'engagement inclusion dans la communication externe'],
-    audience: 'Dirigeants, DG, Directeurs RSE, DRH',
-    certification: false,
-  },
-];
+const ICONS: Record<string, LucideIcon> = {
+  briefcase: Briefcase,
+  accessibility: Accessibility,
+  'monitor-smartphone': MonitorSmartphone,
+  award: Award,
+  network: Network,
+  brain: Brain,
+  languages: Languages,
+};
+
+const DEFAULT_ICON = Settings;
+
+const getServiceIcon = (iconName?: string | null): LucideIcon => {
+  const key = iconName?.trim().toLowerCase() ?? '';
+
+  return ICONS[key] ?? DEFAULT_ICON;
+};
 
 type Props = { showDevis?: boolean };
 
 export default function CabinetPage({ showDevis }: Props) {
-  const { data: services = [], isLoading, isError } = useConsulting();
+const {
+  data,
+  isLoading,
+  isError,
+} = useConsulting();
+
+const expertises = data?.expertises ?? [];
+const formations = data?.formations ?? [];
+const catalogue = data?.catalogue ?? null;
 
   const { navigate } = useNavigation();
   const [showForm, setShowForm] = useState(showDevis ?? false);
   const [submitted, setSubmitted] = useState(false);
-  const { register, handleSubmit, reset, formState: { errors, submitCount } } = useZodForm(quoteSchema, { organisation: '', contact: '', email: '', service: '', message: '' });
+
+const { register, handleSubmit, reset, formState: { errors, submitCount } } =
+  useZodForm(quoteSchema, {
+    organisation: '',
+    nomContact: '',
+    fonction: '',
+    telephone: '',
+    email: '',
+    expertiseId: 0,
+    besoin: '',
+    delaiSouhaite: '',
+  });
   const mutation = useMutation({ mutationFn: api.submitQuoteRequest, onSuccess: () => setSubmitted(true) });
-  const onSubmit = handleSubmit(values => mutation.mutateAsync(values).catch(() => undefined));
-  const [selectedTraining, setSelectedTraining] = useState<string | null>(null);
-
-  const training = trainings.find(t => t.id === selectedTraining);
-
-  // Training detail view
-  if (selectedTraining && training) {
-    return (
-      <>
-        <PageHero
-          title={training.title}
-          subtitle={`${training.duration} · ${training.format} · ${training.level}`}
-          breadcrumbs={[{ label: 'Cabinet de Conseil', page: 'cabinet' }, { label: 'Formations', page: 'cabinet' }, { label: training.title }]}
-          compact
-        />
-        <section className="py-12 bg-white">
-          <div className="max-w-4xl mx-auto px-4">
-            <button
-              onClick={() => setSelectedTraining(null)}
-              className="flex items-center gap-2 text-blue-600 text-sm font-medium hover:underline mb-8"
-            >
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-              </svg>
-              Retour aux formations
-            </button>
-
-            <div className="grid lg:grid-cols-3 gap-10">
-              <div className="lg:col-span-2">
-                <div className="flex flex-wrap gap-2 mb-6">
-                  <span className="px-3 py-1.5 rounded-full text-sm bg-blue-100 text-blue-700 font-medium">{training.level}</span>
-                  <span className="px-3 py-1.5 rounded-full text-sm bg-orange-100 text-orange-800 font-medium">Durée : {training.duration}</span>
-                  <span className="px-3 py-1.5 rounded-full text-sm bg-slate-100 text-slate-600">{training.format}</span>
-                  {training.certification && <span className="px-3 py-1.5 rounded-full text-sm bg-green-100 text-green-700 font-medium">🏅 Certification incluse</span>}
-                </div>
-
-                <p className="text-slate-700 leading-relaxed mb-8 text-lg">{training.description}</p>
-
-                <div className="mb-8">
-                  <h2 className="text-xl font-bold text-slate-900 font-display mb-4">Objectifs pédagogiques</h2>
-                  <ul className="space-y-3">
-                    {training.objectives.map((obj, i) => (
-                      <li key={i} className="flex gap-3 text-slate-600">
-                        <span className="w-6 h-6 rounded-full bg-blue-600 text-white text-xs flex items-center justify-center flex-shrink-0 font-bold">{i + 1}</span>
-                        <span className="pt-0.5">{obj}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                <div className="bg-blue-50 border border-blue-200 rounded-xl p-6">
-                  <h3 className="font-bold text-slate-900 font-display mb-2">Public cible</h3>
-                  <p className="text-slate-600 text-sm">{training.audience}</p>
-                </div>
-              </div>
-
-              <div className="space-y-4">
-                <div className="p-5 rounded-xl bg-slate-50 border border-slate-200 space-y-4">
-                  <h3 className="font-bold text-slate-900 font-display">Informations</h3>
-                  {[
-                    { label: 'Durée', value: training.duration },
-                    { label: 'Format', value: training.format },
-                    { label: 'Public', value: training.level },
-                    { label: 'Tarif', value: training.price },
-                  ].map(i => (
-                    <div key={i.label}>
-                      <div className="text-xs text-slate-500">{i.label}</div>
-                      <div className="font-semibold text-slate-900 text-sm">{i.value}</div>
-                    </div>
-                  ))}
-                </div>
-                <button
-                  onClick={() => { setSelectedTraining(null); setShowForm(true); }}
-                  className="w-full py-3 bg-blue-600 text-white rounded-xl font-semibold hover:bg-blue-700 transition-colors text-sm"
-                >
-                  Demander un devis
-                </button>
-                <button
-                  onClick={() => navigate('contact')}
-                  className="w-full py-3 border border-slate-200 text-slate-700 rounded-xl font-medium hover:bg-slate-50 transition-colors text-sm"
-                >
-                  Nous contacter
-                </button>
-              </div>
-            </div>
-          </div>
-        </section>
-      </>
-    );
+const onSubmit = handleSubmit(
+  (values: Parameters<typeof api.submitQuoteRequest>[0]) => {
+    mutation.mutate(values);
   }
+);
+const [selectedTraining, setSelectedTraining] = useState<number | null>(null);
+
+const training = formations.find(t => t.id === selectedTraining);
+
 
   return (
     <>
-      <PageHero
-        title="Cabinet CAPH-CI Conseil"
-        subtitle="Expertise au service de l'inclusion — Conseil, Formation, Audit et Certification pour les entreprises et institutions."
-        breadcrumbs={[{ label: 'Cabinet de Conseil' }]}
-      />
-
-      {/* Hero CTA */}
-      <div className="bg-blue-600 text-white py-10">
-        <div className="max-w-7xl mx-auto px-4 flex flex-wrap items-center justify-between gap-6">
-          <div>
-            <p className="text-blue-100 text-sm mb-1">Cabinet de conseil spécialisé</p>
-            <h2 className="text-2xl font-bold font-display">Investissez dans l'inclusion. C'est rentable et humain.</h2>
-          </div>
-          <div className="flex gap-3 flex-wrap">
-            <button onClick={() => setShowForm(true)} className="px-5 py-2.5 bg-white text-blue-600 rounded-lg font-semibold hover:bg-blue-50 transition-colors text-sm">Demander un devis</button>
-            <a
-              href="https://caph-ci.org/catalogue-2026.pdf"
-              download
-              className="px-5 py-2.5 border border-white/30 text-white rounded-lg font-medium hover:bg-white/10 transition-colors text-sm flex items-center gap-2"
-              onClick={e => e.preventDefault()}
-            >
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-              </svg>
-              Télécharger le catalogue
-            </a>
-          </div>
-        </div>
-      </div>
+ 
+<PageHero
+  title="Cabinet CAPH-CI Conseil"
+  subtitle="Expertise au service de l'inclusion — Conseil, Formation, Audit et Certification pour les entreprises et institutions."
+  breadcrumbs={[{ label: 'Cabinet de Conseil' }]}
+  actions={[
+    {
+      label: 'Demander un devis',
+      onClick: () => setShowForm(true) ,
+      variant: 'primary',
+    },
+    {
+      label: 'Voir le catalogue',
+      onClick: () =>
+        document.getElementById('catalogue')?.scrollIntoView({
+          behavior: 'smooth',
+        }),
+      variant: 'secondary',
+    },
+  ]}
+/>
 
       {/* Services */}
 <section className="py-16 bg-white">
@@ -226,28 +125,150 @@ export default function CabinetPage({ showDevis }: Props) {
       </p>
     ) : (
       <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
-        {services.map((service: ApiConsultingExpertise) => (
-          <div
-            key={service.id}
-            className="p-5 rounded-xl border border-slate-200 hover:border-blue-200 hover:shadow-sm transition-all"
-          >
-            <div className="text-2xl mb-3" aria-hidden="true">
-              {service.icone}
-            </div>
+{expertises.map((service: ApiConsultingExpertise) => {
+  const Icon = getServiceIcon(service.icone);
 
-            <h3 className="font-bold text-slate-900 font-display text-sm mb-2">
-              {service.titre}
-            </h3>
+  return (
+    <div
+      key={service.id}
+      className="p-5 rounded-xl border border-slate-200 hover:border-blue-200 hover:shadow-sm transition-all"
+    >
+      <div className="mb-3 text-blue-600" aria-hidden="true">
+        <Icon size={28} strokeWidth={1.8} />
+      </div>
 
-            <p className="text-slate-500 text-xs leading-relaxed">
-              {service.description || 'Découvrez notre expertise dans ce domaine.'}
-            </p>
-          </div>
-        ))}
+      <h3 className="font-bold text-slate-900 font-display text-sm mb-2">
+        {service.titre}
+      </h3>
+
+      <p className="text-slate-500 text-xs leading-relaxed">
+        {service.description || 'Découvrez notre expertise dans ce domaine.'}
+      </p>
+    </div>
+  );
+})}
       </div>
     )}
   </div>
 </section>
+{/* Popup détail formation */}
+{selectedTraining !== null && training && (
+  <div
+    className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="training-modal-title"
+    onClick={() => setSelectedTraining(null)}
+  >
+    <div
+      className="bg-white rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto shadow-2xl"
+      onClick={e => e.stopPropagation()}
+    >
+      {/* En-tête */}
+      <div className="flex items-center justify-between p-6 border-b border-slate-200">
+        <div>
+          {training.expertise && (
+            <p className="text-sm text-emerald-700 font-semibold">
+              {training.expertise.titre}
+            </p>
+          )}
+          <h2
+            id="training-modal-title"
+            className="text-xl font-bold text-slate-900 mt-1"
+          >
+            {training.titre}
+          </h2>
+        </div>
+
+        <button
+          onClick={() => setSelectedTraining(null)}
+          className="p-2 rounded-lg hover:bg-slate-100 text-slate-500"
+          aria-label="Fermer"
+        >
+          ✕
+        </button>
+      </div>
+
+      {/* Contenu */}
+      <div className="p-6 space-y-6">
+        <div className="flex flex-wrap gap-2">
+          <span className="px-3 py-1.5 rounded-full text-sm bg-blue-100 text-blue-700">
+            {training.publicVise ?? 'Tout public'}
+          </span>
+
+          <span className="px-3 py-1.5 rounded-full text-sm bg-orange-100 text-orange-800">
+            Durée : {training.duree}
+          </span>
+
+          <span className="px-3 py-1.5 rounded-full text-sm bg-slate-100 text-slate-600">
+            {training.modalite}
+          </span>
+        </div>
+
+        <div>
+          <h3 className="font-bold text-slate-900 mb-2">
+            Description de la formation
+          </h3>
+          <p className="text-slate-600 leading-relaxed">
+            {training.description ||
+              'Les détails de cette formation seront bientôt disponibles.'}
+          </p>
+        </div>
+
+        <div className="bg-slate-50 rounded-xl p-5 space-y-4">
+          <h3 className="font-bold text-slate-900">
+            Informations pratiques
+          </h3>
+
+          {[
+            { label: 'Durée', value: training.duree },
+            { label: 'Format', value: training.modalite },
+            { label: 'Public cible', value: training.publicVise ?? 'Non précisé' },
+            {
+              label: 'Tarif',
+              value: training.prix !== null
+                ? `${training.prix} FCFA`
+                : 'Sur devis',
+            },
+            { label: 'Expertise', value: training.expertise?.titre ?? 'Non précisée' },
+          ].map(item => (
+            <div key={item.label} className="flex justify-between gap-4 text-sm">
+              <span className="text-slate-500">{item.label}</span>
+              <span className="font-semibold text-slate-900 text-right">
+                {item.value}
+              </span>
+            </div>
+          ))}
+        </div>
+
+   <div className="flex flex-wrap gap-3">
+  {training.inscriptionOuverte ? (
+    <button
+      onClick={() => {
+        setSelectedTraining(null);
+        setShowForm(true);
+      }}
+      className="flex-1 py-3 px-4 bg-emerald-800 text-white rounded-xl font-semibold hover:bg-emerald-900"
+    >
+      Demander un devis
+    </button>
+  ) : (
+    <div className="flex-1 py-3 px-4 bg-orange-50 text-orange-800 rounded-xl text-center font-semibold text-sm border border-orange-200">
+      Inscriptions fermées
+    </div>
+  )}
+
+  <button
+    onClick={() => setSelectedTraining(null)}
+    className="py-3 px-5 border border-slate-300 rounded-xl text-slate-700 hover:bg-slate-50"
+  >
+    Fermer
+  </button>
+</div>
+      </div>
+    </div>
+  </div>
+)}
 
       {/* Formations */}
       <section id="formations" className="py-16 bg-slate-50">
@@ -270,73 +291,70 @@ export default function CabinetPage({ showDevis }: Props) {
             </a>
           </div>
           <div className="space-y-3">
-            {trainings.map(t => (
-              <div key={t.id} className="flex items-center gap-5 p-5 rounded-xl bg-white border border-slate-200 hover:border-blue-200 transition-colors">
-                <div className="text-2xl flex-shrink-0" aria-hidden="true">🎓</div>
-                <div className="flex-1 min-w-0">
-                  <h3 className="font-bold text-slate-900 font-display text-sm">{t.title}</h3>
-                  <div className="flex flex-wrap gap-3 mt-1">
-                    <span className="text-xs text-slate-500">⏱ {t.duration}</span>
-                    <span className="text-xs text-slate-500">👥 {t.level}</span>
-                    <span className="text-xs text-slate-500">📡 {t.format}</span>
-                    {t.certification && <span className="text-xs text-green-600 font-medium">🏅 Certifiant</span>}
-                  </div>
-                </div>
-                <div className="flex gap-2 flex-shrink-0">
-                  <button
-                    onClick={() => setSelectedTraining(t.id)}
-                    className="px-4 py-2 rounded-lg text-slate-600 text-xs font-medium border border-slate-200 hover:bg-slate-50 transition-colors whitespace-nowrap"
-                  >
-                    Voir le détail
-                  </button>
-                  <button
-                    onClick={() => setShowForm(true)}
-                    className="px-4 py-2 rounded-lg border border-blue-600 text-blue-600 text-xs font-medium hover:bg-blue-50 transition-colors whitespace-nowrap"
-                  >
-                    Demander un devis
-                  </button>
-                </div>
-              </div>
-            ))}
+          {formations.length === 0 ? (
+  <p className="text-slate-500 text-sm">
+    Aucune formation disponible pour le moment.
+  </p>
+) : 
+(
+  <div className="space-y-3">
+    {formations.map(t => (
+      <div
+        key={t.id}
+        className="flex flex-col sm:flex-row sm:items-center gap-5 p-5 rounded-xl bg-white border border-slate-200 hover:border-emerald-200 transition-colors"
+      >
+        <div className="text-2xl flex-shrink-0" aria-hidden="true">
+          🎓
+        </div>
+
+        <div className="flex-1 min-w-0">
+          {t.expertise && (
+            <p className="text-xs text-emerald-700 font-semibold mb-1">
+              {t.expertise.titre}
+            </p>
+          )}
+
+          <h3 className="font-bold text-slate-900">
+            {t.titre}
+          </h3>
+
+          <div className="flex flex-wrap gap-3 mt-2 text-xs text-slate-500">
+            <span>◷ {t.duree}</span>
+            <span>♧ {t.publicVise ?? 'Tout public'}</span>
+            <span>▣ {t.modalite}</span>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <button
+            onClick={() => setSelectedTraining(t.id)}
+            className="px-4 py-2 rounded-lg text-emerald-800 text-xs font-semibold border border-slate-200 hover:bg-slate-50"
+          >
+            Voir la fiche
+          </button>
+
+          {t.inscriptionOuverte ? (
+            <button
+              onClick={() => setShowForm(true)}
+              className="px-4 py-2 rounded-lg bg-emerald-800 text-white text-xs font-semibold hover:bg-emerald-900"
+            >
+              Demander un devis
+            </button>
+          ) : (
+            <span className="px-4 py-2 rounded-lg bg-orange-50 text-orange-800 text-xs font-semibold">
+              Inscriptions fermées
+            </span>
+          )}
+        </div>
+      </div>
+    ))}
+  </div>
+)}
           </div>
         </div>
       </section>
 
-      {/* Why us */}
-      <section className="py-16 bg-white">
-        <div className="max-w-7xl mx-auto px-4">
-          <div className="grid lg:grid-cols-2 gap-12 items-center">
-            <div>
-              <h2 className="text-2xl font-bold text-slate-900 font-display mb-6">Pourquoi choisir le Cabinet CAPH-CI Conseil ?</h2>
-              <div className="space-y-4">
-                {[
-                  { icon: '🏆', title: 'Expertise reconnue', text: 'Plus de 10 ans d\'expérience dans l\'inclusion du handicap en Côte d\'Ivoire et en Afrique de l\'Ouest.' },
-                  { icon: '🤝', title: 'Ancrage terrain', text: 'Nous connaissons la réalité des personnes handicapées ivoiriennes. Nos conseils sont concrets et applicables.' },
-                  { icon: '📈', title: 'Impact mesurable', text: 'Nos interventions sont évaluées avec des indicateurs clairs. Nous rendons compte de l\'impact réel de nos recommandations.' },
-                  { icon: '🌍', title: 'Double mission', text: 'En choisissant le Cabinet CAPH-CI Conseil, vous contribuez directement au financement des actions de la CAPH-CI.' },
-                ].map(r => (
-                  <div key={r.title} className="flex gap-3">
-                    <span className="text-xl flex-shrink-0" aria-hidden="true">{r.icon}</span>
-                    <div>
-                      <div className="font-bold text-slate-900 text-sm font-display">{r.title}</div>
-                      <p className="text-slate-500 text-sm">{r.text}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-            <div className="bg-blue-50 border border-blue-200 rounded-2xl p-8 text-center">
-              <div className="text-5xl mb-4" aria-hidden="true">📞</div>
-              <h3 className="text-xl font-bold text-slate-900 font-display mb-3">Parlons de votre projet</h3>
-              <p className="text-slate-600 text-sm mb-6">Contactez-nous pour un premier échange gratuit et confidentiel sur vos enjeux d'inclusion.</p>
-              <div className="space-y-3">
-                <button onClick={() => setShowForm(true)} className="w-full py-3 bg-blue-600 text-white rounded-lg font-semibold hover:bg-blue-700 transition-colors">Demander un devis</button>
-                <button onClick={() => navigate('contact')} className="w-full py-3 border border-blue-600 text-blue-600 rounded-lg font-medium hover:bg-blue-50 transition-colors">Nous contacter</button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
+
 
       {/* Catalogue download section */}
       <section className="py-14 bg-slate-900 text-white">
@@ -434,42 +452,163 @@ export default function CabinetPage({ showDevis }: Props) {
                 <button onClick={() => { setShowForm(false); setSubmitted(false); reset(); mutation.reset(); }} className="px-5 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700">Fermer</button>
               </div>
             ) : (
-              <form onSubmit={onSubmit} noValidate className="p-6 space-y-4">
-                <ErrorSummary errors={errors} show={submitCount > 0} submitCount={submitCount} />
-                {[
-                  { id: 'organisation', label: 'Organisation *', type: 'text', placeholder: 'Nom de votre organisation', key: 'organisation' as const },
-                  { id: 'contact', label: 'Nom & Prénom *', type: 'text', placeholder: 'Votre nom', key: 'contact' as const },
-                  { id: 'email', label: 'Email *', type: 'email', placeholder: 'votre@email.com', key: 'email' as const },
-                ].map(f => (
-                  <div key={f.id}>
-                    <label htmlFor={f.id} className="block text-sm font-medium text-slate-700 mb-1">{f.label}</label>
-                    <input {...register(f.key)} {...a11y(errors, f.key, f.id)} type={f.type} placeholder={f.placeholder}
-                      className="w-full px-3 py-2.5 rounded-lg border border-slate-300 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none" />
-                    <FieldError errors={errors} name={f.key} id={f.id} />
-                  </div>
-                ))}
-                <div>
-                  <label htmlFor="service" className="block text-sm font-medium text-slate-700 mb-1">Service souhaité *</label>
-                  <select {...register('service')} {...a11y(errors, 'service', 'service')} className="w-full px-3 py-2.5 rounded-lg border border-slate-300 text-sm focus:border-blue-500 outline-none bg-white">
-                    <option value="">Choisir un service</option>
-{services.map(service => (
-  <option key={service.id} value={service.titre}>
-    {service.titre}
-  </option>
-))}                    <optgroup label="Formations">
-                      {trainings.map(t => <option key={t.id} value={t.title}>{t.title}</option>)}
-                    </optgroup>
-                  </select>
-                  <FieldError errors={errors} name="service" id="service" />
-                </div>
-                <div>
-                  <label htmlFor="message" className="block text-sm font-medium text-slate-700 mb-1">Message *</label>
-                  <textarea {...register('message')} {...a11y(errors, 'message', 'message')} rows={4} placeholder="Décrivez votre projet ou vos besoins..." className="w-full px-3 py-2.5 rounded-lg border border-slate-300 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none resize-none" />
-                  <FieldError errors={errors} name="message" id="message" />
-                </div>
-                <ApiErrorAlert message={mutation.error?.message} />
-                <button type="submit" disabled={mutation.isPending} aria-busy={mutation.isPending} className="w-full py-3 bg-blue-600 text-white rounded-lg font-semibold hover:bg-blue-700 transition-colors disabled:opacity-60 disabled:cursor-wait">{mutation.isPending ? 'Envoi en cours…' : 'Envoyer ma demande'}</button>
-              </form>
+         
+<form onSubmit={onSubmit} noValidate className="p-6 space-y-4">
+  <ErrorSummary
+    errors={errors}
+    show={submitCount > 0}
+    submitCount={submitCount}
+  />
+
+  {/* Organisation */}
+  <div>
+    <label htmlFor="organisation" className="block text-sm font-medium text-slate-700 mb-1">
+      Organisation *
+    </label>
+    <input
+      {...register('organisation')}
+      {...a11y(errors, 'organisation', 'organisation')}
+      id="organisation"
+      type="text"
+      placeholder="Nom de votre organisation"
+      className="w-full px-3 py-2.5 rounded-lg border border-slate-300 text-sm"
+    />
+    <FieldError errors={errors} name="organisation" id="organisation" />
+  </div>
+
+  {/* Nom du contact */}
+  <div>
+    <label htmlFor="nomContact" className="block text-sm font-medium text-slate-700 mb-1">
+      Nom et prénom *
+    </label>
+    <input
+      {...register('nomContact')}
+      {...a11y(errors, 'nomContact', 'nomContact')}
+      id="nomContact"
+      type="text"
+      placeholder="Votre nom complet"
+      className="w-full px-3 py-2.5 rounded-lg border border-slate-300 text-sm"
+    />
+    <FieldError errors={errors} name="nomContact" id="nomContact" />
+  </div>
+
+  {/* Fonction */}
+  <div>
+    <label htmlFor="fonction" className="block text-sm font-medium text-slate-700 mb-1">
+      Fonction *
+    </label>
+    <input
+      {...register('fonction')}
+      {...a11y(errors, 'fonction', 'fonction')}
+      id="fonction"
+      type="text"
+      placeholder="Ex. Directeur, Responsable RH..."
+      className="w-full px-3 py-2.5 rounded-lg border border-slate-300 text-sm"
+    />
+    <FieldError errors={errors} name="fonction" id="fonction" />
+  </div>
+
+  {/* Téléphone */}
+  <div>
+    <label htmlFor="telephone" className="block text-sm font-medium text-slate-700 mb-1">
+      Téléphone *
+    </label>
+    <input
+      {...register('telephone')}
+      {...a11y(errors, 'telephone', 'telephone')}
+      id="telephone"
+      type="tel"
+      placeholder="Ex. 0700000000"
+      className="w-full px-3 py-2.5 rounded-lg border border-slate-300 text-sm"
+    />
+    <FieldError errors={errors} name="telephone" id="telephone" />
+  </div>
+
+  {/* Email */}
+  <div>
+    <label htmlFor="email" className="block text-sm font-medium text-slate-700 mb-1">
+      Email *
+    </label>
+    <input
+      {...register('email')}
+      {...a11y(errors, 'email', 'email')}
+      id="email"
+      type="email"
+      placeholder="votre@email.com"
+      className="w-full px-3 py-2.5 rounded-lg border border-slate-300 text-sm"
+    />
+    <FieldError errors={errors} name="email" id="email" />
+  </div>
+
+  {/* Expertise */}
+  <div>
+    <label htmlFor="expertiseId" className="block text-sm font-medium text-slate-700 mb-1">
+      Domaine d'expertise *
+    </label>
+    <select
+      {...register('expertiseId', { valueAsNumber: true })}
+      {...a11y(errors, 'expertiseId', 'expertiseId')}
+      id="expertiseId"
+      className="w-full px-3 py-2.5 rounded-lg border border-slate-300 text-sm bg-white"
+    >
+      <option value="">Choisir un domaine</option>
+      {expertises.map(service => (
+        <option key={service.id} value={service.id}>
+          {service.titre}
+        </option>
+      ))}
+    </select>
+    <FieldError errors={errors} name="expertiseId" id="expertiseId" />
+  </div>
+
+  {/* Besoin */}
+  <div>
+    <label htmlFor="besoin" className="block text-sm font-medium text-slate-700 mb-1">
+      Description du besoin *
+    </label>
+    <textarea
+      {...register('besoin')}
+      {...a11y(errors, 'besoin', 'besoin')}
+      id="besoin"
+      rows={4}
+      placeholder="Décrivez votre projet ou vos besoins..."
+      className="w-full px-3 py-2.5 rounded-lg border border-slate-300 text-sm resize-none"
+    />
+    <FieldError errors={errors} name="besoin" id="besoin" />
+  </div>
+
+  {/* Délai souhaité */}
+  <div>
+    <label htmlFor="delaiSouhaite" className="block text-sm font-medium text-slate-700 mb-1">
+      Délai souhaité *
+    </label>
+    <select
+      {...register('delaiSouhaite')}
+      {...a11y(errors, 'delaiSouhaite', 'delaiSouhaite')}
+      id="delaiSouhaite"
+      className="w-full px-3 py-2.5 rounded-lg border border-slate-300 text-sm bg-white"
+    >
+      <option value="">Choisir un délai</option>
+      <option value="Urgent">Urgent</option>
+      <option value="Dans le mois">Dans le mois</option>
+      <option value="Dans les 3 mois">Dans les 3 mois</option>
+      <option value="Plus tard">Plus tard</option>
+    </select>
+    <FieldError errors={errors} name="delaiSouhaite" id="delaiSouhaite" />
+  </div>
+
+  <ApiErrorAlert message={mutation.error?.message} />
+
+  <button
+    type="submit"
+    disabled={mutation.isPending}
+    aria-busy={mutation.isPending}
+    className="w-full py-3 bg-blue-600 text-white rounded-lg font-semibold hover:bg-blue-700 transition-colors disabled:opacity-60 disabled:cursor-wait"
+  >
+    {mutation.isPending ? 'Envoi en cours…' : 'Envoyer ma demande'}
+  </button>
+</form>
+
             )}
           </div>
         </div>
