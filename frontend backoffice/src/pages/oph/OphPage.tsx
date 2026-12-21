@@ -4,7 +4,6 @@ import { peutValider, peutVoir, STATUTS } from "@/constants";
 import { useAuth } from "@/context/AuthContext";
 import { useAction, useDonnee, useListe } from "@/hooks/useApi";
 import { fileUrl } from "@/lib/api";
-import { useDebounce } from "@/hooks/useDebounce";
 import { formatDate } from "@/lib/format";
 import { StatusBadge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -15,7 +14,7 @@ import { SearchInput, Select } from "@/components/ui/Field";
 import { Drawer, useConfirm } from "@/components/ui/Modal";
 import { Pagination } from "@/components/ui/Pagination";
 import { Tabs } from "@/components/ui/Tabs";
-import { Barre, Erreur, Page } from "@/components/shared";
+import { Barre, EffacerFiltres, Erreur, Page } from "@/components/shared";
 import type { Actualite, Evenement, OphCarte, Opportunite, Projet, Soumission } from "@/types";
 import { PiecesJointes } from "@/components/PiecesJointes";
 import { FicheOphContenu } from "./FicheOphDrawer";
@@ -40,7 +39,7 @@ export default function OphPage() {
         ...(peutVoir(user, "rapports") ? [{ id: "rapports" as const, label: "Rapports" }] : []),
     ];
     const [q, setQ] = useState("");
-    const dq = useDebounce(q);
+    const dq = q; // délai de saisie géré par SearchInput
     const [ouverte, setOuverte] = useState<number | null>(null);
     const { data: ophs, isLoading, error, refetch } = useDonnee<OphCarte[]>("/admin/oph", { q: dq });
     const oph = ophs?.find((o) => o.id === ouverte) ?? null;
@@ -54,6 +53,7 @@ export default function OphPage() {
                 <Barre>
                     <SearchInput value={q} onChange={setQ} placeholder="Rechercher par nom ou localisation…" className="sm:w-96" label="Rechercher une OPH" />
                     {ophs && <p className="text-sm text-muted sm:ml-auto" aria-live="polite">{ophs.length} organisation{ophs.length > 1 ? "s" : ""}</p>}
+                    <EffacerFiltres actif={!!q} onClick={() => { setQ(""); }} />
                 </Barre>
                 {error ? (
                     <Erreur erreur={error} onRetry={refetch} />

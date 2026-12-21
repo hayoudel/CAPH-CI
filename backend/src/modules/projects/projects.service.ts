@@ -40,7 +40,7 @@ export class ProjectsService {
             OR: recherche(q.q, ["titre", "resume", "zone"]),
         };
         const [items, total] = await this.prisma.$transaction([
-            this.prisma.projet.findMany({ where, include: INCLUDE, orderBy: { updatedAt: "desc" }, skip, take }),
+            this.prisma.projet.findMany({ where, include: INCLUDE, orderBy: [{ createdAt: "desc" }, { id: "desc" }], skip, take }),
             this.prisma.projet.count({ where }),
         ]);
         return resultat(items, total, page, limit);

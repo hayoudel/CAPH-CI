@@ -3,7 +3,6 @@ import { Archive, ArchiveRestore, Eye, FileText, Pencil, Plus, Trash2 } from "lu
 import { peutModifier, STATUTS, TYPES } from "@/constants";
 import { useAuth } from "@/context/AuthContext";
 import { useAction, useDonnee, useListe } from "@/hooks/useApi";
-import { useDebounce } from "@/hooks/useDebounce";
 import { useFormulaire } from "@/hooks/useFormulaire";
 import { useOrganisations } from "@/hooks/useReferentiels";
 import { formatDateTime, formatSize } from "@/lib/format";
@@ -18,7 +17,7 @@ import { Menu } from "@/components/ui/Menu";
 import { Drawer, Modal, useConfirm } from "@/components/ui/Modal";
 import { Pagination } from "@/components/ui/Pagination";
 import { Segmented } from "@/components/ui/Tabs";
-import { Barre, Erreur, Page, versChaine } from "@/components/shared";
+import { Barre, EffacerFiltres, Erreur, Page, versChaine } from "@/components/shared";
 import type { CibleCommunication, Communication, CommunicationDetail, FichierEnvoye } from "@/types";
 
 const destinataires = (c: Communication) =>
@@ -34,7 +33,7 @@ export default function CommunicationsPage() {
     const [page, setPage] = useState(1);
     const [edition, setEdition] = useState<Communication | "nouvelle" | null>(null);
     const [detail, setDetail] = useState<number | null>(null);
-    const dq = useDebounce(q);
+    const dq = q; // délai de saisie géré par SearchInput
     const { data, isLoading, error, refetch } = useListe<Communication>("/admin/communications", { q: dq, cible, archivees: vue === "archivees" ? "true" : "", page });
     const action = useAction(["/admin/communications"]);
     const { confirm, dialog } = useConfirm();
@@ -50,6 +49,7 @@ export default function CommunicationsPage() {
                     <Segmented label="Affichage" value={vue} onChange={(v) => (setVue(v), setPage(1))} options={[{ value: "actives", label: "Diffusées" }, { value: "archivees", label: "Archivées" }]} />
                     <SearchInput value={q} onChange={(v) => (setQ(v), setPage(1))} className="sm:w-64" label="Rechercher une communication" />
                     <Select label="Destinataires" options={TYPES.cible} placeholder="Tous" value={cible} onChange={(e) => (setCible(e.target.value), setPage(1))} className="sm:w-48" />
+                    <EffacerFiltres actif={!!(q || cible)} onClick={() => { setQ(""); setCible(""); setPage(1); }} />
                 </Barre>
                 {error ? (
                     <Erreur erreur={error} onRetry={refetch} />

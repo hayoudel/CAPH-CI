@@ -2,7 +2,6 @@ import { useState } from "react";
 import { Archive, Eye, FilePen, Pencil, Plus, Send, Trash2 } from "lucide-react";
 import { STATUTS } from "@/constants";
 import { useAction, useDonnee, useListe } from "@/hooks/useApi";
-import { useDebounce } from "@/hooks/useDebounce";
 import { useFormulaire } from "@/hooks/useFormulaire";
 import { nomOrganisation, useOrganisations, useReferentiels } from "@/hooks/useReferentiels";
 import { fileUrl } from "@/lib/api";
@@ -17,7 +16,7 @@ import { FileDropzone } from "@/components/ui/FileDropzone";
 import { Menu } from "@/components/ui/Menu";
 import { Modal, useConfirm } from "@/components/ui/Modal";
 import { Pagination } from "@/components/ui/Pagination";
-import { Barre, Erreur, FIL_CAPH, Grille, Page, ValeurHistorique, versChaine, versId } from "@/components/shared";
+import { Barre, EffacerFiltres, Erreur, FIL_CAPH, Grille, Page, ValeurHistorique, versChaine, versId } from "@/components/shared";
 import type { Projet, StatutProjet, StatutPublication } from "@/types";
 
 type PartOpt = { id: number; nom: string; sigle: string | null };
@@ -29,7 +28,7 @@ export default function ProjetsPage() {
     const [page, setPage] = useState(1);
     const [edition, setEdition] = useState<Projet | "nouveau" | null>(null);
     const [apercu, setApercu] = useState<Projet | null>(null);
-    const dq = useDebounce(q);
+    const dq = q; // délai de saisie géré par SearchInput
     const refs = useReferentiels();
     const orgs = useOrganisations();
     const { data: partenaires } = useDonnee<PartOpt[]>("/admin/partners/options");
@@ -47,13 +46,14 @@ export default function ProjetsPage() {
                 <Barre>
                     <SearchInput value={q} onChange={(v) => (setQ(v), setPage(1))} className="sm:w-64" label="Rechercher un projet" />
                     <Select label="Domaine" options={refs.domainesFiltre} placeholder="Tous" value={filtres.domaineId} onChange={filtre("domaineId")} className="sm:w-52" />
-                    <Select label="Région" options={refs.pourFiltre("REGION")} placeholder="Toutes" value={filtres.regionId} onChange={filtre("regionId")} className="sm:w-48" />
+                    <Select searchable aucunResultat="Aucune région ne correspond à" label="Région" options={refs.pourFiltre("REGION")} placeholder="Toutes" value={filtres.regionId} onChange={filtre("regionId")} className="sm:w-48" />
                     <Select label="Année" options={ANNEES} placeholder="Toutes" value={filtres.annee} onChange={filtre("annee")} className="sm:w-28" />
                     <Select label="Public cible" options={refs.pourFiltre("PUBLIC_CIBLE")} placeholder="Tous" value={filtres.publicCibleId} onChange={filtre("publicCibleId")} className="sm:w-48" />
                     <Select label="Partenaire" options={(partenaires ?? []).map((p) => ({ value: String(p.id), label: p.sigle ?? p.nom }))} placeholder="Tous" value={filtres.partenaireId} onChange={filtre("partenaireId")} className="sm:w-44" />
                     <Select label="Organisation" options={orgs.filtre} placeholder="Toutes" value={filtres.organisation} onChange={filtre("organisation")} className="sm:w-44" />
                     <Select label="État" options={STATUTS.projet} placeholder="Tous" value={filtres.etat} onChange={filtre("etat")} className="sm:w-40" />
                     <Select label="Publication" options={STATUTS.publication} placeholder="Toutes" value={filtres.statut} onChange={filtre("statut")} className="sm:w-40" />
+                    <EffacerFiltres actif={!!q || Object.values(filtres).some(Boolean)} onClick={() => { setQ(""); setFiltres({ statut: "", etat: "", domaineId: "", regionId: "", annee: "", partenaireId: "", publicCibleId: "", organisation: "" }); setPage(1); }} />
                 </Barre>
                 {error ? (
                     <Erreur erreur={error} onRetry={refetch} />
@@ -142,7 +142,12 @@ function FormulaireProjet({ projet: p, partenaires, onClose }: { projet: Projet 
             },
             () => ({
                 titre: v.titre.trim().length < 3 ? "Le titre doit contenir au moins 3 caractères." : "",
-                dateFin: v.dateDebut && v.dateFin && v.dateFin < v.dateDebut ? "La date de fin ne peut pas être antérieure à la date de début." : "",
+                domaineId: !v.domaineId ? "Choisissez un domaine d'intervention." : "",
+                regionId: !v.regionId ? "Choisissez une région." : "",
+                publicCibleId: !v.publicCibleId ? "Choisissez le public cible." : "",
+                dateDebut: !v.dateDebut ? "La date de début est obligatoire." : "",
+                dateFin: !v.dateFin ? "La date de fin est obligatoire." : v.dateFin < v.dateDebut ? "La date de fin ne peut pas être antérieure à la date de début." : "",
+                resume: !v.resume.trim() ? "Le résumé est obligatoire." : "",
                 budget: v.budget !== "" && !(Number(v.budget) >= 0 && Number.isInteger(Number(v.budget))) ? "Montant entier en FCFA." : "",
             }),
         );
@@ -157,20 +162,20 @@ function FormulaireProjet({ projet: p, partenaires, onClose }: { projet: Projet 
                     <h3 id="pg-infos" className="font-semibold">Informations générales</h3>
                     <Input label="Titre" required value={v.titre} onChange={(e) => f.set("titre", e.target.value)} error={f.erreurs.titre} data-autofocus />
                     <div className="space-y-1.5">
-                        <Select label="Domaine d'intervention" options={refs.domainesSaisie(p?.domaineId)} placeholder="Choisir…" value={v.domaineId} onChange={(e) => f.set("domaineId", e.target.value)} error={f.erreurs.domaineId} />
+                        <Select label="Domaine d'intervention" required options={refs.domainesSaisie(p?.domaineId)} placeholder="Choisir…" value={v.domaineId} onChange={(e) => f.set("domaineId", e.target.value)} error={f.erreurs.domaineId} />
                         <ValeurHistorique visible={!!p?.domaineId && String(p.domaineId) === v.domaineId && refs.domaineInactif(p.domaineId)} libelle={p?.domaine?.titre ?? ""} />
                     </div>
                     <Grille>
-                        <Select label="Région" options={refs.pourSaisie("REGION", p?.regionId)} placeholder="Choisir…" value={v.regionId} onChange={(e) => f.set("regionId", e.target.value)} error={f.erreurs.regionId} />
+                        <Select searchable aucunResultat="Aucune région ne correspond à" label="Région" options={refs.pourSaisie("REGION", p?.regionId)} placeholder="Choisir…" required value={v.regionId} onChange={(e) => f.set("regionId", e.target.value)} error={f.erreurs.regionId} />
                         <Input label="Zone d'intervention" value={v.zone} onChange={(e) => f.set("zone", e.target.value)} placeholder="Ex. : Bouaké, Sakassou" />
                     </Grille>
                     <Grille>
                         <Input label="Bénéficiaires" value={v.beneficiaires} onChange={(e) => f.set("beneficiaires", e.target.value)} placeholder="Ex. : 500 jeunes handicapés" />
-                        <Select label="Public cible" options={refs.pourSaisie("PUBLIC_CIBLE", p?.publicCibleId)} placeholder="Choisir…" value={v.publicCibleId} onChange={(e) => f.set("publicCibleId", e.target.value)} />
+                        <Select label="Public cible" required options={refs.pourSaisie("PUBLIC_CIBLE", p?.publicCibleId)} placeholder="Choisir…" value={v.publicCibleId} onChange={(e) => f.set("publicCibleId", e.target.value)} error={f.erreurs.publicCibleId} />
                     </Grille>
                     <Grille>
-                        <Input type="date" label="Date de début" value={v.dateDebut} onChange={(e) => f.set("dateDebut", e.target.value)} error={f.erreurs.dateDebut} />
-                        <Input type="date" label="Date de fin" value={v.dateFin} min={v.dateDebut || undefined} onChange={(e) => f.set("dateFin", e.target.value)} error={f.erreurs.dateFin} />
+                        <Input type="date" label="Date de début" required value={v.dateDebut} onChange={(e) => f.set("dateDebut", e.target.value)} error={f.erreurs.dateDebut} />
+                        <Input type="date" label="Date de fin" required value={v.dateFin} min={v.dateDebut || undefined} onChange={(e) => f.set("dateFin", e.target.value)} error={f.erreurs.dateFin} />
                     </Grille>
                     <Input label="Budget (FCFA)" inputMode="numeric" value={v.budget} onChange={(e) => f.set("budget", e.target.value.replace(/[^\d]/g, ""))} error={f.erreurs.budget} help={v.budget ? formatFCFA(Number(v.budget)) : undefined} />
                     <MultiSelect label="Partenaires" options={partenaires.map((x) => ({ value: String(x.id), label: x.sigle ? `${x.nom} (${x.sigle})` : x.nom }))} value={v.partenaireIds} onChange={(ids) => f.set("partenaireIds", ids)} />
@@ -180,7 +185,7 @@ function FormulaireProjet({ projet: p, partenaires, onClose }: { projet: Projet 
                 </section>
                 <section className="card space-y-4 p-4" aria-labelledby="pg-pub">
                     <h3 id="pg-pub" className="font-semibold">Présentation et publication</h3>
-                    <Textarea label="Résumé" value={v.resume} onChange={(e) => f.set("resume", e.target.value)} rows={2} maxLength={500} showCount />
+                    <Textarea label="Résumé" required value={v.resume} onChange={(e) => f.set("resume", e.target.value)} error={f.erreurs.resume} rows={2} maxLength={500} showCount />
                     <Textarea label="Présentation" value={v.presentation} onChange={(e) => f.set("presentation", e.target.value)} rows={6} />
                     <Select label="Organisation" options={orgs.options} value={v.adherentId} onChange={(e) => f.set("adherentId", e.target.value)} />
                     <div className="space-y-2">

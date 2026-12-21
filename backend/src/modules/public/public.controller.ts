@@ -202,7 +202,7 @@ export class PublicController {
     @ApiTags("Public · Agenda")
     @ApiOperation({
         summary: "Agenda des événements",
-        description: "Événements publiés sur une période (par défaut : aujourd'hui → +90 jours). `periode=toutes` renvoie tous les événements publiés, sans limite de période.",
+        description: "Événements publiés sur une période (par défaut : aujourd'hui → +90 jours), filtrables par type et mot-clé (q). `periode=toutes` renvoie tous les événements publiés, sans limite de période. Chaque événement inclut `contact` (facultatif).",
     })
     @Get("events")
     evenements(@Query() q: PublicEventsQueryDto) {
@@ -212,7 +212,7 @@ export class PublicController {
     @ApiTags("Public · Agenda")
     @ApiOperation({
         summary: "Détail d'un événement",
-        description: "Lieu, horaires, description, inscription ouverte et nombre d'inscrits.",
+        description: "Lieu, contact, horaires, description, inscription ouverte et nombre d'inscrits.",
     })
     @Get("events/:slug")
     evenement(@Param("slug") slug: string) {
@@ -255,21 +255,21 @@ export class PublicController {
 
     @ApiTags("Public · Ressources")
     @ApiOperation({
+        summary: "Prévisualiser un document public",
+        description: "Affiche le document dans le navigateur sans incrémenter le compteur de téléchargements.",
+    })
+    @ApiParam({ name: "id", example: 1 })
+    @Get("documents/:id/preview")
+    previsualiser(@Param("id", ParseIntPipe) id: number, @Res() res: Response) {
+        return this.service.previsualiserDocument(id, res);
+    }
+
+    @ApiTags("Public · Ressources")
+    @ApiOperation({
         summary: "Télécharger un document public",
         description: "Renvoie le fichier et incrémente le compteur de téléchargements.",
     })
-    @ApiTags("Public · Ressources")
-@ApiOperation({
-    summary: "Prévisualiser un document public",
-    description: "Affiche le document dans le navigateur sans incrémenter le compteur de téléchargements.",
-})
-@Get("documents/:id/preview")
-previsualiser(
-    @Param("id", ParseIntPipe) id: number,
-    @Res() res: Response,
-) {
-    return this.service.previsualiserDocument(id, res);
-}
+    @ApiParam({ name: "id", example: 1 })
     @Get("documents/:id/download")
     telecharger(@Param("id", ParseIntPipe) id: number, @Res() res: Response) {
         return this.service.telechargerDocument(id, res);

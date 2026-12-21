@@ -77,6 +77,7 @@ export const PUB = {
         dateFin: true,
         journeeEntiere: true,
         lieu: true,
+        contact: true,
         description: true,
         imageUrl: true,
         inscriptionOuverte: true,

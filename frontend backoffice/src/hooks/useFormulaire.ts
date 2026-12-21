@@ -24,6 +24,7 @@ export function useFormulaire<T extends Record<string, unknown>>(initial: T) {
         const locales = Object.fromEntries(Object.entries(verifications?.() ?? {}).filter(([, m]) => m));
         if (Object.keys(locales).length) {
             setErreurs(locales);
+            setErreurGlobale("Le formulaire n'a pas été enregistré : complétez ou corrigez les champs signalés en rouge.");
             return false;
         }
         try {

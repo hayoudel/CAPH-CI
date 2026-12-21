@@ -12,7 +12,7 @@ import { Alert, EmptyState } from "@/components/ui/Feedback";
 import { Input, SearchInput, Textarea } from "@/components/ui/Field";
 import { Menu } from "@/components/ui/Menu";
 import { Modal, useConfirm } from "@/components/ui/Modal";
-import { Barre, Erreur, FIL_CAPH, Page } from "@/components/shared";
+import { Barre, EffacerFiltres, Erreur, FIL_CAPH, Page } from "@/components/shared";
 import { IconeNommee, IconPicker, iconeSuggeree } from "@/components/IconPicker";
 import type { Domaine } from "@/types";
 
@@ -27,7 +27,8 @@ export default function DomainesPage() {
     const { confirm, dialog } = useConfirm();
     const lignes = useMemo(() => {
         const t = q.trim().toLowerCase();
-        return (data ?? []).filter((d) => !t || `${d.titre} ${d.resume ?? ""}`.toLowerCase().includes(t));
+        // Les plus récents en premier (identifiant auto-incrémenté = ordre de création)
+        return [...(data ?? [])].sort((x, y) => y.id - x.id).filter((d) => !t || `${d.titre} ${d.resume ?? ""}`.toLowerCase().includes(t));
     }, [data, q]);
 
     return (
@@ -35,6 +36,7 @@ export default function DomainesPage() {
             <Card padded={false}>
                 <Barre>
                     <SearchInput value={q} onChange={setQ} className="sm:w-72" label="Rechercher un domaine" />
+                    <EffacerFiltres actif={!!q} onClick={() => { setQ(""); }} />
                 </Barre>
                 {error ? (
                     <Erreur erreur={error} onRetry={refetch} />

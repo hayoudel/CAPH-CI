@@ -2,7 +2,6 @@ import { useState } from "react";
 import { Lock } from "lucide-react";
 import { STATUTS } from "@/constants";
 import { useListe } from "@/hooks/useApi";
-import { useDebounce } from "@/hooks/useDebounce";
 import { useReferentiels } from "@/hooks/useReferentiels";
 import { StatusBadge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
@@ -10,7 +9,7 @@ import { DataTable } from "@/components/ui/DataTable";
 import { EmptyState } from "@/components/ui/Feedback";
 import { SearchInput, Select } from "@/components/ui/Field";
 import { Pagination } from "@/components/ui/Pagination";
-import { Barre, Erreur, FIL_CAPH, Page } from "@/components/shared";
+import { Barre, EffacerFiltres, Erreur, FIL_CAPH, Page } from "@/components/shared";
 import type { FicheOph } from "@/types";
 import { FicheOphDrawer } from "../oph/FicheOphDrawer";
 
@@ -20,7 +19,7 @@ export default function AnnuairePage() {
     const [typeHandicapId, setTypeHandicapId] = useState("");
     const [page, setPage] = useState(1);
     const [fiche, setFiche] = useState<number | null>(null);
-    const dq = useDebounce(q);
+    const dq = q; // délai de saisie géré par SearchInput
     const refs = useReferentiels();
     const { data, isLoading, error, refetch } = useListe<FicheOph>("/admin/directory", { q: dq, regionId, typeHandicapId, page });
 
@@ -34,8 +33,9 @@ export default function AnnuairePage() {
             <Card padded={false}>
                 <Barre>
                     <SearchInput value={q} onChange={(v) => (setQ(v), setPage(1))} placeholder="Nom, sigle, ville, domaine…" className="sm:w-72" label="Rechercher une OPH" />
-                    <Select label="Région" options={refs.pourFiltre("REGION")} placeholder="Toutes" value={regionId} onChange={(e) => (setRegionId(e.target.value), setPage(1))} className="sm:w-56" />
+                    <Select searchable aucunResultat="Aucune région ne correspond à" label="Région" options={refs.pourFiltre("REGION")} placeholder="Toutes" value={regionId} onChange={(e) => (setRegionId(e.target.value), setPage(1))} className="sm:w-56" />
                     <Select label="Type de handicap" options={refs.pourFiltre("TYPE_HANDICAP")} placeholder="Tous" value={typeHandicapId} onChange={(e) => (setTypeHandicapId(e.target.value), setPage(1))} className="sm:w-60" />
+                    <EffacerFiltres actif={!!(q || regionId || typeHandicapId)} onClick={() => { setQ(""); setRegionId(""); setTypeHandicapId(""); setPage(1); }} />
                 </Barre>
                 {error ? (
                     <Erreur erreur={error} onRetry={refetch} />

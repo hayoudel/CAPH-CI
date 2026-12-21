@@ -27,7 +27,7 @@ export class DelegationsService {
             OR: recherche(q.q, ["nom", "commune", "responsableNom"]),
         };
         const [items, total] = await this.prisma.$transaction([
-            this.prisma.delegation.findMany({ where, include: INCLUDE, orderBy: { nom: "asc" }, skip, take }),
+            this.prisma.delegation.findMany({ where, include: INCLUDE, orderBy: [{ createdAt: "desc" }, { id: "desc" }], skip, take }),
             this.prisma.delegation.count({ where }),
         ]);
         return resultat(items, total, page, limit);

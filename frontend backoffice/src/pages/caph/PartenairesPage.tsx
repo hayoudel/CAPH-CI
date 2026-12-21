@@ -3,7 +3,6 @@ import { ExternalLink, Eye, EyeOff, Pencil, Plus } from "lucide-react";
 import { peutModifier } from "@/constants";
 import { useAuth } from "@/context/AuthContext";
 import { useAction, useListe } from "@/hooks/useApi";
-import { useDebounce } from "@/hooks/useDebounce";
 import { useFormulaire } from "@/hooks/useFormulaire";
 import { useReferentiels } from "@/hooks/useReferentiels";
 import { fileUrl } from "@/lib/api";
@@ -16,7 +15,7 @@ import { Checkbox, Input, SearchInput, Select, Textarea } from "@/components/ui/
 import { FileDropzone } from "@/components/ui/FileDropzone";
 import { Modal } from "@/components/ui/Modal";
 import { Pagination } from "@/components/ui/Pagination";
-import { Barre, Erreur, FIL_CAPH, Grille, Page, ValeurHistorique, versChaine } from "@/components/shared";
+import { Barre, EffacerFiltres, Erreur, FIL_CAPH, Grille, Page, ValeurHistorique, versChaine } from "@/components/shared";
 import type { Partenaire } from "@/types";
 
 const VISIBILITE = [{ value: "true", label: "Affichés sur le site" }, { value: "false", label: "Masqués" }];
@@ -29,7 +28,7 @@ export default function PartenairesPage() {
     const [visible, setVisible] = useState("");
     const [page, setPage] = useState(1);
     const [edition, setEdition] = useState<Partenaire | "nouveau" | null>(null);
-    const dq = useDebounce(q);
+    const dq = q; // délai de saisie géré par SearchInput
     const refs = useReferentiels();
     const { data, isLoading, error, refetch } = useListe<Partenaire>("/admin/partners", { q: dq, typeId, visibleAccueil: visible, page, limit: 24 });
     const action = useAction(["/admin/partners"]);
@@ -41,6 +40,7 @@ export default function PartenairesPage() {
                     <SearchInput value={q} onChange={(v) => (setQ(v), setPage(1))} className="sm:w-72" label="Rechercher un partenaire" />
                     <Select label="Type" options={refs.pourFiltre("TYPE_PARTENAIRE")} placeholder="Tous" value={typeId} onChange={(e) => (setTypeId(e.target.value), setPage(1))} className="sm:w-60" />
                     <Select label="Visibilité" options={VISIBILITE} placeholder="Tous" value={visible} onChange={(e) => (setVisible(e.target.value), setPage(1))} className="sm:w-52" />
+                    <EffacerFiltres actif={!!(q || typeId || visible)} onClick={() => { setQ(""); setTypeId(""); setVisible(""); setPage(1); }} />
                 </Barre>
                 {error ? (
                     <Erreur erreur={error} onRetry={refetch} />
@@ -105,7 +105,13 @@ function FormulairePartenaire({ p, onClose }: { p: Partenaire | null; onClose: (
                     ? action.mutateAsync({ method: "patch", path: `/admin/partners/${p.id}`, data: corps, succes: "Partenaire enregistré", silencieux: true })
                     : action.mutateAsync({ method: "post", path: "/admin/partners", data: corps, succes: "Partenaire ajouté", silencieux: true });
             },
-            () => ({ nom: v.nom.trim().length < 2 ? "Le nom est obligatoire." : "" }),
+            () => ({
+                nom: v.nom.trim().length < 2 ? "Le nom est obligatoire." : "",
+                typeId: !v.typeId ? "Choisissez le type de partenaire." : "",
+                description: !v.description.trim() ? "La description est obligatoire." : "",
+                dateDebut: !v.dateDebut ? "La date de début est obligatoire." : "",
+                dateFin: v.dateDebut && v.dateFin && v.dateFin < v.dateDebut ? "La date de fin ne peut pas être antérieure à la date de début." : "",
+            }),
         );
         if (ok) onClose();
     };
@@ -117,7 +123,7 @@ function FormulairePartenaire({ p, onClose }: { p: Partenaire | null; onClose: (
                     <Input label="Nom" required value={v.nom} onChange={(e) => f.set("nom", e.target.value)} error={f.erreurs.nom} data-autofocus />
                     <Input label="Sigle" value={v.sigle} onChange={(e) => f.set("sigle", e.target.value)} />
                     <div className="space-y-1.5">
-                        <Select label="Type" options={refs.pourSaisie("TYPE_PARTENAIRE", p?.typeId ?? undefined)} placeholder="Choisir…" value={v.typeId} onChange={(e) => f.set("typeId", e.target.value)} />
+                        <Select label="Type" required options={refs.pourSaisie("TYPE_PARTENAIRE", p?.typeId ?? undefined)} placeholder="Choisir…" value={v.typeId} onChange={(e) => f.set("typeId", e.target.value)} error={f.erreurs.typeId} />
                         <ValeurHistorique visible={!!p && p.typeId != null && String(p.typeId) === v.typeId && refs.estInactif("TYPE_PARTENAIRE", p.typeId)} libelle={p?.type?.libelle ?? ""} />
                     </div>
                     <Input label="Pays" value={v.pays} onChange={(e) => f.set("pays", e.target.value)} />
@@ -134,10 +140,10 @@ function FormulairePartenaire({ p, onClose }: { p: Partenaire | null; onClose: (
                         <FileDropzone compact accept="image/png,image/jpeg,image/webp" hint="PNG de préférence, fond transparent" onUploaded={(x) => f.set("logoUrl", x.url)} />
                     )}
                 </div>
-                <Textarea label="Description" rows={3} value={v.description} onChange={(e) => f.set("description", e.target.value)} />
+                <Textarea label="Description" required rows={3} value={v.description} onChange={(e) => f.set("description", e.target.value)} error={f.erreurs.description} />
                 <Grille>
-                    <Input label="Date de début" type="date" value={v.dateDebut} onChange={(e) => f.set("dateDebut", e.target.value)} />
-                    <Input label="Date de fin" type="date" value={v.dateFin} onChange={(e) => f.set("dateFin", e.target.value)} />
+                    <Input label="Date de début" required type="date" value={v.dateDebut} onChange={(e) => f.set("dateDebut", e.target.value)} error={f.erreurs.dateDebut} />
+                    <Input label="Date de fin" type="date" value={v.dateFin} min={v.dateDebut || undefined} onChange={(e) => f.set("dateFin", e.target.value)} error={f.erreurs.dateFin} />
                 </Grille>
                 <Checkbox label="Afficher le logo dans « Nos partenaires » sur le site" checked={v.visibleAccueil} onChange={(c) => f.set("visibleAccueil", c)} />
             </div>

@@ -4,7 +4,6 @@ import { useNavigate } from "react-router-dom";
 import { peutModifier, STATUTS } from "@/constants";
 import { useAuth } from "@/context/AuthContext";
 import { useAction, useDonnee, useListe } from "@/hooks/useApi";
-import { useDebounce } from "@/hooks/useDebounce";
 import { useFormulaire } from "@/hooks/useFormulaire";
 import { formatDate, formatFCFA, toInputDate } from "@/lib/format";
 import { StatusBadge } from "@/components/ui/Badge";
@@ -15,7 +14,7 @@ import { Checkbox, Input, SearchInput, Select, Textarea } from "@/components/ui/
 import { Menu } from "@/components/ui/Menu";
 import { Modal, useConfirm } from "@/components/ui/Modal";
 import { Pagination } from "@/components/ui/Pagination";
-import { Barre, Erreur, Grille } from "@/components/shared";
+import { Barre, EffacerFiltres, Erreur, Grille } from "@/components/shared";
 import type { CabinetFormation, CabinetService, StatutPublication } from "@/types";
 
 const API = "/admin/consulting/trainings";
@@ -29,7 +28,7 @@ export function FormationsVue() {
     const [statut, setStatut] = useState("");
     const [page, setPage] = useState(1);
     const [edition, setEdition] = useState<CabinetFormation | "nouveau" | null>(null);
-    const dq = useDebounce(q);
+    const dq = q; // délai de saisie géré par SearchInput
     const { data, isLoading, error, refetch } = useListe<CabinetFormation>(API, { q: dq, statut, page });
     const action = useAction([API, "/admin/consulting"]);
     const { confirm, dialog } = useConfirm();
@@ -41,6 +40,7 @@ export function FormationsVue() {
                 <SearchInput value={q} onChange={(v) => (setQ(v), setPage(1))} className="sm:w-72" label="Rechercher une formation" />
                 <Select label="Statut" options={STATUTS_FORMATION} placeholder="Tous" value={statut} onChange={(e) => (setStatut(e.target.value), setPage(1))} className="sm:w-40" />
                 {gestion && <Button className="sm:ml-auto" icon={<Plus className="size-4" />} onClick={() => setEdition("nouveau")}>Ajouter une formation</Button>}
+                <EffacerFiltres actif={!!(q || statut)} onClick={() => { setQ(""); setStatut(""); setPage(1); }} />
             </Barre>
             {error ? (
                 <Erreur erreur={error} onRetry={refetch} />

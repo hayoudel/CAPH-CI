@@ -79,7 +79,7 @@ export class CabinetService {
         const { skip, take, page, limit } = paginer(q);
         const where: Prisma.CabinetFormationWhereInput = { statut: q.statut, expertiseId: q.expertiseId, OR: recherche(q.q, ["titre", "description", "lieu"]) };
         const [items, total] = await this.prisma.$transaction([
-            this.prisma.cabinetFormation.findMany({ where, include: INCLUDE_FORMATION, orderBy: [{ dateSession: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }], skip, take }),
+            this.prisma.cabinetFormation.findMany({ where, include: INCLUDE_FORMATION, orderBy: [{ createdAt: "desc" }, { id: "desc" }], skip, take }),
             this.prisma.cabinetFormation.count({ where }),
         ]);
         return resultat(items, total, page, limit);

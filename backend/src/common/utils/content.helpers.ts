@@ -1,4 +1,5 @@
 import { applyDecorators, BadRequestException } from "@nestjs/common";
+import { ApiPropertyOptional } from "@nestjs/swagger";
 import { StatutPublication } from "@prisma/client";
 import { Transform, Type } from "class-transformer";
 import { IsDate, IsEnum, IsInt, IsOptional } from "class-validator";
@@ -20,10 +21,12 @@ export const SEL = {
 export const VISIBLE_CAPH = { statutValidation: "VALIDEE" as const };
 
 export class ContenuQueryDto extends ListeQueryDto {
+    @ApiPropertyOptional({ enum: StatutPublication, description: "Statut de publication" })
     @IsOptional() @IsEnum(StatutPublication)
     statut?: StatutPublication;
 
     /** "caph" = contenus CAPH-CI uniquement ; sinon id d'un adhérent */
+    @ApiPropertyOptional({ description: "« caph » = contenus CAPH-CI uniquement ; sinon id d'un adhérent", type: String })
     @IsOptional()
     organisation?: string;
 }

@@ -20,7 +20,7 @@ export class PartnersService {
         const { skip, take, page, limit } = paginer(q);
         const where: Prisma.PartenaireWhereInput = { typeId: q.typeId, visibleAccueil: q.visibleAccueil, OR: recherche(q.q, ["nom", "sigle", "pays"]) };
         const [items, total] = await this.prisma.$transaction([
-            this.prisma.partenaire.findMany({ where, include: INCLUDE, orderBy: [{ ordre: "asc" }, { nom: "asc" }], skip, take }),
+            this.prisma.partenaire.findMany({ where, include: INCLUDE, orderBy: [{ createdAt: "desc" }, { id: "desc" }], skip, take }),
             this.prisma.partenaire.count({ where }),
         ]);
         return resultat(items, total, page, limit);
