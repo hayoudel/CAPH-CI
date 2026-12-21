@@ -228,6 +228,59 @@ function SearchableSelect({
   );
 }
 
+function ProjectVisual({ domain }: { domain: string }) {
+  const isAccessibility = domain.toLowerCase().includes('accessibilité');
+  const isHealth = domain.toLowerCase().includes('santé');
+
+  return (
+    <div className="relative h-48 overflow-hidden bg-[#f8f0e5] flex items-center justify-center">
+      <div className="absolute w-56 h-56 rounded-full bg-[#f3dfc7] -top-24 -right-8" />
+      <div className="absolute w-64 h-64 rounded-full bg-[#e5efe8] -bottom-40 -left-8" />
+
+      <svg
+        className="absolute inset-0 w-full h-full"
+        viewBox="0 0 400 200"
+        fill="none"
+        preserveAspectRatio="none"
+      >
+        <path
+          d="M-20 145 C80 60 130 190 240 120 S350 70 420 110"
+          stroke="#d6ad7c"
+          strokeWidth="2"
+          strokeDasharray="6 8"
+        />
+      </svg>
+
+      <div className="relative z-10 w-24 h-24 rounded-[28px] border border-[#d8b58d] bg-[#fffaf0] flex items-center justify-center">
+        <svg
+          viewBox="0 0 24 24"
+          className="w-12 h-12"
+          fill="none"
+          stroke="#914000"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          {isAccessibility ? (
+            <>
+              <circle cx="12" cy="4" r="1.5" />
+              <path d="M4 8l8 2 8-2M12 10v5m0 0l-4 6m4-6l4 6" />
+            </>
+          ) : isHealth ? (
+            <path d="M20.8 8.5c0 5.5-8.8 12-8.8 12s-8.8-6.5-8.8-12A4.5 4.5 0 0 1 12 6a4.5 4.5 0 0 1 8.8 2.5ZM3.5 12h5l2-4 3.5 8 2-4h4.5" />
+          ) : (
+            <>
+              <rect x="3" y="7" width="18" height="14" rx="1" />
+              <path d="M8 7V4h8v3M3 12h18M10 12v2h4v-2" />
+            </>
+          )}
+        </svg>
+      </div>
+    </div>
+  );
+}
+
+
 function ProjectsPageContent({
   detail,
   projects,
@@ -673,208 +726,249 @@ function ProjectsPageContent({
         subtitle="Découvrez l'ensemble de nos projets et programmes en faveur de l'inclusion des personnes handicapées en Côte d'Ivoire."
         breadcrumbs={[{ label: 'Projets' }]}
       />
-      <section className="py-10 bg-slate-50 border-b border-slate-200">
-        <div className="max-w-7xl mx-auto px-4">
-          <div className="grid grid-cols-1 lg:grid-cols-[300px_1fr] gap-6">
+    
+<section className="py-10 bg-[#f3f5f4]">
+  <div className="max-w-7xl mx-auto px-4">
+    <div className="grid grid-cols-1 lg:grid-cols-[300px_1fr] gap-6">
 
-            {/* COLONNE GAUCHE : RECHERCHE */}
-            <aside>
-              <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
-                <div>
-                  <p className="text-xs font-bold uppercase tracking-wider text-blue-700 mb-1">Recherche multicritère</p>
-                  <h2 className="text-xl font-bold text-slate-900 font-display">Trouver un projet</h2>
-                </div>
-                {hasFilters && (
-                  <button onClick={resetFilters} className="self-start md:self-auto text-sm font-semibold text-blue-700 hover:underline">Réinitialiser les filtres</button>
-                )}
-              </div>
-              <div className="grid grid-cols-3 lg:grid-cols-1 gap-2">
-                <div className="col-span-3 lg:col-span-1">
-                  <label htmlFor="search-projects" className="block text-xs font-semibold text-slate-700 mb-1.5">Mot-clé</label>
-                  <input
-                    id="search-projects"
-                    type="search"
-                    placeholder="Titre, zone, partenaire…"
-                    value={search}
-                    onChange={e => onSearchChange(e.target.value)}
-                    className="w-full px-3 py-2 sm:px-4 sm:py-3 rounded-lg border border-slate-300 text-xs sm:text-sm bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-100 outline-none"
-                  />
-                </div>
-              
-{[
-  {
-    label: 'Domaine',
-    name: 'domaineId',
-    value: filters.domaineId,
-    options: references.DOMAINE_INTERVENTION.map(item => ({
-      id: item.id,
-      label: item.titre,
-    })),
-    empty: 'Tous les domaines',
-  },
-  {
-    label: 'Région',
-    name: 'regionId',
-    value: filters.regionId,
-    options: references.REGION.map(item => ({
-      id: item.id,
-      label: item.libelle,
-    })),
-    empty: 'Toutes les régions',
-  },
-  {
-    label: 'Année',
-    name: 'annee',
-    value: filters.annee,
-    options: Array.from(
-      new Set(projects.map(p => p.year).filter(Boolean))
-    )
-      .sort((a, b) => b - a)
-      .map(year => ({
-        id: year,
-        label: String(year),
-      })),
-    empty: 'Toutes les années',
-  },
-  {
-    label: 'Public cible',
-    name: 'publicCibleId',
-    value: filters.publicCibleId,
-    options: references.PUBLIC_CIBLE.map(item => ({
-      id: item.id,
-      label: item.libelle,
-    })),
-    empty: 'Tous les publics',
-  },
-  {
-    label: 'Partenaire',
-    name: 'partenaireId',
-    value: filters.partenaireId,
-    options: partnersList.map(item => ({
-      id: item.id,
-      label: item.nom,
-    })),
-    empty: 'Tous les partenaires',
-  },
-  {
-    label: 'Statut',
-    name: 'statut',
-    value: filters.statut,
-    options: [
-      { id: 'EN_COURS', label: 'En cours' },
-      { id: 'EN_SUSPENDU', label: 'Suspendu' },
-      { id: 'EN_PREPARATION', label: 'En préparation' },
-      { id: 'TERMINE', label: 'Terminé' },
-    ],
-    empty: 'Tous les statuts',
-  },
-].map(filter => (
-  <SearchableSelect
-    key={filter.name}
-    label={filter.label}
-    value={filter.value}
-    options={filter.options}
-    empty={filter.empty}
-    onChange={value => onFilterChange(filter.name, value)}
-  />
-))}
+      {/* FILTRES */}
+      <aside>
+        <div className="bg-white rounded-2xl border border-slate-200 p-5">
+          <div className="mb-6">
+            <p className="text-xs font-bold uppercase tracking-wide text-[#914000] mb-2">
+              Recherche multicritère
+            </p>
+            <h2 className="text-2xl font-bold text-slate-900">
+              Trouver un projet
+            </h2>
+          </div>
 
-              </div>
-              <p className="text-slate-600 text-sm mt-5" role="status">
-                <span className="font-bold text-slate-900">{pagination.total}</span>
-                {' '}projet{pagination.total > 1 ? 's' : ''} trouvé{pagination.total > 1 ? 's' : ''}
-              </p>
-            </aside>
+          <div className="space-y-4">
+            <div>
+              <label htmlFor="search-projects" className="block text-sm font-semibold text-slate-800 mb-2">
+                Mot-clé
+              </label>
+              <input
+                id="search-projects"
+                type="search"
+                placeholder="Titre, zone, partenaire..."
+                value={search}
+                onChange={e => onSearchChange(e.target.value)}
+                className="w-full px-3 py-3 rounded-lg border border-slate-300 text-sm bg-white focus:border-[#914000] focus:ring-2 focus:ring-orange-100 outline-none"
+              />
+            </div>
 
+            {[
+              {
+                label: 'Domaine',
+                name: 'domaineId',
+                value: filters.domaineId,
+                options: references.DOMAINE_INTERVENTION.map(item => ({
+                  id: item.id,
+                  label: item.titre,
+                })),
+                empty: 'Tous les domaines',
+              },
+              {
+                label: 'Région',
+                name: 'regionId',
+                value: filters.regionId,
+                options: references.REGION.map(item => ({
+                  id: item.id,
+                  label: item.libelle,
+                })),
+                empty: 'Toutes les régions',
+              },
+              {
+                label: 'Année',
+                name: 'annee',
+                value: filters.annee,
+                options: Array.from(
+                  new Set(projects.map(p => p.year).filter(Boolean))
+                )
+                  .sort((a, b) => b - a)
+                  .map(year => ({ id: year, label: String(year) })),
+                empty: 'Toutes les années',
+              },
+              {
+                label: 'Public cible',
+                name: 'publicCibleId',
+                value: filters.publicCibleId,
+                options: references.PUBLIC_CIBLE.map(item => ({
+                  id: item.id,
+                  label: item.libelle,
+                })),
+                empty: 'Tous les publics',
+              },
+              {
+                label: 'Partenaire',
+                name: 'partenaireId',
+                value: filters.partenaireId,
+                options: partnersList.map(item => ({
+                  id: item.id,
+                  label: item.nom,
+                })),
+                empty: 'Tous les partenaires',
+              },
+              {
+                label: 'Statut',
+                name: 'statut',
+                value: filters.statut,
+                options: [
+                  { id: 'EN_COURS', label: 'En cours' },
+                  { id: 'EN_SUSPENDU', label: 'Suspendu' },
+                  { id: 'EN_PREPARATION', label: 'En préparation' },
+                  { id: 'TERMINE', label: 'Terminé' },
+                ],
+                empty: 'Tous les statuts',
+              },
+            ].map(filter => (
+              <SearchableSelect
+                key={filter.name}
+                label={filter.label}
+                value={filter.value}
+                options={filter.options}
+                empty={filter.empty}
+                onChange={value => onFilterChange(filter.name, value)}
+              />
+            ))}
 
-            <div className="min-w-0">
-              <div className="py-12 bg-white">
-                <div>
-                  <div className="max-w-7xl mx-auto px-4">
-                    {filtered.length === 0 ? (
-                      <div className="text-center py-20 text-slate-400">
-                        <svg className="w-12 h-12 mx-auto mb-4 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="m21 21-4.35-4.35m2.35-5.15a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0Z" />
-                        </svg>
-                        <p className="font-medium text-slate-600">Aucun projet ne correspond à votre recherche.</p>
-                        <button onClick={resetFilters} className="mt-4 text-sm font-semibold text-blue-700 hover:underline">Effacer les filtres</button>
-                      </div>
-                    ) : (
-                      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                        {filtered.map(p => (
-                          <button
-                            key={p.id}
-                            onClick={() => navigate('project-detail', p.id)}
-                            className="group text-left rounded-xl overflow-hidden border border-slate-200 cursor-pointer hover:shadow-lg hover:-translate-y-0.5 transition-all"
-                          >
-                            <div className="relative h-48 bg-slate-100 overflow-hidden">
-                              <img src={p.image} alt={p.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
-                              <div className="absolute top-3 left-3 flex gap-2">
-                                <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${statusColor(p.status)}`}>{p.status}</span>
-                              </div>
-                              {p.media && p.media.length > 0 && (
-                                <div className="absolute top-3 right-3">
-                                  <span className="px-2 py-1 rounded-full text-xs bg-black/60 text-white font-medium inline-flex items-center gap-1">
-                                    <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8a2 2 0 0 1 2-2h2l1.5-2h7L17 6h2a2 2 0 0 1 2 2v10H3V8Zm13.5 5a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0Z" />
-                                    </svg>
-                                    {p.media.length}
-                                  </span>
-                                </div>
-                              )}
-                            </div>
-                            <div className="p-5">
-                              <div className="flex items-center gap-2 mb-2">
-                                <span className="text-xs text-blue-600 font-medium">{p.domain}</span>
-                                <span className="text-slate-300">·</span>
-                                <span className="text-xs text-slate-500">{p.region}</span>
-                              </div>
-                              <h3 className="font-bold text-slate-900 font-display text-sm line-clamp-2 mb-2">{p.title}</h3>
-                              <p className="text-slate-500 text-xs line-clamp-2 mb-4">{p.description}</p>
-                              <div className="flex items-center justify-between">
-                                <div>
-                                  <div className="text-sm font-bold text-blue-600 font-display">
-                                    {p.beneficiariesText || 'Non renseignés'}
-                                  </div>
-                                  <div className="text-slate-400 text-xs">bénéficiaires</div>
-                                </div>
-                                <span className="text-blue-600 text-xs font-medium group-hover:underline">Voir le projet →</span>
-                              </div>
-                            </div>
-                          </button>
-                        ))}
-                      </div>
-                    )}
+            {hasFilters && (
+              <button
+                onClick={resetFilters}
+                className="text-sm font-semibold text-[#914000] hover:underline"
+              >
+                Réinitialiser les filtres
+              </button>
+            )}
+          </div>
+        </div>
+      </aside>
+
+      {/* PROJETS */}
+      <div className="min-w-0">
+
+        <div className="flex items-center justify-between gap-3 mb-5">
+          <p className="text-sm text-slate-700">
+            <strong className="text-slate-900">{pagination.total}</strong>
+            {' '}sur {pagination.total} projet{pagination.total > 1 ? 's' : ''}
+          </p>
+        </div>
+
+        {filtered.length === 0 ? (
+          <div className="bg-white rounded-2xl p-12 text-center">
+            <p className="font-semibold text-slate-700">
+              Aucun projet ne correspond à votre recherche.
+            </p>
+            <button
+              onClick={resetFilters}
+              className="mt-4 text-sm font-semibold text-[#914000] hover:underline"
+            >
+              Effacer les filtres
+            </button>
+          </div>
+        ) : (
+          <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-5">
+
+            {filtered.map(p => (
+              <button
+                key={p.id}
+                onClick={() => navigate('project-detail', p.id)}
+                className="group text-left bg-white rounded-2xl overflow-hidden border border-slate-200 hover:shadow-lg hover:-translate-y-1 transition-all duration-300"
+              >
+                {/* Illustration */}
+                <div className="relative">
+                  <ProjectVisual domain={p.domain} />
+
+                  <div className="absolute top-3 left-3">
+                    <span className={`px-3 py-1.5 rounded-full text-xs font-bold ${statusColor(p.status)}`}>
+                      {p.status === 'EN_COURS'
+                        ? 'En cours'
+                        : p.status === 'EN_PREPARATION'
+                          ? 'En préparation'
+                          : p.status === 'EN_SUSPENDU'
+                            ? 'Suspendu'
+                            : p.status === 'TERMINE'
+                              ? 'Terminé'
+                              : p.status}
+                    </span>
                   </div>
                 </div>
-              </div>
-            </div>
+
+                {/* Contenu */}
+                <div className="p-5">
+                  <div className="flex flex-wrap items-center gap-2 mb-3">
+                    <span className="text-sm font-bold text-[#914000]">
+                      {p.domain}
+                    </span>
+                    {p.region && (
+                      <>
+                        <span className="text-slate-300">·</span>
+                        <span className="text-sm text-slate-600">
+                          {p.region}
+                        </span>
+                      </>
+                    )}
+                  </div>
+
+                  <h3 className="text-xl font-bold text-slate-900 leading-snug mb-3 group-hover:text-[#914000] transition-colors">
+                    {p.title}
+                  </h3>
+
+                  <p className="text-sm text-slate-600 leading-relaxed min-h-10">
+                    {p.description || 'Découvrez les détails de ce projet.'}
+                  </p>
+
+                  <div className="border-t border-slate-200 mt-6 pt-4">
+                    <p className="text-base font-bold text-emerald-900">
+                      {p.beneficiariesText || 'Non renseignés'}
+                    </p>
+                    <p className="text-xs text-slate-500 mt-1">
+                      Bénéficiaires
+                    </p>
+
+                    <div className="mt-4 flex items-center justify-between">
+                      <span className="text-sm font-bold text-[#914000] group-hover:underline">
+                        Voir le projet →
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </button>
+            ))}
+
           </div>
-          {pagination.totalPages > 1 && (
-            <div className="flex items-center justify-center gap-4 mt-10">
-              <button
-                onClick={() => onPageChange(pagination.page - 1)}
-                disabled={pagination.page <= 1}
-                className="px-4 py-2 rounded-lg border border-slate-300 text-sm disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-100"
-              >
-                Précédent
-              </button>
+        )}
 
-              <span className="text-sm text-slate-600">
-                Page {pagination.page} sur {pagination.totalPages}
-              </span>
+        {/* PAGINATION */}
+        {pagination.totalPages > 1 && (
+          <div className="flex items-center justify-center gap-4 mt-10">
+            <button
+              onClick={() => onPageChange(pagination.page - 1)}
+              disabled={pagination.page <= 1}
+              className="px-4 py-2 rounded-lg border border-slate-300 text-sm disabled:opacity-40 disabled:cursor-not-allowed hover:bg-white"
+            >
+              Précédent
+            </button>
 
-              <button
-                onClick={() => onPageChange(pagination.page + 1)}
-                disabled={pagination.page >= pagination.totalPages}
-                className="px-4 py-2 rounded-lg border border-slate-300 text-sm disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-100"
-              >
-                Suivant
-              </button>
-            </div>
-          )}
-        </div>
-      </section>
+            <span className="text-sm text-slate-600">
+              Page {pagination.page} sur {pagination.totalPages}
+            </span>
+
+            <button
+              onClick={() => onPageChange(pagination.page + 1)}
+              disabled={pagination.page >= pagination.totalPages}
+              className="px-4 py-2 rounded-lg border border-slate-300 text-sm disabled:opacity-40 disabled:cursor-not-allowed hover:bg-white"
+            >
+              Suivant
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  </div>
+</section>
+
     </>
   );
 }
