@@ -25,7 +25,8 @@ const MAX_COLONNES = 3;
 
 /**
  * Pièces jointes dans un seul bloc : une case par document, séparées par un trait,
- * 3 colonnes au plus (6 documents = 2 lignes de 3). Aperçu sur la page + téléchargement.
+ * 3 colonnes au plus (6 documents = 2 lignes de 3) ; la dernière ligne est complétée par des cases vides.
+ * Aperçu sur la page + téléchargement.
  */
 export function PiecesJointes({ fichiers, chemin, paramsTelechargement }: {
     fichiers: PieceAffichee[];
@@ -36,6 +37,8 @@ export function PiecesJointes({ fichiers, chemin, paramsTelechargement }: {
     const [apercu, setApercu] = useState<{ url: string; nom: string; mime: string } | null>(null);
     const pieces = fichiers.slice(0, MAX_PIECES);
     const colonnes = Math.min(pieces.length, MAX_COLONNES);
+    // Cases vides pour compléter la dernière ligne (ex. 5 documents → 6 cases), afin que la grille reste régulière.
+    const casesVides = colonnes ? (colonnes - (pieces.length % colonnes)) % colonnes : 0;
 
     const fermer = () => setApercu((cur) => { if (cur) URL.revokeObjectURL(cur.url); return null; });
     const voir = async (f: PieceAffichee) => {
@@ -81,6 +84,10 @@ export function PiecesJointes({ fichiers, chemin, paramsTelechargement }: {
                             </div>
                         </div>
                     ))}
+                    {Array.from({ length: casesVides }, (_, k) => {
+                        const i = pieces.length + k;
+                        return <div key={`vide-${k}`} aria-hidden className={cn("min-h-[3.5rem] bg-slate-50/60", i % colonnes !== 0 && "border-l border-line", i >= colonnes && "border-t border-line")} />;
+                    })}
                 </div>
             </div>
 

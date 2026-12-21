@@ -3,7 +3,6 @@ import { ImageOff, Images, Pencil, Play, Plus, Trash2 } from "lucide-react";
 import { peutModifier, STATUTS } from "@/constants";
 import { useAuth } from "@/context/AuthContext";
 import { useAction, useDonnee, useListe } from "@/hooks/useApi";
-import { useDebounce } from "@/hooks/useDebounce";
 import { useFormulaire } from "@/hooks/useFormulaire";
 import { fileUrl } from "@/lib/api";
 import { formatDate, formatSize, toInputDate } from "@/lib/format";
@@ -16,11 +15,17 @@ import { FileDropzone } from "@/components/ui/FileDropzone";
 import { Modal, useConfirm } from "@/components/ui/Modal";
 import { Pagination } from "@/components/ui/Pagination";
 import { Tabs } from "@/components/ui/Tabs";
-import { Barre, Erreur, FIL_CAPH, Grille, Page, versChaine, versId } from "@/components/shared";
+import { Barre, EffacerFiltres, Erreur, FIL_CAPH, Grille, Page, versChaine, versId } from "@/components/shared";
 import type { Album, Media, StatutPublication } from "@/types";
+import { ApercuVideo, LecteurVideo } from "@/components/ui/LecteurVideo";
 
 /** Vignette avec état de remplacement si le média est indisponible. */
 function Vignette({ m, className }: { m: Media; className?: string }) {
+    if (m.type === "VIDEO") return <ApercuVideo url={m.url} miniatureUrl={m.miniatureUrl} titre={m.titre} className={className} secours={<VignetteImage m={m} className={className} />} />;
+    return <VignetteImage m={m} className={className} />;
+}
+
+function VignetteImage({ m, className }: { m: Media; className?: string }) {
     const [ko, setKo] = useState(false);
     const src = m.type === "PHOTO" ? fileUrl(m.url) : m.miniatureUrl ? fileUrl(m.miniatureUrl) : null;
     if (ko || !src)
@@ -43,7 +48,7 @@ export default function MediathequePage() {
     const [apercu, setApercu] = useState<Media | null>(null);
     const [edition, setEdition] = useState<Media | "nouveau" | null>(null);
     const [editionAlbum, setEditionAlbum] = useState<Album | "nouveau" | null>(null);
-    const dq = useDebounce(q);
+    const dq = q; // délai de saisie géré par SearchInput
     const { data: albums } = useDonnee<Album[]>("/admin/media-library/albums");
     const { data, isLoading, error, refetch } = useListe<Media>("/admin/media-library/media", { type: onglet, q: dq, albumId, page, limit: 24 }, onglet !== "albums");
     const action = useAction(["/admin/media-library"]);
@@ -85,6 +90,7 @@ export default function MediathequePage() {
                         <Barre>
                             <SearchInput value={q} onChange={(v) => (setQ(v), setPage(1))} className="sm:w-72" label="Rechercher un média" />
                             <Select label="Galerie" options={(albums ?? []).map((a) => ({ value: String(a.id), label: a.titre }))} placeholder="Toutes" value={albumId} onChange={(e) => (setAlbumId(e.target.value), setPage(1))} className="sm:w-64" />
+                            <EffacerFiltres actif={!!(q || albumId)} onClick={() => { setQ(""); setAlbumId(""); setPage(1); }} />
                         </Barre>
                         {error ? (
                             <Erreur erreur={error} onRetry={refetch} />
@@ -122,12 +128,8 @@ export default function MediathequePage() {
                         </>
                     ) : undefined}
                 >
-                    {apercu.type === "VIDEO" && apercu.url.startsWith("/uploads/") ? (
-                        <video controls className="w-full rounded-lg bg-black" src={fileUrl(apercu.url)}>
-                            {apercu.sousTitresUrl && <track kind="subtitles" srcLang="fr" label="Français" src={fileUrl(apercu.sousTitresUrl)} default />}
-                        </video>
-                    ) : apercu.type === "VIDEO" ? (
-                        <Alert kind="info">Vidéo hébergée en ligne : <a href={apercu.url} target="_blank" rel="noreferrer" className="underline">ouvrir le lien</a></Alert>
+                    {apercu.type === "VIDEO" ? (
+                        <LecteurVideo url={apercu.url} titre={apercu.titre} sousTitresUrl={apercu.sousTitresUrl} mimeType={apercu.mimeType} miniatureUrl={apercu.miniatureUrl} />
                     ) : (
                         <Vignette m={apercu} className="max-h-[60vh] w-full rounded-lg object-contain" />
                     )}

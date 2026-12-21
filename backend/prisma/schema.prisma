@@ -725,6 +725,7 @@ model Evenement {
   lieu               String?
   description        String?           @db.Text
   imageUrl           String?
+  contact            String? // personne ou coordonnées à joindre (facultatif)
   delegationId       Int?
   delegation         Delegation?       @relation(fields: [delegationId], references: [id], onDelete: SetNull)
   inscriptionOuverte Boolean           @default(false)

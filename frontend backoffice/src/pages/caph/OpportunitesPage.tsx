@@ -2,7 +2,6 @@ import { useState } from "react";
 import { Archive, ExternalLink, Eye, Pencil, Plus, Send, Trash2 } from "lucide-react";
 import { STATUTS } from "@/constants";
 import { useAction, useListe } from "@/hooks/useApi";
-import { useDebounce } from "@/hooks/useDebounce";
 import { useFormulaire } from "@/hooks/useFormulaire";
 import { nomOrganisation, useOrganisations, useReferentiels } from "@/hooks/useReferentiels";
 import { daysUntil, formatDate, toInputDate } from "@/lib/format";
@@ -15,7 +14,7 @@ import { Checkbox, Input, SearchInput, Select, Textarea } from "@/components/ui/
 import { Menu } from "@/components/ui/Menu";
 import { Drawer, Modal, useConfirm } from "@/components/ui/Modal";
 import { Pagination } from "@/components/ui/Pagination";
-import { Barre, Erreur, FIL_CAPH, Grille, Page, ValeurHistorique, versChaine, versId } from "@/components/shared";
+import { Barre, EffacerFiltres, Erreur, FIL_CAPH, Grille, Page, ValeurHistorique, versChaine, versId } from "@/components/shared";
 import type { Opportunite, StatutPublication } from "@/types";
 
 const ECHEANCES = [
@@ -41,7 +40,7 @@ export default function OpportunitesPage() {
     const [page, setPage] = useState(1);
     const [edition, setEdition] = useState<Opportunite | "nouvelle" | null>(null);
     const [detail, setDetail] = useState<Opportunite | null>(null);
-    const dq = useDebounce(q);
+    const dq = q; // délai de saisie géré par SearchInput
     const refs = useReferentiels();
     const orgs = useOrganisations();
     const { data, isLoading, error, refetch } = useListe<Opportunite>("/admin/opportunities", { q: dq, ...filtres, page });
@@ -59,10 +58,11 @@ export default function OpportunitesPage() {
                     <SearchInput value={q} onChange={(v) => (setQ(v), setPage(1))} className="sm:w-64" label="Rechercher une opportunité" />
                     <Select label="Type" options={refs.pourFiltre("TYPE_OPPORTUNITE")} placeholder="Tous" value={filtres.typeId} onChange={filtre("typeId")} className="sm:w-48" />
                     <Select label="Secteur" options={refs.pourFiltre("SECTEUR")} placeholder="Tous" value={filtres.secteurId} onChange={filtre("secteurId")} className="sm:w-48" />
-                    <Select label="Région" options={refs.pourFiltre("REGION")} placeholder="Toutes" value={filtres.regionId} onChange={filtre("regionId")} className="sm:w-48" />
+                    <Select searchable aucunResultat="Aucune région ne correspond à" label="Région" options={refs.pourFiltre("REGION")} placeholder="Toutes" value={filtres.regionId} onChange={filtre("regionId")} className="sm:w-48" />
                     <Select label="Échéance" options={ECHEANCES} placeholder="Toutes" value={filtres.echeance} onChange={filtre("echeance")} className="sm:w-52" />
                     <Select label="Statut" options={STATUTS.publication.filter((s) => s.value !== "PLANIFIEE")} placeholder="Tous" value={filtres.statut} onChange={filtre("statut")} className="sm:w-36" />
                     <Select label="Organisation" options={orgs.filtre} placeholder="Toutes" value={filtres.organisation} onChange={filtre("organisation")} className="sm:w-44" />
+                    <EffacerFiltres actif={!!q || Object.values(filtres).some(Boolean)} onClick={() => { setQ(""); setFiltres({ typeId: "", secteurId: "", regionId: "", echeance: "", statut: "", organisation: "" }); setPage(1); }} />
                 </Barre>
                 {error ? (
                     <Erreur erreur={error} onRetry={refetch} />
@@ -170,7 +170,7 @@ function FormulaireOpportunite({ opp: o, onClose }: { opp: Opportunite | null; o
                     <Select label="Secteur" options={refs.pourSaisie("SECTEUR", o?.secteurId)} placeholder="Choisir…" value={v.secteurId} onChange={(e) => f.set("secteurId", e.target.value)} />
                     <Input label="Organisation qui propose" value={v.organisme} onChange={(e) => f.set("organisme", e.target.value)} placeholder="Ex. : Orange Côte d'Ivoire" help="Laisser vide si l'opportunité vient de la CAPH-CI ou d'une OPH." />
                     <Select label="Publiée par" options={orgs.options} value={v.adherentId} onChange={(e) => f.set("adherentId", e.target.value)} />
-                    <Select label="Région" options={refs.pourSaisie("REGION", o?.regionId)} placeholder="Toutes / national" value={v.regionId} onChange={(e) => f.set("regionId", e.target.value)} />
+                    <Select searchable aucunResultat="Aucune région ne correspond à" label="Région" options={refs.pourSaisie("REGION", o?.regionId)} placeholder="Toutes / national" value={v.regionId} onChange={(e) => f.set("regionId", e.target.value)} />
                     <Input type="date" label="Date limite" value={v.dateLimite} onChange={(e) => f.set("dateLimite", e.target.value)} />
                 </Grille>
                 <Textarea label="Description" required rows={6} value={v.description} onChange={(e) => f.set("description", e.target.value)} error={f.erreurs.description} />

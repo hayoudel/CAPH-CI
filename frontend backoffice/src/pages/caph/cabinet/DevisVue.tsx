@@ -3,7 +3,6 @@ import { Eye, Plus } from "lucide-react";
 import { peutModifier, STATUTS } from "@/constants";
 import { useAuth } from "@/context/AuthContext";
 import { useAction, useDonnee, useListe } from "@/hooks/useApi";
-import { useDebounce } from "@/hooks/useDebounce";
 import { useFormulaire } from "@/hooks/useFormulaire";
 import { formatDateTime } from "@/lib/format";
 import { StatusBadge } from "@/components/ui/Badge";
@@ -14,7 +13,7 @@ import { Alert, EmptyState } from "@/components/ui/Feedback";
 import { Input, SearchInput, Select, Textarea } from "@/components/ui/Field";
 import { Modal } from "@/components/ui/Modal";
 import { Pagination } from "@/components/ui/Pagination";
-import { Barre, Erreur, Grille } from "@/components/shared";
+import { Barre, EffacerFiltres, Erreur, Grille } from "@/components/shared";
 import type { CabinetService, DemandeDevis, StatutDevis } from "@/types";
 
 const API = "/admin/consulting/quotes";
@@ -28,7 +27,7 @@ export function DevisVue() {
     const [page, setPage] = useState(1);
     const [ouvert, setOuvert] = useState<DemandeDevis | null>(null);
     const [saisie, setSaisie] = useState(false);
-    const dq = useDebounce(q);
+    const dq = q; // délai de saisie géré par SearchInput
     const { data, isLoading, error, refetch } = useListe<DemandeDevis>(API, { q: dq, statut, page });
 
     return (
@@ -37,6 +36,7 @@ export function DevisVue() {
                 <SearchInput value={q} onChange={(v) => (setQ(v), setPage(1))} className="sm:w-72" label="Rechercher une demande" />
                 <Select label="Statut" options={STATUTS_DEVIS} placeholder="Tous" value={statut} onChange={(e) => (setStatut(e.target.value), setPage(1))} className="sm:w-44" />
                 {gestion && <Button className="sm:ml-auto" icon={<Plus className="size-4" />} onClick={() => setSaisie(true)}>Ajouter un devis</Button>}
+                <EffacerFiltres actif={!!(q || statut)} onClick={() => { setQ(""); setStatut(""); setPage(1); }} />
             </Barre>
             {error ? (
                 <Erreur erreur={error} onRetry={refetch} />

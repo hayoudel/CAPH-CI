@@ -11,7 +11,7 @@ import { Alert, EmptyState } from "@/components/ui/Feedback";
 import { Input, SearchInput, Textarea } from "@/components/ui/Field";
 import { Menu } from "@/components/ui/Menu";
 import { Modal, useConfirm } from "@/components/ui/Modal";
-import { Barre, Erreur } from "@/components/shared";
+import { Barre, EffacerFiltres, Erreur } from "@/components/shared";
 import { IconeNommee, IconPicker, iconeSuggeree } from "@/components/IconPicker";
 import type { CabinetService } from "@/types";
 
@@ -27,7 +27,8 @@ export function ServicesVue() {
     const { confirm, dialog } = useConfirm();
     const lignes = useMemo(() => {
         const t = q.trim().toLowerCase();
-        return (data ?? []).filter((s) => !t || `${s.titre} ${s.description ?? ""}`.toLowerCase().includes(t));
+        // Les plus récents en premier (identifiant auto-incrémenté = ordre de création)
+        return [...(data ?? [])].sort((x, y) => y.id - x.id).filter((s) => !t || `${s.titre} ${s.description ?? ""}`.toLowerCase().includes(t));
     }, [data, q]);
 
     return (
@@ -35,6 +36,7 @@ export function ServicesVue() {
             <Barre>
                 <SearchInput value={q} onChange={setQ} className="sm:w-72" label="Rechercher un service" />
                 {gestion && <Button className="sm:ml-auto" icon={<Plus className="size-4" />} onClick={() => setEdition("nouveau")}>Ajouter un service</Button>}
+                <EffacerFiltres actif={!!q} onClick={() => { setQ(""); }} />
             </Barre>
             {error ? (
                 <Erreur erreur={error} onRetry={refetch} />

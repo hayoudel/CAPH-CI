@@ -3,7 +3,6 @@ import { useSearchParams } from "react-router-dom";
 import { Check, MessageSquareWarning, Search, ShieldCheck, ThumbsDown, ThumbsUp } from "lucide-react";
 import { STATUTS, TYPES, labelOf } from "@/constants";
 import { useAction, useDonnee, useListe } from "@/hooks/useApi";
-import { useDebounce } from "@/hooks/useDebounce";
 import { cn } from "@/lib/cn";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { Badge, StatusBadge } from "@/components/ui/Badge";
@@ -14,7 +13,7 @@ import { Alert, EmptyState, Spinner } from "@/components/ui/Feedback";
 import { SearchInput, Select } from "@/components/ui/Field";
 import { Drawer, useConfirm } from "@/components/ui/Modal";
 import { Pagination } from "@/components/ui/Pagination";
-import { Barre, Erreur } from "@/components/shared";
+import { Barre, EffacerFiltres, Erreur } from "@/components/shared";
 import { PiecesJointes } from "@/components/PiecesJointes";
 import type { DemandeAdhesion, DemandeAdhesionResume, StatutDemandeAdhesion } from "@/types";
 
@@ -35,7 +34,7 @@ export function AdhesionsVue() {
         setOuvert(null);
         if (demande) setParams((p) => (p.delete("demande"), p), { replace: true });
     };
-    const dq = useDebounce(q);
+    const dq = q; // délai de saisie géré par SearchInput
     const { data, isLoading, error, refetch } = useListe<DemandeAdhesionResume>("/admin/forms/memberships", { q: dq, ...filtres, page });
     const filtre = (cle: keyof typeof filtres) => (e: React.ChangeEvent<HTMLSelectElement>) => (setFiltres((f) => ({ ...f, [cle]: e.target.value })), setPage(1));
 
@@ -46,6 +45,7 @@ export function AdhesionsVue() {
                 <Select label="Étape" options={STATUTS.adhesion} placeholder="Toutes" value={filtres.statut} onChange={filtre("statut")} className="sm:w-52" />
                 <Select label="Demandeur" options={TYPES.demandeur} placeholder="Tous" value={filtres.typeDemandeur} onChange={filtre("typeDemandeur")} className="sm:w-44" />
                 <Select label="Nature" options={TYPES.nature} placeholder="Toutes" value={filtres.nature} onChange={filtre("nature")} className="sm:w-44" />
+                <EffacerFiltres actif={!!q || Object.values(filtres).some(Boolean)} onClick={() => { setQ(""); setFiltres({ statut: "", typeDemandeur: "", nature: "" }); setPage(1); }} />
             </Barre>
             {error ? (
                 <Erreur erreur={error} onRetry={refetch} />

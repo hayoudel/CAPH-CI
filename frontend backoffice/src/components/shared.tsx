@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { AlertTriangle, History, RefreshCw } from "lucide-react";
+import { AlertTriangle, FilterX, History, RefreshCw } from "lucide-react";
 import { Breadcrumb } from "@/components/ui/Breadcrumb";
 import { Button } from "@/components/ui/Button";
 import { PageHeader } from "@/components/ui/Card";
@@ -22,6 +22,18 @@ export const FIL_CAPH = { label: "CAPH-CI", to: "/caph-ci" };
 
 export function Barre({ children, className }: { children: ReactNode; className?: string }) {
     return <div className={cn("flex flex-col gap-3 border-b border-line p-4 sm:flex-row sm:flex-wrap sm:items-end", className)}>{children}</div>;
+}
+
+/**
+ * « Effacer le filtre » : vide la recherche et remet les filtres de la barre à zéro.
+ * Toujours visible ; désactivé quand aucun filtre n'est actif.
+ */
+export function EffacerFiltres({ actif, onClick }: { actif: boolean; onClick: () => void }) {
+    return (
+        <Button variant="ghost" icon={<FilterX className="size-4" />} onClick={onClick} disabled={!actif} className="self-start sm:self-end">
+            Effacer le filtre
+        </Button>
+    );
 }
 
 export function Erreur({ erreur, onRetry }: { erreur: unknown; onRetry?: () => void }) {

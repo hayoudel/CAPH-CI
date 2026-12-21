@@ -3,7 +3,6 @@ import { Ban, Mail, Pencil, Plus, RotateCcw, ShieldCheck } from "lucide-react";
 import { STATUTS } from "@/constants";
 import { useAuth } from "@/context/AuthContext";
 import { useAction, useDonnee, useListe } from "@/hooks/useApi";
-import { useDebounce } from "@/hooks/useDebounce";
 import { useFormulaire } from "@/hooks/useFormulaire";
 import { formatDateTime, relativeTime } from "@/lib/format";
 import { StatusBadge } from "@/components/ui/Badge";
@@ -16,7 +15,7 @@ import { Menu } from "@/components/ui/Menu";
 import { Modal, useConfirm } from "@/components/ui/Modal";
 import { Pagination } from "@/components/ui/Pagination";
 import { Tabs } from "@/components/ui/Tabs";
-import { Barre, Erreur, Grille, Page, versChaine, versId } from "@/components/shared";
+import { Barre, EffacerFiltres, Erreur, Grille, Page, versChaine, versId } from "@/components/shared";
 import type { AdherentRef, Role, RoleInfo, Utilisateur } from "@/types";
 
 export default function UtilisateursPage() {
@@ -27,7 +26,7 @@ export default function UtilisateursPage() {
     const [statut, setStatut] = useState("");
     const [page, setPage] = useState(1);
     const [edition, setEdition] = useState<Utilisateur | "nouveau" | null>(null);
-    const dq = useDebounce(q);
+    const dq = q; // délai de saisie géré par SearchInput
     const { data: roles } = useDonnee<RoleInfo[]>("/admin/users/roles");
     const { data, isLoading, error, refetch } = useListe<Utilisateur>("/admin/users", { espace, q: dq, role, statut, page }, espace !== "roles");
     const action = useAction(["/admin/users"]);
@@ -64,6 +63,7 @@ export default function UtilisateursPage() {
                             <SearchInput value={q} onChange={(v) => (setQ(v), setPage(1))} className="sm:w-72" label="Rechercher un compte" />
                             <Select label="Rôle" options={rolesEspace} placeholder="Tous" value={role} onChange={(e) => (setRole(e.target.value), setPage(1))} className="sm:w-64" />
                             <Select label="Statut" options={STATUTS.compte} placeholder="Tous" value={statut} onChange={(e) => (setStatut(e.target.value), setPage(1))} className="sm:w-52" />
+                            <EffacerFiltres actif={!!(q || role || statut)} onClick={() => { setQ(""); setRole(""); setStatut(""); setPage(1); }} />
                         </Barre>
                         {error ? <Erreur erreur={error} onRetry={refetch} /> : (
                             <DataTable<Utilisateur>

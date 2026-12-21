@@ -469,6 +469,7 @@ export class PublicService {
             where: {
                 ...this.evenementPublie,
                 typeId: q.typeId,
+                ...(q.q?.trim() ? { AND: [{ OR: recherche(q.q, ["titre", "lieu", "description"]) }] } : {}),
                 ...(toutes
                     ? {}
                     : {
@@ -653,10 +654,10 @@ async previsualiserDocument(id: number, res: Response) {
 
     async medias(q: PublicMediaQueryDto) {
         const { skip, take, page, limit } = paginer(q);
-        // Médias rangés dans une galerie publiée ou rattachés à un projet publié
+        // Médias d'une galerie publiée, rattachés à un projet publié, ou publiés seuls (sans galerie ni projet)
         const where: Prisma.MediaWhereInput = {
             type: q.type,
-            OR: [{ album: { statut: "PUBLIEE" } }, { projet: this.projetPublie }],
+            OR: [{ album: { statut: "PUBLIEE" } }, { projet: this.projetPublie }, { albumId: null, projetId: null }],
             AND: [{ OR: recherche(q.q, ["titre", "legende"]) }],
         };
         const [items, total] = await this.prisma.$transaction([

@@ -3,7 +3,6 @@ import { Mail, Pencil, Phone, Plus } from "lucide-react";
 import { peutModifier, STATUTS } from "@/constants";
 import { useAuth } from "@/context/AuthContext";
 import { useAction, useDonnee, useListe } from "@/hooks/useApi";
-import { useDebounce } from "@/hooks/useDebounce";
 import { useFormulaire } from "@/hooks/useFormulaire";
 import { nomOrganisation, useOrganisations, useReferentiels } from "@/hooks/useReferentiels";
 import { StatusBadge } from "@/components/ui/Badge";
@@ -14,7 +13,7 @@ import { Alert, EmptyState, Spinner } from "@/components/ui/Feedback";
 import { Input, SearchInput, Select, Textarea } from "@/components/ui/Field";
 import { Drawer, Modal } from "@/components/ui/Modal";
 import { Pagination } from "@/components/ui/Pagination";
-import { Barre, Erreur, FIL_CAPH, Grille, Page, versChaine, versId } from "@/components/shared";
+import { Barre, EffacerFiltres, Erreur, FIL_CAPH, Grille, Page, versChaine, versId } from "@/components/shared";
 import type { Delegation } from "@/types";
 
 export default function DelegationsPage() {
@@ -28,7 +27,7 @@ export default function DelegationsPage() {
     const [page, setPage] = useState(1);
     const [detailId, setDetailId] = useState<number | null>(null);
     const [edition, setEdition] = useState<Delegation | "nouvelle" | null>(null);
-    const dq = useDebounce(q);
+    const dq = q; // délai de saisie géré par SearchInput
     const refs = useReferentiels();
     const { data, isLoading, error, refetch } = useListe<Delegation>("/admin/delegations", { q: dq, regionId, statut, page });
     const { data: detail } = useDonnee<Delegation>(detailId ? `/admin/delegations/${detailId}` : null);
@@ -38,8 +37,9 @@ export default function DelegationsPage() {
             <Card padded={false}>
                 <Barre>
                     <SearchInput value={q} onChange={(v) => (setQ(v), setPage(1))} placeholder="Nom, commune, responsable…" className="sm:w-72" label="Rechercher une délégation" />
-                    <Select label="Région" options={refs.pourFiltre("REGION")} placeholder="Toutes" value={regionId} onChange={(e) => (setRegionId(e.target.value), setPage(1))} className="sm:w-56" />
+                    <Select searchable aucunResultat="Aucune région ne correspond à" label="Région" options={refs.pourFiltre("REGION")} placeholder="Toutes" value={regionId} onChange={(e) => (setRegionId(e.target.value), setPage(1))} className="sm:w-56" />
                     <Select label="Statut" options={STATUTS.delegation} placeholder="Tous" value={statut} onChange={(e) => (setStatut(e.target.value), setPage(1))} className="sm:w-40" />
+                    <EffacerFiltres actif={!!(q || regionId || statut)} onClick={() => { setQ(""); setRegionId(""); setStatut(""); setPage(1); }} />
                 </Barre>
                 {error ? (
                     <Erreur erreur={error} onRetry={refetch} />
@@ -118,7 +118,16 @@ function FormulaireDelegation({ d, restreint, onClose }: { d: Delegation | null;
                     ? action.mutateAsync({ method: "patch", path: `/admin/delegations/${d.id}`, data: corps, succes: "Délégation enregistrée", silencieux: true })
                     : action.mutateAsync({ method: "post", path: "/admin/delegations", data: corps, succes: "Délégation créée", silencieux: true });
             },
-            () => ({ nom: v.nom.trim().length < 2 ? "Le nom est obligatoire." : "" }),
+            () => ({
+                nom: v.nom.trim().length < 2 ? "Le nom est obligatoire." : "",
+                // OPH et région sont gérés par la Direction : non bloquants pour un responsable de délégation
+                ophId: !restreint && !v.ophId ? "Choisissez l'OPH de la délégation." : "",
+                regionId: !restreint && !v.regionId ? "Choisissez une région." : "",
+                adresse: !v.adresse.trim() ? "L'adresse est obligatoire." : "",
+                telephone: v.telephone.replace(/\D/g, "").length < 8 ? "Saisissez un numéro de téléphone valide (8 chiffres au moins)." : "",
+                email: !v.email.trim() ? "L'e-mail est obligatoire." : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email.trim()) ? "Adresse e-mail invalide." : "",
+                description: !v.description.trim() ? "La présentation est obligatoire." : "",
+            }),
         );
         if (ok) onClose();
     };
@@ -129,15 +138,15 @@ function FormulaireDelegation({ d, restreint, onClose }: { d: Delegation | null;
                 <Grille>
                     <Input label="Nom" required value={v.nom} onChange={(e) => f.set("nom", e.target.value)} error={f.erreurs.nom} disabled={restreint} data-autofocus={!restreint || undefined} />
                     <Select label="Statut" options={STATUTS.delegation} value={v.statut} onChange={(e) => f.set("statut", e.target.value as Delegation["statut"])} disabled={restreint} />
-                    <Select label="OPH" help="Organisation à laquelle appartient la délégation" options={organisations.options.filter((o) => o.value)} placeholder="Aucune" value={v.ophId} onChange={(e) => f.set("ophId", e.target.value)} error={f.erreurs.ophId} disabled={restreint} />
-                    <Select label="Région" options={refs.pourSaisie("REGION", d?.regionId)} placeholder="Choisir…" value={v.regionId} onChange={(e) => f.set("regionId", e.target.value)} disabled={restreint} />
+                    <Select label="OPH" required help="Organisation à laquelle appartient la délégation" options={organisations.options.filter((o) => o.value)} placeholder="Aucune" value={v.ophId} onChange={(e) => f.set("ophId", e.target.value)} error={f.erreurs.ophId} disabled={restreint} />
+                    <Select searchable aucunResultat="Aucune région ne correspond à" label="Région" options={refs.pourSaisie("REGION", d?.regionId)} placeholder="Choisir…" required value={v.regionId} onChange={(e) => f.set("regionId", e.target.value)} error={f.erreurs.regionId} disabled={restreint} />
                     <Input label="Commune" value={v.commune} onChange={(e) => f.set("commune", e.target.value)} />
                     <Input label="Responsable" value={v.responsableNom} onChange={(e) => f.set("responsableNom", e.target.value)} />
-                    <Input label="Téléphone" type="tel" value={v.telephone} onChange={(e) => f.set("telephone", e.target.value)} />
-                    <Input label="E-mail" type="email" value={v.email} onChange={(e) => f.set("email", e.target.value)} error={f.erreurs.email} />
-                    <Input label="Adresse" value={v.adresse} onChange={(e) => f.set("adresse", e.target.value)} />
+                    <Input label="Téléphone" required type="tel" value={v.telephone} onChange={(e) => f.set("telephone", e.target.value)} error={f.erreurs.telephone} />
+                    <Input label="E-mail" required type="email" value={v.email} onChange={(e) => f.set("email", e.target.value)} error={f.erreurs.email} />
+                    <Input label="Adresse" required value={v.adresse} onChange={(e) => f.set("adresse", e.target.value)} error={f.erreurs.adresse} />
                 </Grille>
-                <Textarea label="Présentation" rows={3} value={v.description} onChange={(e) => f.set("description", e.target.value)} />
+                <Textarea label="Présentation" required rows={3} value={v.description} onChange={(e) => f.set("description", e.target.value)} error={f.erreurs.description} />
             </div>
         </Modal>
     );

@@ -3,7 +3,6 @@ import { Archive, Download, FileText, Pencil, Plus, Send, Trash2 } from "lucide-
 import { peutModifier, STATUTS } from "@/constants";
 import { useAuth } from "@/context/AuthContext";
 import { useAction, useListe } from "@/hooks/useApi";
-import { useDebounce } from "@/hooks/useDebounce";
 import { useFormulaire } from "@/hooks/useFormulaire";
 import { useReferentiels } from "@/hooks/useReferentiels";
 import { apiError, downloadFile } from "@/lib/api";
@@ -19,7 +18,7 @@ import { FileDropzone } from "@/components/ui/FileDropzone";
 import { Menu } from "@/components/ui/Menu";
 import { Modal, useConfirm } from "@/components/ui/Modal";
 import { Pagination } from "@/components/ui/Pagination";
-import { Barre, Erreur, FIL_CAPH, Grille, Page, ValeurHistorique, versChaine } from "@/components/shared";
+import { Barre, EffacerFiltres, Erreur, FIL_CAPH, Grille, Page, ValeurHistorique, versChaine } from "@/components/shared";
 import type { DocumentItem, FichierEnvoye, StatutPublication, Visibilite } from "@/types";
 
 export default function DocumentsPage() {
@@ -44,7 +43,7 @@ export function ListeDocuments({ edition, setEdition, categorieFixe }: { edition
     const [q, setQ] = useState("");
     const [filtres, setFiltres] = useState({ categorieId: categorieFixe ? String(categorieFixe) : "", statut: "", visibilite: "" });
     const [page, setPage] = useState(1);
-    const dq = useDebounce(q);
+    const dq = q; // délai de saisie géré par SearchInput
     const refs = useReferentiels();
     const { data, isLoading, error, refetch } = useListe<DocumentItem>("/admin/documents", { q: dq, ...filtres, page });
     const action = useAction(["/admin/documents"]);
@@ -60,6 +59,7 @@ export function ListeDocuments({ edition, setEdition, categorieFixe }: { edition
                     {!categorieFixe && <Select label="Catégorie" options={refs.pourFiltre("CATEGORIE_DOCUMENT")} placeholder="Toutes" value={filtres.categorieId} onChange={filtre("categorieId")} className="sm:w-60" />}
                     <Select label="Statut" options={STATUTS.publication.filter((s) => s.value !== "PLANIFIEE")} placeholder="Tous" value={filtres.statut} onChange={filtre("statut")} className="sm:w-40" />
                     <Select label="Accès" options={STATUTS.visibilite} placeholder="Tous" value={filtres.visibilite} onChange={filtre("visibilite")} className="sm:w-48" />
+                    <EffacerFiltres actif={!!(q || filtres.statut || filtres.visibilite || (!categorieFixe && filtres.categorieId))} onClick={() => { setQ(""); setFiltres({ categorieId: categorieFixe ? String(categorieFixe) : "", statut: "", visibilite: "" }); setPage(1); }} />
                 </Barre>
                 {error ? (
                     <Erreur erreur={error} onRetry={refetch} />

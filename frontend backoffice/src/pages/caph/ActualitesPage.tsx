@@ -2,7 +2,6 @@ import { useState } from "react";
 import { Archive, Eye, FilePen, Pencil, Plus, Send, Trash2 } from "lucide-react";
 import { STATUTS } from "@/constants";
 import { useAction, useListe } from "@/hooks/useApi";
-import { useDebounce } from "@/hooks/useDebounce";
 import { useFormulaire } from "@/hooks/useFormulaire";
 import { nomOrganisation, useOrganisations, useReferentiels } from "@/hooks/useReferentiels";
 import { fileUrl } from "@/lib/api";
@@ -19,7 +18,7 @@ import { Menu } from "@/components/ui/Menu";
 import { Modal, useConfirm } from "@/components/ui/Modal";
 import { Pagination } from "@/components/ui/Pagination";
 import { RichTextEditor } from "@/components/ui/RichTextEditor";
-import { Barre, Erreur, FIL_CAPH, Grille, Page, ValeurHistorique, versChaine, versId } from "@/components/shared";
+import { Barre, EffacerFiltres, Erreur, FIL_CAPH, Grille, Page, ValeurHistorique, versChaine, versId } from "@/components/shared";
 import type { Actualite } from "@/types";
 
 export default function ActualitesPage() {
@@ -28,7 +27,7 @@ export default function ActualitesPage() {
     const [page, setPage] = useState(1);
     const [edition, setEdition] = useState<Actualite | "nouvelle" | null>(null);
     const [apercu, setApercu] = useState<Actualite | null>(null);
-    const dq = useDebounce(q);
+    const dq = q; // délai de saisie géré par SearchInput
     const refs = useReferentiels();
     const orgs = useOrganisations();
     const { data, isLoading, error, refetch } = useListe<Actualite>("/admin/news", { q: dq, ...filtres, page });
@@ -61,6 +60,7 @@ export default function ActualitesPage() {
                     <Select label="Statut" options={STATUTS.publication} placeholder="Tous" value={filtres.statut} onChange={filtre("statut")} className="sm:w-44" />
                     <Select label="Catégorie" options={refs.pourFiltre("CATEGORIE_ACTUALITE")} placeholder="Toutes" value={filtres.categorieId} onChange={filtre("categorieId")} className="sm:w-56" />
                     <Select label="Organisation" options={orgs.filtre} placeholder="Toutes" value={filtres.organisation} onChange={filtre("organisation")} className="sm:w-48" />
+                    <EffacerFiltres actif={!!q || Object.values(filtres).some(Boolean)} onClick={() => { setQ(""); setFiltres({ statut: "", categorieId: "", organisation: "" }); setPage(1); }} />
                 </Barre>
                 {error ? (
                     <Erreur erreur={error} onRetry={refetch} />

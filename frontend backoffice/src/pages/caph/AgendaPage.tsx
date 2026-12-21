@@ -15,8 +15,7 @@ import { Alert, EmptyState, Spinner } from "@/components/ui/Feedback";
 import { Checkbox, Input, SearchInput, Select, Textarea } from "@/components/ui/Field";
 import { Drawer, Modal, useConfirm } from "@/components/ui/Modal";
 import { Segmented } from "@/components/ui/Tabs";
-import { Erreur, FIL_CAPH, Grille, Page, ValeurHistorique, versChaine, versId } from "@/components/shared";
-import { useDebounce } from "@/hooks/useDebounce";
+import { EffacerFiltres, Erreur, FIL_CAPH, Grille, Page, ValeurHistorique, versChaine, versId } from "@/components/shared";
 import type { Evenement } from "@/types";
 
 const MOIS = new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric" });
@@ -31,7 +30,7 @@ export default function AgendaPage() {
     const [vue, setVue] = useState<"mois" | "liste">("mois");
     const [typeId, setTypeId] = useState("");
     const [q, setQ] = useState("");
-    const dq = useDebounce(q);
+    const dq = q; // délai de saisie géré par SearchInput
     const [detail, setDetail] = useState<Evenement | null>(null);
     const [edition, setEdition] = useState<Evenement | { date: string } | null>(null);
     const refs = useReferentiels();
@@ -79,6 +78,7 @@ export default function AgendaPage() {
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
                         <SearchInput value={q} onChange={setQ} className="sm:w-56" label="Rechercher un événement" />
                         <Select label="Type" options={refs.pourFiltre("TYPE_EVENEMENT")} placeholder="Tous" value={typeId} onChange={(e) => setTypeId(e.target.value)} className="sm:w-52" />
+                        <EffacerFiltres actif={!!(q || typeId)} onClick={() => { setQ(""); setTypeId(""); }} />
                         <Segmented label="Affichage" value={vue} onChange={setVue} options={[{ value: "mois", label: "Calendrier", icon: <CalendarDays className="size-4" /> }, { value: "liste", label: "Liste", icon: <List className="size-4" /> }]} />
                     </div>
                 </div>
@@ -125,7 +125,8 @@ export default function AgendaPage() {
                     <EmptyState title="Aucun événement ce mois-ci" />
                 ) : (
                     <ul className="divide-y divide-line">
-                        {evenements.map((e) => (
+                        {/* Vue liste : les événements les plus récemment créés en premier (le calendrier reste classé par date) */}
+                        {[...evenements].sort((x, y) => y.id - x.id).map((e) => (
                             <li key={e.id}>
                                 <button onClick={() => setDetail(e)} className="flex w-full items-start gap-4 px-4 py-3 text-left hover:bg-slate-50">
                                     <span className="w-28 shrink-0 text-sm font-semibold text-brand-700">{formatDateTime(e.dateDebut)}</span>
@@ -152,6 +153,7 @@ export default function AgendaPage() {
                             <InfoRow label="Début">{detail.journeeEntiere ? formatDateLong(detail.dateDebut) : formatDateTime(detail.dateDebut)}</InfoRow>
                             {detail.dateFin && <InfoRow label="Fin">{detail.journeeEntiere ? formatDateLong(detail.dateFin) : formatDateTime(detail.dateFin)}</InfoRow>}
                             <InfoRow label="Lieu"><span className="inline-flex items-center gap-1">{detail.lieu && <MapPin className="size-3.5" aria-hidden />}{detail.lieu ?? "—"}</span></InfoRow>
+                            <InfoRow label="Contact">{detail.contact}</InfoRow>
                             <InfoRow label="Organisation">{nomOrganisation(detail.adherent)}</InfoRow>
                             <InfoRow label="Délégation">{detail.delegation?.nom}</InfoRow>
                             <InfoRow label="Inscriptions">{detail.inscriptionOuverte ? `Ouvertes${detail.placesMax ? ` · ${detail._count?.inscriptions ?? 0} / ${detail.placesMax} places` : ` · ${detail._count?.inscriptions ?? 0} inscrit(s)`}` : "Fermées"}</InfoRow>
@@ -178,7 +180,7 @@ function FormulaireEvenement({ init, onClose }: { init: Evenement | { date: stri
     const f = useFormulaire({
         titre: e?.titre ?? "", typeId: versChaine(e?.typeId), date: e ? toInputDate(e.dateDebut) : (init as { date: string }).date,
         heure: e ? heure(e.dateDebut) : "09:00", dateFin: toInputDate(e?.dateFin), heureFin: heure(e?.dateFin), journeeEntiere: e?.journeeEntiere ?? false,
-        lieu: e?.lieu ?? "", description: e?.description ?? "", imageUrl: e?.imageUrl ?? "", adherentId: versChaine(e?.adherentId), delegationId: versChaine(e?.delegationId),
+        lieu: e?.lieu ?? "", contact: e?.contact ?? "", description: e?.description ?? "", imageUrl: e?.imageUrl ?? "", adherentId: versChaine(e?.adherentId), delegationId: versChaine(e?.delegationId),
         inscriptionOuverte: e?.inscriptionOuverte ?? false, placesMax: e?.placesMax ? String(e.placesMax) : "",
     });
     const v = f.valeurs;
@@ -190,7 +192,7 @@ function FormulaireEvenement({ init, onClose }: { init: Evenement | { date: stri
             () => {
                 const corps = {
                     titre: v.titre.trim(), typeId: Number(v.typeId), dateDebut: debut().toISOString(), dateFin: fin()?.toISOString() ?? null,
-                    journeeEntiere: v.journeeEntiere, lieu: v.lieu, description: v.description, imageUrl: v.imageUrl || null, adherentId: versId(v.adherentId), delegationId: versId(v.delegationId),
+                    journeeEntiere: v.journeeEntiere, lieu: v.lieu, contact: v.contact.trim() || null, description: v.description, imageUrl: v.imageUrl || null, adherentId: versId(v.adherentId), delegationId: versId(v.delegationId),
                     inscriptionOuverte: v.inscriptionOuverte, placesMax: v.placesMax ? Number(v.placesMax) : null,
                 };
                 return e
@@ -202,6 +204,9 @@ function FormulaireEvenement({ init, onClose }: { init: Evenement | { date: stri
                 typeId: !v.typeId ? "Choisissez un type." : "",
                 date: !v.date ? "La date est obligatoire." : "",
                 dateFin: fin() && fin()! < debut() ? "La fin ne peut pas précéder le début." : "",
+                description: !v.description.trim() ? "La description est obligatoire." : "",
+                // Image obligatoire à la création ; en modification, l'image enregistrée est conservée (on ne peut que la remplacer)
+                imageUrl: !v.imageUrl && (!e || !!e.imageUrl) ? (e ? "Ajoutez une nouvelle image pour remplacer celle que vous avez retirée." : "Ajoutez une image : elle est obligatoire pour créer un événement.") : "",
             }),
         );
         if (ok) onClose();
@@ -223,10 +228,16 @@ function FormulaireEvenement({ init, onClose }: { init: Evenement | { date: stri
                     <Input type="date" label="Date de fin (facultatif)" value={v.dateFin} min={v.date} onChange={(x) => f.set("dateFin", x.target.value)} error={f.erreurs.dateFin} />
                     {!v.journeeEntiere && v.dateFin && <Input type="time" label="Heure de fin" value={v.heureFin} onChange={(x) => f.set("heureFin", x.target.value)} />}
                 </Grille>
-                <Input label="Lieu" value={v.lieu} onChange={(x) => f.set("lieu", x.target.value)} />
-                <Textarea label="Description" rows={4} value={v.description} onChange={(x) => f.set("description", x.target.value)} />
+                <Grille>
+                    <Input label="Lieu" value={v.lieu} onChange={(x) => f.set("lieu", x.target.value)} />
+                    <Input label="Contact (facultatif)" value={v.contact} onChange={(x) => f.set("contact", x.target.value)} placeholder="Nom, téléphone ou e-mail" maxLength={200} error={f.erreurs.contact} />
+                </Grille>
+                <Textarea label="Description" required rows={4} value={v.description} onChange={(x) => f.set("description", x.target.value)} error={f.erreurs.description} />
                 <div className="space-y-2">
-                    <p className="text-[13px] font-semibold">Image</p>
+                    <p className="text-[13px] font-semibold text-ink">
+                        Image{(!e || e.imageUrl) && <span className="ml-0.5 text-red-600" aria-hidden>*</span>}
+                        {(!e || e.imageUrl) && <span className="sr-only"> (obligatoire)</span>}
+                    </p>
                     {v.imageUrl ? (
                         <div className="flex items-start gap-3">
                             <img src={fileUrl(v.imageUrl)} alt="Aperçu de l'image de l'événement" className="h-24 w-36 rounded-lg border border-line object-cover" />
@@ -235,6 +246,7 @@ function FormulaireEvenement({ init, onClose }: { init: Evenement | { date: stri
                     ) : (
                         <FileDropzone compact accept="image/jpeg,image/png,image/webp" hint="JPG, PNG ou WebP — 25 Mo maximum" onUploaded={(x) => f.set("imageUrl", x.url)} />
                     )}
+                    {f.erreurs.imageUrl && <p className="text-[13px] font-medium text-red-600" role="alert">{f.erreurs.imageUrl}</p>}
                 </div>
                 <Grille>
                     <Select label="Organisation" options={orgs.options} value={v.adherentId} onChange={(x) => f.set("adherentId", x.target.value)} />

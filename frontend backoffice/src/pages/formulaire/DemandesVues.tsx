@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { STATUTS } from "@/constants";
 import { useAction, useDonnee, useListe } from "@/hooks/useApi";
-import { useDebounce } from "@/hooks/useDebounce";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { StatusBadge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -12,7 +11,7 @@ import { EmptyState } from "@/components/ui/Feedback";
 import { SearchInput, Select, Textarea } from "@/components/ui/Field";
 import { Drawer } from "@/components/ui/Modal";
 import { Pagination } from "@/components/ui/Pagination";
-import { Barre, Erreur } from "@/components/shared";
+import { Barre, EffacerFiltres, Erreur } from "@/components/shared";
 import type { DemandePartenariat, Inscription, StatutTraitement } from "@/types";
 
 export function PartenariatsVue() {
@@ -20,7 +19,7 @@ export function PartenariatsVue() {
     const [statut, setStatut] = useState("");
     const [page, setPage] = useState(1);
     const [ouvert, setOuvert] = useState<DemandePartenariat | null>(null);
-    const dq = useDebounce(q);
+    const dq = q; // délai de saisie géré par SearchInput
     // Ouverture depuis la cloche de notifications
     const [params, setParams] = useSearchParams();
     const demande = params.get("demande");
@@ -38,6 +37,7 @@ export function PartenariatsVue() {
             <Barre>
                 <SearchInput value={q} onChange={(v) => (setQ(v), setPage(1))} placeholder="Organisation, responsable, e-mail…" className="sm:w-72" label="Rechercher une demande" />
                 <Select label="Statut" options={STATUTS.traitement} placeholder="Tous" value={statut} onChange={(e) => (setStatut(e.target.value), setPage(1))} className="sm:w-48" />
+                <EffacerFiltres actif={!!(q || statut)} onClick={() => { setQ(""); setStatut(""); setPage(1); }} />
             </Barre>
             {error ? <Erreur erreur={error} onRetry={refetch} /> : (
                 <DataTable<DemandePartenariat>
@@ -90,7 +90,7 @@ export function InscriptionsVue() {
     const [q, setQ] = useState("");
     const [statut, setStatut] = useState("");
     const [page, setPage] = useState(1);
-    const dq = useDebounce(q);
+    const dq = q; // délai de saisie géré par SearchInput
     const { data, isLoading, error, refetch } = useListe<Inscription>("/admin/forms/registrations", { q: dq, statut, page });
     const action = useAction(["/admin/forms"]);
     return (
@@ -98,6 +98,7 @@ export function InscriptionsVue() {
             <Barre>
                 <SearchInput value={q} onChange={(v) => (setQ(v), setPage(1))} placeholder="Nom, e-mail, organisation…" className="sm:w-72" label="Rechercher une inscription" />
                 <Select label="Statut" options={STATUTS.traitement} placeholder="Tous" value={statut} onChange={(e) => (setStatut(e.target.value), setPage(1))} className="sm:w-48" />
+                <EffacerFiltres actif={!!(q || statut)} onClick={() => { setQ(""); setStatut(""); setPage(1); }} />
             </Barre>
             {error ? <Erreur erreur={error} onRetry={refetch} /> : (
                 <DataTable<Inscription>

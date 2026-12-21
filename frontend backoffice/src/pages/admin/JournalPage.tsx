@@ -10,7 +10,7 @@ import { Card } from "@/components/ui/Card";
 import { EmptyState, TableSkeleton } from "@/components/ui/Feedback";
 import { Input, Select } from "@/components/ui/Field";
 import { Pagination } from "@/components/ui/Pagination";
-import { Barre, Erreur, Page } from "@/components/shared";
+import { Barre, EffacerFiltres, Erreur, Page } from "@/components/shared";
 import type { EntreeJournal } from "@/types";
 
 type Filtres = { modules: string[]; utilisateurs: { id: number; nom: string }[] };
@@ -48,6 +48,7 @@ export default function JournalPage() {
                     <Input label="Action contient" value={f.action} onChange={set("action")} placeholder="Ex. : Validation" className="sm:w-52" />
                     <Input type="date" label="Du" value={f.du} onChange={set("du")} className="sm:w-40" />
                     <Input type="date" label="Au" value={f.au} min={f.du || undefined} onChange={set("au")} className="sm:w-40" />
+                    <EffacerFiltres actif={Object.values(f).some(Boolean)} onClick={() => { setF({ userId: "", module: "", action: "", du: "", au: "" }); setPage(1); }} />
                 </Barre>
                 {error ? (
                     <Erreur erreur={error} onRetry={refetch} />
