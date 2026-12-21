@@ -6,21 +6,29 @@ RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-cert
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-# Adresse factice pour « prisma generate » pendant la construction (la vraie est donnée par docker-compose)
+
+# Adresse factice pour prisma generate pendant la construction
 ENV DATABASE_URL=postgresql://build:build@localhost:5432/build
 
-# Dépendances d'abord (mises en cache tant que package*.json et le schéma ne changent pas)
+# Dépendances d'abord
 COPY package.json package-lock.json prisma.config.ts ./
 COPY prisma ./prisma
-RUN npm ci
 
+# Installation avec plusieurs tentatives en cas d'interruption réseau
+RUN npm ci \
+    --fetch-retries=5 \
+    --fetch-retry-mintimeout=20000 \
+    --fetch-retry-maxtimeout=120000 \
+    --fetch-timeout=300000
+
+# Copie du reste du projet
 COPY . .
+
 RUN npm run build \
-    # Télécharge les moteurs Prisma maintenant, pour que « migrate deploy » marche sans attendre au démarrage
     && npx prisma version \
-    # Fichier de démarrage : fins de ligne Unix même s'il a été enregistré sous Windows
     && sed -i 's/\r$//' docker-entrypoint.sh && chmod +x docker-entrypoint.sh \
     && mkdir -p uploads/public uploads/prive
 
 EXPOSE 4000
+
 ENTRYPOINT ["./docker-entrypoint.sh"]
