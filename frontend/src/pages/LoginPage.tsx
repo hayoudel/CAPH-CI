@@ -135,8 +135,16 @@ export function LoginPage() {
       </form>
       <div className="link-row">
         <Link to="/mot-de-passe-oublie">Mot de passe oublié ?</Link>
-        <Link to="/adhesion">Pas encore membre ?</Link>
-      </div>
+<a
+  href={import.meta.env.VITE_FRONT_MEMBRES}
+   style={{ cursor: 'pointer', pointerEvents: 'auto', zIndex: 10 }}
+>
+  Pas encore membre ?
+</a>      
+</div>
+
     </>
+    
   );
+
 }

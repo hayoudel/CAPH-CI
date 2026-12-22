@@ -6,10 +6,9 @@ import { quoteSchema } from '../schemas/forms';
 import { useZodForm } from '../components/forms/useZodForm';
 import { a11y, ApiErrorAlert, ErrorSummary, FieldError } from '../components/forms/FormKit';
 import { useNavigation } from '../context/NavigationContext';
-import { useConsulting } from '../hooks/queries';
+import { useConsulting, useResources } from '../hooks/queries';
 import type {
   ApiConsultingExpertise,
-  ApiConsultingFormation,
 } from '../types';
 
 import {
@@ -22,6 +21,7 @@ import {
   Languages,
   Settings,
   type LucideIcon,
+  Download,
 } from 'lucide-react';
 
 const ICONS: Record<string, LucideIcon> = {
@@ -54,7 +54,15 @@ const {
 const expertises = data?.expertises ?? [];
 const formations = data?.formations ?? [];
 const catalogue = data?.catalogue ?? null;
+const [showCatalogue, setShowCatalogue] = useState(false);
 
+const {
+  data: catalogueDocuments,
+  isLoading: catalogueLoading,
+  isError: catalogueError,
+} = useResources(1, undefined, 89);
+
+const documents = catalogueDocuments?.items ?? [];
   const { navigate } = useNavigation();
   const [showForm, setShowForm] = useState(showDevis ?? false);
   const [submitted, setSubmitted] = useState(false);
@@ -96,10 +104,7 @@ const training = formations.find(t => t.id === selectedTraining);
     },
     {
       label: 'Voir le catalogue',
-      onClick: () =>
-        document.getElementById('catalogue')?.scrollIntoView({
-          behavior: 'smooth',
-        }),
+     onClick: () => setShowCatalogue(true),
       variant: 'secondary',
     },
   ]}
@@ -366,22 +371,17 @@ const training = formations.find(t => t.id === selectedTraining);
             Téléchargement gratuit — 20 pages.
           </p>
           <div className="flex gap-4 justify-center flex-wrap">
-            <a
-              href="/catalogue-formations-2026.pdf"
-              download
-              className="inline-flex items-center gap-2.5 px-6 py-3 bg-blue-600 text-white rounded-lg font-semibold hover:bg-blue-500 transition-colors"
-              onClick={e => e.preventDefault()}
-            >
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-              </svg>
-              Télécharger le catalogue (PDF)
-            </a>
+          <button
+  type="button"
+  onClick={() => setShowCatalogue(true)}
+  className="inline-flex items-center gap-2.5 px-6 py-3 bg-blue-600 text-white rounded-lg font-semibold hover:bg-blue-500 transition-colors"
+>
+  Voir le catalogue
+</button>
             <button onClick={() => setShowForm(true)} className="inline-flex items-center gap-2 px-6 py-3 border border-white/20 text-white rounded-lg font-medium hover:bg-white/10 transition-colors">
               Demander un devis personnalisé
             </button>
           </div>
-          <p className="text-slate-500 text-xs mt-4">Format PDF · 1,5 Mo · Mis à jour en janvier 2026</p>
         </div>
       </section>
 
@@ -613,6 +613,110 @@ const training = formations.find(t => t.id === selectedTraining);
           </div>
         </div>
       )}
+
+{/* Popup du catalogue */}
+{showCatalogue && (
+  <div
+    className="fixed inset-0 z-[100] bg-slate-950/60 flex items-center justify-center p-4"
+    onClick={() => setShowCatalogue(false)}
+  >
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="catalogue-title"
+      className="bg-white w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden"
+      onClick={(e) => e.stopPropagation()}
+    >
+      {/* En-tête */}
+      <div className="flex items-center justify-between p-6 border-b border-slate-200">
+        <div>
+          <h2
+            id="catalogue-title"
+            className="text-xl font-bold text-slate-900"
+          >
+            Catalogues et brochures
+          </h2>
+          <p className="text-sm text-slate-500 mt-1">
+            Consultez et téléchargez nos documents.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setShowCatalogue(false)}
+          className="text-slate-500 hover:text-slate-900 text-2xl"
+          aria-label="Fermer"
+        >
+          &times;
+        </button>
+      </div>
+
+      {/* Liste des documents */}
+      <div className="p-6 max-h-[65vh] overflow-y-auto">
+        {catalogueLoading ? (
+          <p className="text-center py-8 text-slate-500">
+            Chargement des documents...
+          </p>
+        ) : catalogueError ? (
+          <p className="text-center py-8 text-red-600">
+            Impossible de charger les documents.
+          </p>
+        ) : documents.length === 0 ? (
+          <p className="text-center py-8 text-slate-500">
+            Aucun catalogue ou brochure disponible.
+          </p>
+        ) : (
+          <div className="space-y-3">
+            {documents.map((document) => (
+              <div
+                key={document.id}
+                className="flex items-center justify-between gap-4 p-4 border border-slate-200 rounded-xl"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="text-2xl">
+                    {document.mimeType === 'application/pdf'
+                      ? '📕'
+                      : '📄'}
+                  </span>
+
+                  <div className="min-w-0">
+                    <h3 className="font-semibold text-slate-800">
+                      {document.titre}
+                    </h3>
+                    <p className="text-xs text-slate-500 mt-1">
+                      {document.annee ?? 'Année non renseignée'}
+                    </p>
+                  </div>
+                </div>
+
+          <button
+  type="button"
+  onClick={() => api.downloadResource(document.id)}
+  className="shrink-0 inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 transition-colors"
+>
+  <Download size={16} />
+  Télécharger
+</button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Pied du popup */}
+      <div className="p-4 border-t border-slate-200 flex justify-end">
+        <button
+          type="button"
+          onClick={() => setShowCatalogue(false)}
+          className="px-5 py-2 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50"
+        >
+          Fermer
+        </button>
+      </div>
+    </div>
+  </div>
+)}
+
     </>
   );
 }

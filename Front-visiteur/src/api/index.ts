@@ -1,4 +1,4 @@
-import { apiGet, apiPost, apiFetch } from './client';
+import { apiGet, apiPost, apiFetch, API_BASE_URL } from './client';
 
 import type {
   AgendaEvent,
@@ -645,5 +645,11 @@ consulting: () =>
     method: 'GET',
     auth: false,
   }),
+  // Télécharger / prévisualiser un document public
+downloadResource: (id: number) => {
+  const url = `${import.meta.env.VITE_API_URL}/public/documents/${id}/preview`;
+
+  window.open(url, '_blank', 'noopener,noreferrer');
+},
 };
 

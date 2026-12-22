@@ -57,7 +57,11 @@ services:
       start_period: 60s
 
   espace-oph:
-    build: ./frontend
+    build:
+      context: ./frontend
+      args:
+        VITE_FRONT_ACCUEIL: http://localhost:5175
+        VITE_FRONT_MEMBRES: http://localhost:5175/adherer/informations
     restart: unless-stopped
     depends_on:
       backend:
