@@ -148,7 +148,9 @@ export default function LoginPage() {
         email: email.trim(),
         password,
       });
-window.location.assign('http://localhost:5174/espace');
+      window.location.assign(
+       import.meta.env.VITE_FRONT_ESPACE_MEMBRES
+      );
     } catch (err) {
       setFormError(
         err instanceof ApiError

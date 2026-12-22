@@ -34,28 +34,75 @@ export const TextField = forwardRef<HTMLInputElement, FieldProps>(function TextF
 });
 
 /** Mot de passe avec bouton « Afficher » : utile à tous, indispensable pour les saisies difficiles. */
-export const PasswordField = forwardRef<HTMLInputElement, FieldProps>(function PasswordField({ label, hint, error, required, ...rest }, ref) {
-  const id = useId();
-  const hintId = `${id}-hint`, errId = `${id}-err`;
-  const [shown, setShown] = useState(false);
-  const describedBy = [hint ? hintId : '', error ? errId : ''].filter(Boolean).join(' ') || undefined;
-  return (
-    <div className="field">
-      <label className="field__label" htmlFor={id}>
-        {label}{required && <span className="field__req" aria-hidden="true"> *</span>}
-        {required && <span className="sr-only"> (obligatoire)</span>}
-      </label>
-      <div className="input-group">
-        <input ref={ref} id={id} className="input" type={shown ? 'text' : 'password'} required={required} aria-invalid={error ? true : undefined} aria-describedby={describedBy} {...rest} />
-        <button type="button" className="input-group__toggle" onClick={() => setShown((s) => !s)} aria-pressed={shown}>
-          {shown ? 'Masquer' : 'Afficher'}<span className="sr-only"> le mot de passe</span>
-        </button>
+
+/** Champ mot de passe avec bouton afficher/masquer intégré. */
+export const PasswordField = forwardRef<HTMLInputElement, FieldProps>(
+  function PasswordField(
+    { label, hint, error, required, ...rest },
+    ref,
+  ) {
+    const id = useId();
+    const hintId = `${id}-hint`;
+    const errId = `${id}-err`;
+
+    const [shown, setShown] = useState(false);
+
+    const describedBy =
+      [hint ? hintId : '', error ? errId : '']
+        .filter(Boolean)
+        .join(' ') || undefined;
+
+    return (
+      <div className="field">
+        <label className="field__label" htmlFor={id}>
+          {label}
+          {required && (
+            <span className="field__req" aria-hidden="true"> *</span>
+          )}
+          {required && (
+            <span className="sr-only"> (obligatoire)</span>
+          )}
+        </label>
+
+        <div className="relative w-full">
+          <input
+            ref={ref}
+            id={id}
+            className="input w-full rounded-lg border border-gray-300 bg-white py-2.5 pl-3 pr-20 text-sm text-gray-900 shadow-sm outline-none transition hover:border-gray-400 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
+            type={shown ? 'text' : 'password'}
+            required={required}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={describedBy}
+            {...rest}
+          />
+
+          <button
+            type="button"
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-sm font-medium text-emerald-700 hover:text-emerald-900 focus:outline-none focus:underline"
+            onClick={() => setShown((s) => !s)}
+            aria-pressed={shown}
+          >
+            {shown ? 'Masquer' : 'Afficher'}
+            <span className="sr-only"> le mot de passe</span>
+          </button>
+        </div>
+
+        {hint && (
+          <div className="field__hint" id={hintId}>
+            {hint}
+          </div>
+        )}
+
+        {error && (
+          <p className="field__error" id={errId}>
+            {error}
+          </p>
+        )}
       </div>
-      {hint && <div className="field__hint" id={hintId}>{hint}</div>}
-      {error && <p className="field__error" id={errId}>{error}</p>}
-    </div>
-  );
-});
+    );
+  },
+);
+
 
 export function Checkbox({ label, ...rest }: Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'id'> & { label: string }) {
   const id = useId();

@@ -29,7 +29,6 @@ interface AuthValue {
   status: Status;
   user: SessionUser | null;
   login: (values: LoginValues) => Promise<SessionUser>;
-  logout: () => Promise<void>;
   can: (permission: string) => boolean;
 }
 
@@ -72,15 +71,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   // Restauration automatique de la session.
-  useEffect(() => {
-    onSessionChange(apply);
+useEffect(() => {
+  apply(null);
 
-    refreshSession().catch(() => {
-      apply(null);
-    });
-
-    return () => onSessionChange(null);
-  }, [apply]);
+  return () => onSessionChange(null);
+}, [apply]);
 
   // Connexion.
   const login = useCallback(
@@ -100,17 +95,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [apply],
   );
 
-  // Déconnexion.
-  const logout = useCallback(async () => {
-    try {
-      await api.logout();
-    } catch {
-      // On déconnecte quand même côté navigateur.
-    }
-
-    setAccessToken(null);
-    apply(null);
-  }, [apply]);
+ 
 
   // Vérification des permissions.
   const can = useCallback(
@@ -127,10 +112,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       status,
       user,
       login,
-      logout,
       can,
     }),
-    [status, user, login, logout, can],
+    [status, user, login, can],
   );
 
   return (
