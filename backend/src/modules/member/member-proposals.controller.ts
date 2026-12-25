@@ -113,6 +113,13 @@ export class MemberProposalsController {
         return this.service.telechargerDocument(id, u, res);
     }
 
+    @ApiOperation({ summary: "Prévisualiser un document proposé par mon OPH", description: "Affiche le fichier dans le navigateur (PDF et images uniquement, 415 sinon). Ne compte pas comme un téléchargement ; prévu pour une iframe ou une balise img." })
+    @Roles(...MEMBRES.propositions)
+    @Get("documents/:id/preview")
+    previsualiserDocument(@Param("id", ParseIntPipe) id: number, @UtilisateurCourant() u: UtilisateurConnecte, @Res() res: Response) {
+        return this.service.telechargerDocument(id, u, res, true);
+    }
+
     // ─── Routes communes à tous les types ───
 
     @ApiOperation({ summary: "Mes propositions", description: "Filtre statutValidation : BROUILLON, EN_ATTENTE, VALIDEE, REFUSEE." })
@@ -183,5 +190,17 @@ export class MemberProposalsController {
         @Res() res: Response,
     ) {
         return this.service.telechargerPiece(type, id, pieceId, u, res);
+    }
+
+    @ApiOperation({ summary: "Prévisualiser une pièce jointe", description: "Affiche la pièce jointe dans le navigateur (PDF et images uniquement, 415 sinon)." })
+    @Get(":type/:id/attachments/:pieceId/preview")
+    previsualiserPiece(
+        @Param("type") type: string,
+        @Param("id", ParseIntPipe) id: number,
+        @Param("pieceId", ParseIntPipe) pieceId: number,
+        @UtilisateurCourant() u: UtilisateurConnecte,
+        @Res() res: Response,
+    ) {
+        return this.service.telechargerPiece(type, id, pieceId, u, res, true);
     }
 }

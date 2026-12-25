@@ -120,15 +120,15 @@ export class ReportsService {
         return rapport;
     }
 
-    async telecharger(id: number, user: UtilisateurConnecte, res: Response) {
+    async telecharger(id: number, user: UtilisateurConnecte, res: Response, apercu = false) {
         const r = await this.prisma.rapport.findFirst({ where: { id, ...this.perimetre(user) } });
         if (!r) throw new NotFoundException("Rapport introuvable.");
-        res.download(this.uploads.chemin(r.fichierUrl), r.nomFichier);
+        this.uploads.envoyer(res, r.fichierUrl, r.nomFichier, apercu);
     }
 
-    async telechargerPiece(id: number, pieceId: number, user: UtilisateurConnecte, res: Response) {
+    async telechargerPiece(id: number, pieceId: number, user: UtilisateurConnecte, res: Response, apercu = false) {
         const piece = await this.prisma.pieceJointe.findFirst({ where: { id: pieceId, rapportId: id, rapport: this.perimetre(user) } });
         if (!piece) throw new NotFoundException("Pièce jointe introuvable.");
-        res.download(this.uploads.chemin(piece.fichierUrl), piece.nomFichier);
+        this.uploads.envoyer(res, piece.fichierUrl, piece.nomFichier, apercu);
     }
 }

@@ -64,9 +64,9 @@ export class DocumentsService {
         await this.tracer(user, `Suppression du document « ${doc.titre} »`, id);
     }
 
-    async telecharger(id: number, res: Response) {
+    async telecharger(id: number, res: Response, apercu = false) {
         const doc = await this.prisma.document.findUniqueOrThrow({ where: { id } });
-        res.download(this.uploads.chemin(doc.fichierUrl), doc.nomFichier);
+        this.uploads.envoyer(res, doc.fichierUrl, doc.nomFichier, apercu);
     }
 
     /** Tous les documents sont stockés hors du dossier public : l'accès passe par une route qui vérifie les droits. */

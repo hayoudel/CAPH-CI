@@ -33,6 +33,12 @@ export class DocumentsController {
     telecharger(@Param("id", ParseIntPipe) id: number, @Res() res: Response) {
         return this.service.telecharger(id, res);
     }
+
+    @ApiOperation({ summary: "Prévisualiser un document", description: "Affiche le fichier dans le navigateur (PDF et images uniquement, 415 sinon). Ne compte pas comme un téléchargement ; prévu pour une iframe ou une balise img." })
+    @Get(":id/preview")
+    previsualiser(@Param("id", ParseIntPipe) id: number, @Res() res: Response) {
+        return this.service.telecharger(id, res, true);
+    }
     @ApiOperation({
         summary: "Ajouter un document",
         description: "Le fichier est envoyé avant via POST /admin/uploads?prive=true.",

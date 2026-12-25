@@ -1,5 +1,5 @@
 import { Controller, Get, Param, ParseIntPipe, Query, Res } from "@nestjs/common";
-import { ApiOperation, ApiParam, ApiTags } from "@nestjs/swagger";
+import { ApiOperation, ApiParam, ApiProduces, ApiResponse, ApiTags } from "@nestjs/swagger";
 import type { Response } from "express";
 import { Public } from "../../common/decorators/auth.decorators";
 import {
@@ -246,7 +246,8 @@ export class PublicController {
     @ApiTags("Public · Ressources")
     @ApiOperation({
         summary: "Documents publics",
-        description: "Rapports, guides, textes de référence… Filtres : catégorie, année, mot-clé.",
+        description:
+            "Rapports, guides, textes de référence… Filtres : catégorie, année, mot-clé. Chaque document porte `previsualisable` (true pour les PDF et images), `previewUrl` (lien d'aperçu, null si non prévisualisable) et `downloadUrl`. Les chemins sont relatifs à l'hôte de l'API.",
     })
     @Get("documents")
     documents(@Query() q: PublicDocumentsQueryDto) {
@@ -256,8 +257,13 @@ export class PublicController {
     @ApiTags("Public · Ressources")
     @ApiOperation({
         summary: "Prévisualiser un document public",
-        description: "Affiche le document dans le navigateur sans incrémenter le compteur de téléchargements.",
+        description:
+            "Affiche le document dans le navigateur (en-tête `Content-Disposition: inline`) sans incrémenter le compteur de téléchargements. Réservé aux PDF et images (jpg, png, webp) : à intégrer dans une `<iframe>` ou une balise `<img>` à partir de `previewUrl`. Les origines front déclarées côté serveur (SITE_URL, ESPACE_MEMBRES_URL, BACKOFFICE_URL) sont autorisées à l'afficher dans une iframe.",
     })
+    @ApiProduces("application/pdf", "image/jpeg", "image/png", "image/webp")
+    @ApiResponse({ status: 200, description: "Fichier affiché en ligne." })
+    @ApiResponse({ status: 404, description: "Document introuvable ou non public." })
+    @ApiResponse({ status: 415, description: "Format non prévisualisable (Word, Excel…) : utiliser /download." })
     @ApiParam({ name: "id", example: 1 })
     @Get("documents/:id/preview")
     previsualiser(@Param("id", ParseIntPipe) id: number, @Res() res: Response) {

@@ -276,12 +276,12 @@ export class OphService {
     }
 
     /** Fichier d'une soumission (pièce jointe d'une actualité ou d'un projet, ou document proposé). */
-    async telechargerPiece(module: ModuleSoumission, id: number, pieceId: number, user: UtilisateurConnecte, res: Response) {
+    async telechargerPiece(module: ModuleSoumission, id: number, pieceId: number, user: UtilisateurConnecte, res: Response, apercu = false) {
         this.verifierModule(module, user);
         if (module === "documents") {
             const doc = await this.prisma.document.findFirst({ where: { id, adherentId: { not: null }, statutValidation: { not: "BROUILLON" } } });
             if (!doc) throw new NotFoundException("Document introuvable.");
-            return res.download(this.uploads.chemin(doc.fichierUrl), doc.nomFichier);
+            return this.uploads.envoyer(res, doc.fichierUrl, doc.nomFichier, apercu);
         }
         const piece = await this.prisma.pieceJointe.findFirst({
             where: {
@@ -291,6 +291,6 @@ export class OphService {
             },
         });
         if (!piece || (module !== "news" && module !== "projects")) throw new NotFoundException("Pièce jointe introuvable.");
-        return res.download(this.uploads.chemin(piece.fichierUrl), piece.nomFichier);
+        return this.uploads.envoyer(res, piece.fichierUrl, piece.nomFichier, apercu);
     }
 }

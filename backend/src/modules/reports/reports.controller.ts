@@ -39,6 +39,12 @@ export class ReportsController {
         return this.service.telecharger(id, user, res);
     }
 
+    @ApiOperation({ summary: "Prévisualiser le fichier du rapport", description: "Affiche le fichier dans le navigateur (PDF et images uniquement, 415 sinon). Ne compte pas comme un téléchargement ; prévu pour une iframe ou une balise img." })
+    @Get(":id/preview")
+    previsualiser(@Param("id", ParseIntPipe) id: number, @UtilisateurCourant() user: UtilisateurConnecte, @Res() res: Response) {
+        return this.service.telecharger(id, user, res, true);
+    }
+
     @ApiOperation({ summary: "Télécharger une pièce jointe du rapport" })
     @Get(":id/attachments/:pieceId/download")
     telechargerPiece(
@@ -48,5 +54,16 @@ export class ReportsController {
         @Res() res: Response,
     ) {
         return this.service.telechargerPiece(id, pieceId, user, res);
+    }
+
+    @ApiOperation({ summary: "Prévisualiser une pièce jointe du rapport", description: "Affiche la pièce jointe dans le navigateur (PDF et images uniquement, 415 sinon)." })
+    @Get(":id/attachments/:pieceId/preview")
+    previsualiserPiece(
+        @Param("id", ParseIntPipe) id: number,
+        @Param("pieceId", ParseIntPipe) pieceId: number,
+        @UtilisateurCourant() user: UtilisateurConnecte,
+        @Res() res: Response,
+    ) {
+        return this.service.telechargerPiece(id, pieceId, user, res, true);
     }
 }

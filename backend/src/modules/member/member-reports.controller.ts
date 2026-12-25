@@ -52,6 +52,12 @@ export class MemberReportsController {
         return this.service.telecharger(id, u, res);
     }
 
+    @ApiOperation({ summary: "Prévisualiser le fichier du rapport", description: "Affiche le fichier dans le navigateur (PDF et images uniquement, 415 sinon). Ne compte pas comme un téléchargement ; prévu pour une iframe ou une balise img." })
+    @Get(":id/preview")
+    previsualiser(@Param("id", ParseIntPipe) id: number, @UtilisateurCourant() u: UtilisateurConnecte, @Res() res: Response) {
+        return this.service.telecharger(id, u, res, true);
+    }
+
     @ApiOperation({ summary: "Ajouter une pièce jointe", description: "multipart/form-data, champ fichier. 10 maximum." })
     @ApiConsumes("multipart/form-data")
     @ApiBody({ schema: { type: "object", required: ["fichier"], properties: { fichier: { type: "string", format: "binary" } } } })
@@ -77,5 +83,16 @@ export class MemberReportsController {
         @Res() res: Response,
     ) {
         return this.service.telechargerPiece(id, pieceId, u, res);
+    }
+
+    @ApiOperation({ summary: "Prévisualiser une pièce jointe", description: "Affiche la pièce jointe dans le navigateur (PDF et images uniquement, 415 sinon)." })
+    @Get(":id/attachments/:pieceId/preview")
+    previsualiserPiece(
+        @Param("id", ParseIntPipe) id: number,
+        @Param("pieceId", ParseIntPipe) pieceId: number,
+        @UtilisateurCourant() u: UtilisateurConnecte,
+        @Res() res: Response,
+    ) {
+        return this.service.telechargerPiece(id, pieceId, u, res, true);
     }
 }

@@ -4,6 +4,7 @@
 #
 #   Back-office ........ http://localhost:5173
 #   Espace OPH ......... http://localhost:5174
+#   Espace Visiteur..... http://localhost:5175
 #   API + Swagger ...... http://localhost:4000/api/docs
 #
 # Back-office : dossier « frontend backoffice » ; espace OPH : dossier « frontend ».

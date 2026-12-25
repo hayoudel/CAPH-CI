@@ -72,6 +72,21 @@ export class OphController {
     }
 
     @ApiOperation({
+        summary: "Prévisualiser un fichier d'une soumission",
+        description: "Affiche le fichier dans le navigateur (PDF et images uniquement, 415 sinon). Pour un document proposé, pieceId vaut 0.",
+    })
+    @Get("submissions/:module/:id/previews/:pieceId")
+    previsualiserPiece(
+        @Param("module") module: ModuleSoumission,
+        @Param("id", ParseIntPipe) id: number,
+        @Param("pieceId", ParseIntPipe) pieceId: number,
+        @UtilisateurCourant() user: UtilisateurConnecte,
+        @Res() res: Response,
+    ) {
+        return this.service.telechargerPiece(module, id, pieceId, user, res, true);
+    }
+
+    @ApiOperation({
         summary: "Valider une soumission",
         description: "Le contenu devient visible dans le module CAPH-CI. Notifie l'OPH par email.",
     })

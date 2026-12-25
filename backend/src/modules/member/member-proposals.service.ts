@@ -208,9 +208,9 @@ export class MemberProposalsService {
     }
 
     /** Fichier d'un document proposé par l'OPH (quel que soit son statut). */
-    async telechargerDocument(id: number, user: UtilisateurConnecte, res: Response) {
+    async telechargerDocument(id: number, user: UtilisateurConnecte, res: Response, apercu = false) {
         const doc = (await this.trouver("documents", id, user)) as { fichierUrl: string; nomFichier: string };
-        res.download(this.uploads.chemin(doc.fichierUrl), doc.nomFichier);
+        this.uploads.envoyer(res, doc.fichierUrl, doc.nomFichier, apercu);
     }
 
     // ─── Pièces jointes (actualités et projets) ───
@@ -244,13 +244,13 @@ export class MemberProposalsService {
         await this.uploads.supprimer(piece.fichierUrl);
     }
 
-    async telechargerPiece(type: string, id: number, pieceId: number, user: UtilisateurConnecte, res: Response) {
+    async telechargerPiece(type: string, id: number, pieceId: number, user: UtilisateurConnecte, res: Response, apercu = false) {
         this.verifierType(type, user);
         this.verifierPieces(type);
         await this.trouver(type, id, user);
         const piece = await this.prisma.pieceJointe.findFirst({ where: { id: pieceId, ...(type === "news" ? { actualiteId: id } : { projetId: id }) } });
         if (!piece) throw new NotFoundException("Pièce jointe introuvable.");
-        res.download(this.uploads.chemin(piece.fichierUrl), piece.nomFichier);
+        this.uploads.envoyer(res, piece.fichierUrl, piece.nomFichier, apercu);
     }
 
     // ─── Interne ───

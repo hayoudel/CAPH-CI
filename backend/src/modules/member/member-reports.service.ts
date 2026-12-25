@@ -90,9 +90,9 @@ export class MemberReportsService {
         await this.tracer(user, `Suppression du rapport « ${actuel.titre} »`, id);
     }
 
-    async telecharger(id: number, user: UtilisateurConnecte, res: Response) {
+    async telecharger(id: number, user: UtilisateurConnecte, res: Response, apercu = false) {
         const rapport = await this.trouver(id, user);
-        res.download(this.uploads.chemin(rapport.fichierUrl), rapport.nomFichier);
+        this.uploads.envoyer(res, rapport.fichierUrl, rapport.nomFichier, apercu);
     }
 
     // ─── Pièces jointes complémentaires ───
@@ -117,11 +117,11 @@ export class MemberReportsService {
         await this.uploads.supprimer(piece.fichierUrl);
     }
 
-    async telechargerPiece(id: number, pieceId: number, user: UtilisateurConnecte, res: Response) {
+    async telechargerPiece(id: number, pieceId: number, user: UtilisateurConnecte, res: Response, apercu = false) {
         await this.trouver(id, user);
         const piece = await this.prisma.pieceJointe.findFirst({ where: { id: pieceId, rapportId: id } });
         if (!piece) throw new NotFoundException("Pièce jointe introuvable.");
-        res.download(this.uploads.chemin(piece.fichierUrl), piece.nomFichier);
+        this.uploads.envoyer(res, piece.fichierUrl, piece.nomFichier, apercu);
     }
 
     // ─── Interne ───

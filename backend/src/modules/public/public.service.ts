@@ -3,7 +3,7 @@ import { Prisma } from "@prisma/client";
 import type { Response } from "express";
 import { paginer, recherche, resultat } from "../../common/utils/pagination";
 import { PrismaService } from "../../prisma/prisma.service";
-import { UploadsService } from "../uploads/uploads.service";
+import { lienApercu, UploadsService } from "../uploads/uploads.service";
 import {
     PublicDocumentsQueryDto,
     PublicEventsQueryDto,
@@ -581,42 +581,26 @@ export class PublicService {
             }),
             this.prisma.document.count({ where }),
         ]);
-        return resultat(items, total, page, limit);
-    }
-async previsualiserDocument(id: number, res: Response) {
-    const doc = await this.prisma.document.findFirst({
-        where: {
-            id,
-            visibilite: "PUBLIC",
-            statut: "PUBLIEE",
-            statutValidation: "VALIDEE",
-        },
-    });
-
-    if (!doc) {
-        throw new NotFoundException("Document introuvable.");
+        return resultat(items.map((d) => ({ ...d, ...lienApercu(d.id, d.mimeType, "/api/public/documents") })), total, page, limit);
     }
 
-    const chemin = this.uploads.chemin(doc.fichierUrl);
+    /** Aperçu dans le navigateur (PDF et images) : ne compte pas comme un téléchargement. */
+    previsualiserDocument(id: number, res: Response) {
+        return this.telechargerDocument(id, res, true);
+    }
 
-    res.setHeader("Content-Type", doc.mimeType);
-    res.setHeader(
-        "Content-Disposition",
-        `inline; filename*=UTF-8''${encodeURIComponent(doc.nomFichier)}`,
-    );
-
-    return res.sendFile(chemin);
-}
-    async telechargerDocument(id: number, res: Response) {
+    async telechargerDocument(id: number, res: Response, apercu = false) {
         const doc = await this.prisma.document.findFirst({
             where: { id, visibilite: "PUBLIC", statut: "PUBLIEE", statutValidation: "VALIDEE" },
         });
         if (!doc) throw new NotFoundException("Document introuvable.");
-        await this.prisma.document.update({
-            where: { id },
-            data: { telechargements: { increment: 1 } },
-        });
-        res.download(this.uploads.chemin(doc.fichierUrl), doc.nomFichier);
+        if (!apercu) {
+            await this.prisma.document.update({
+                where: { id },
+                data: { telechargements: { increment: 1 } },
+            });
+        }
+        this.uploads.envoyer(res, doc.fichierUrl, doc.nomFichier, apercu);
     }
 
     albums() {
@@ -710,6 +694,7 @@ async previsualiserDocument(id: number, res: Response) {
                 where: {
                     visibilite: "PUBLIC",
                     statut: "PUBLIEE",
+                    statutValidation: "VALIDEE",
                     categorie: { libelle: "Catalogues et brochures" },
                 },
                 select: PUB.document,
@@ -717,7 +702,8 @@ async previsualiserDocument(id: number, res: Response) {
             }),
             this.prisma.parametre.findUnique({ where: { cle: "cabinet" } }),
         ]);
+        const cataloguesAvecApercu = catalogues.map((d) => ({ ...d, ...lienApercu(d.id, d.mimeType, "/api/public/documents") }));
         // « catalogue » (le plus récent) est conservé pour les clients existants
-        return { infos: infos?.valeur ?? {}, expertises, formations, catalogue: catalogues[0] ?? null, catalogues };
+        return { infos: infos?.valeur ?? {}, expertises, formations, catalogue: cataloguesAvecApercu[0] ?? null, catalogues: cataloguesAvecApercu };
     }
 }

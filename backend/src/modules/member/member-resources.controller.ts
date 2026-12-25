@@ -48,4 +48,10 @@ export class MemberResourcesController {
     telecharger(@Param("id", ParseIntPipe) id: number, @UtilisateurCourant() user: UtilisateurConnecte, @Res() res: Response) {
         return this.service.telechargerDocument(id, user, res);
     }
+
+    @ApiOperation({ summary: "Prévisualiser un document", description: "Affiche le fichier dans le navigateur (PDF et images uniquement, 415 sinon). Ne compte pas comme un téléchargement ; prévu pour une iframe ou une balise img." })
+    @Get("documents/:id/preview")
+    previsualiser(@Param("id", ParseIntPipe) id: number, @UtilisateurCourant() user: UtilisateurConnecte, @Res() res: Response) {
+        return this.service.telechargerDocument(id, user, res, true);
+    }
 }

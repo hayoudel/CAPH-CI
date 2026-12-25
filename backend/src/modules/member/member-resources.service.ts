@@ -4,7 +4,7 @@ import type { Response } from "express";
 import { UtilisateurConnecte } from "../../common/decorators/auth.decorators";
 import { paginer, recherche, resultat } from "../../common/utils/pagination";
 import { PrismaService } from "../../prisma/prisma.service";
-import { UploadsService } from "../uploads/uploads.service";
+import { lienApercu, UploadsService } from "../uploads/uploads.service";
 import { DocumentsMembreQueryDto, EvenementsMembreQueryDto, OpportunitesMembreQueryDto } from "./dto/member.dto";
 import { INCLUDE_EVENEMENT, INCLUDE_OPPORTUNITE, SELECT_DOCUMENT } from "./member.constants";
 import { adherentDuMembre } from "./member.helpers";
@@ -86,14 +86,16 @@ export class MemberResourcesService {
             this.prisma.document.findMany({ where, select: SELECT_DOCUMENT, orderBy: { updatedAt: "desc" }, skip, take }),
             this.prisma.document.count({ where }),
         ]);
-        return resultat(items, total, page, limit);
+        return resultat(items.map((d) => ({ ...d, ...lienApercu(d.id, d.mimeType, "/api/member/documents") })), total, page, limit);
     }
 
-    async telechargerDocument(id: number, user: UtilisateurConnecte, res: Response) {
+    async telechargerDocument(id: number, user: UtilisateurConnecte, res: Response, apercu = false) {
         await adherentDuMembre(this.prisma, user);
         const doc = await this.prisma.document.findFirst({ where: { id, ...this.documentVisible } });
         if (!doc) throw new NotFoundException("Document introuvable.");
-        await this.prisma.document.update({ where: { id }, data: { telechargements: { increment: 1 } } });
-        res.download(this.uploads.chemin(doc.fichierUrl), doc.nomFichier);
+        if (!apercu) {
+            await this.prisma.document.update({ where: { id }, data: { telechargements: { increment: 1 } } });
+        }
+        this.uploads.envoyer(res, doc.fichierUrl, doc.nomFichier, apercu);
     }
 }
