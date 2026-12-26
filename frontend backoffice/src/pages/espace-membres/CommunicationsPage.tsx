@@ -170,7 +170,7 @@ function FormulaireCommunication({ c, onClose }: { c: Communication | null; onCl
 /** Derniers adhérents (les plus récents d'abord) à cocher pour cibler la communication ; la recherche retrouve aussi les plus anciens. */
 function SelecteurMembres({ selection, onChange, error }: { selection: Record<number, string>; onChange: (s: Record<number, string>) => void; error?: string }) {
     const [q, setQ] = useState("");
-    const { data, isLoading } = useDonnee<{ id: number; denomination: string | null; sigle: string | null; nom: string | null; prenoms: string | null; numeroAdherent: string; dateAdhesion: string; ville: string | null }[]>(`/admin/communications/nouveaux-membres?limite=30${q.trim() ? `&q=${encodeURIComponent(q.trim())}` : ""}`);
+    const { data, isLoading } = useDonnee<{ id: number; denomination: string | null; sigle: string | null; numeroAdherent: string; dateAdhesion: string; ville: string | null }[]>(`/admin/communications/nouveaux-membres?limite=30${q.trim() ? `&q=${encodeURIComponent(q.trim())}` : ""}`);
     const ids = Object.keys(selection).map(Number);
     const bascule = (id: number, nom: string) => {
         const suite = { ...selection };
@@ -181,24 +181,24 @@ function SelecteurMembres({ selection, onChange, error }: { selection: Record<nu
     const tousCoches = visibles.length > 0 && visibles.every((m) => m.id in selection);
     const toutBasculer = () => {
         const suite = { ...selection };
-        visibles.forEach((m) => (tousCoches ? delete suite[m.id] : (suite[m.id] = m.sigle ?? m.denomination ?? (`${m.prenoms ?? ""} ${m.nom ?? ""}`.trim() || "Membre"))));
+        visibles.forEach((m) => (tousCoches ? delete suite[m.id] : (suite[m.id] = m.sigle ?? m.denomination ?? "OPH")));
         onChange(suite);
     };
     return (
         <fieldset className="space-y-2">
-            <legend className="text-[13px] font-semibold">Membres destinataires <span className="text-danger">*</span> <span className="font-normal text-muted">· {ids.length} sélectionné{ids.length > 1 ? "s" : ""}</span></legend>
+            <legend className="text-[13px] font-semibold">OPH destinataires <span className="text-danger">*</span> <span className="font-normal text-muted">· {ids.length} sélectionné{ids.length > 1 ? "s" : ""}</span></legend>
             <div className="flex flex-wrap items-center gap-3">
                 <SearchInput value={q} onChange={setQ} className="sm:w-64" label="Rechercher un membre" />
                 {visibles.length > 0 && <Button variant="link" onClick={toutBasculer}>{tousCoches ? "Tout décocher" : "Tout cocher"}</Button>}
             </div>
             <ul className="max-h-56 divide-y divide-line overflow-y-auto rounded-lg border border-line" aria-busy={isLoading}>
                 {visibles.map((m) => {
-                    const nom = m.sigle ?? m.denomination ?? (`${m.prenoms ?? ""} ${m.nom ?? ""}`.trim() || "Membre");
+                    const nom = m.sigle ?? m.denomination ?? "OPH";
                     return (
                         <li key={m.id}>
                             <label className="flex cursor-pointer items-center gap-3 px-3 py-2 hover:bg-slate-50">
                                 <input type="checkbox" className="size-4 accent-brand-700" checked={m.id in selection} onChange={() => bascule(m.id, nom)} />
-                                <span className="min-w-0 flex-1 text-sm"><span className="font-medium">{m.denomination ?? (nom || "Membre")}</span>{m.sigle && m.denomination && <span className="text-muted"> ({m.sigle})</span>}</span>
+                                <span className="min-w-0 flex-1 text-sm"><span className="font-medium">{m.denomination ?? nom}</span>{m.sigle && m.denomination && <span className="text-muted"> ({m.sigle})</span>}</span>
                                 <span className="shrink-0 text-xs text-muted">{m.ville ? `${m.ville} · ` : ""}adhésion {formatDate(m.dateAdhesion)}</span>
                             </label>
                         </li>

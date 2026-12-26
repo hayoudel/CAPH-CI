@@ -42,12 +42,12 @@ export class CommunicationsService {
         return resultat(items, total, page, limit);
     }
 
-    /** Derniers adhérents actifs (les plus récents d'abord) pour choisir les destinataires. */
+    /** Derniers OPH (personnes morales) actifs, les plus récents d'abord, pour choisir les destinataires. */
     nouveauxMembres(q: string | undefined, limite: number) {
         const terme = q?.trim();
         return this.prisma.adherent.findMany({
-            where: { statut: "ACTIF", ...(terme ? { OR: recherche(terme, ["denomination", "sigle", "nom", "prenoms", "numeroAdherent"]) } : {}) },
-            select: { id: true, denomination: true, sigle: true, nom: true, prenoms: true, numeroAdherent: true, dateAdhesion: true, ville: true },
+            where: { statut: "ACTIF", type: "PERSONNE_MORALE", ...(terme ? { OR: recherche(terme, ["denomination", "sigle", "numeroAdherent"]) } : {}) },
+            select: { id: true, denomination: true, sigle: true, numeroAdherent: true, dateAdhesion: true, ville: true },
             orderBy: [{ dateAdhesion: "desc" }, { id: "desc" }],
             take: Math.min(Math.max(limite, 1), 100),
         });

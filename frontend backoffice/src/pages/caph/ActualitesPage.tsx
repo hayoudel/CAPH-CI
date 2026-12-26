@@ -208,9 +208,10 @@ function FormulaireActualite({ actualite, onClose }: { actualite: Actualite | nu
                         <FileDropzone compact accept="image/jpeg,image/png,image/webp" hint="JPG, PNG ou WebP — 25 Mo maximum" onUploaded={(x) => f.set("imageUrl", x.url)} />
                     </div>
                 )}
-                {a?.statut === "ARCHIVEE" ? (
-                    <Alert kind="info">Cette actualité est archivée. Utilisez les actions de la liste pour la republier.</Alert>
-                ) : (
+                <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
+                    {a?.statut === "ARCHIVEE" ? (
+                        <Alert kind="info">Cette actualité est archivée. Utilisez les actions de la liste pour la republier.</Alert>
+                    ) : (
                     <RadioGroup
                         name="mode"
                         label="Publication"
@@ -223,11 +224,10 @@ function FormulaireActualite({ actualite, onClose }: { actualite: Actualite | nu
                             { value: "PLANIFIEE", label: "Programmer" },
                         ]}
                     />
-                )}
-                <Grille>
-                    <div className={v.mode === "PLANIFIEE" ? "sm:pt-6" : undefined}><Checkbox label="Mettre en avant sur la page d'accueil" checked={v.misEnAvant} onChange={(c) => f.set("misEnAvant", c)} /></div>
-                    {v.mode === "PLANIFIEE" && a?.statut !== "ARCHIVEE" && <Input type="datetime-local" label="Date de publication programmée" required value={v.datePlanifiee} onChange={(e) => f.set("datePlanifiee", e.target.value)} error={f.erreurs.datePlanifiee} />}
-                </Grille>
+                    )}
+                    {v.mode === "PLANIFIEE" && a?.statut !== "ARCHIVEE" && <div className="min-w-[12.5rem] max-w-64 flex-1"><Input type="datetime-local" label="Date de publication programmée" required value={v.datePlanifiee} onChange={(e) => f.set("datePlanifiee", e.target.value)} error={f.erreurs.datePlanifiee} /></div>}
+                </div>
+                <Checkbox label="Mettre en avant sur la page d'accueil" checked={v.misEnAvant} onChange={(c) => f.set("misEnAvant", c)} />
             </div>
         </Modal>
     );

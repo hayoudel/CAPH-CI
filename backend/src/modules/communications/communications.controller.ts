@@ -20,7 +20,7 @@ export class CommunicationsController {
 
     @ApiOperation({
         summary: "Nouveaux membres (destinataires possibles)",
-        description: "Derniers adhérents actifs, du plus récent au plus ancien (30 par défaut, 100 maximum), pour cibler une communication. `q` recherche par dénomination, sigle ou numéro d'adhérent.",
+        description: "Derniers OPH actifs (personnes morales uniquement), du plus récent au plus ancien (30 par défaut, 100 maximum), pour cibler une communication. `q` recherche par dénomination, sigle ou numéro d'adhérent.",
     })
     @Get("nouveaux-membres")
     nouveauxMembres(@Query("q") q?: string, @Query("limite") limite?: string) {

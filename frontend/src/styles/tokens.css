@@ -36,24 +36,24 @@
   --font-body: 'Poppins', Arial, sans-serif;
   --font-ui: 'Poppins', Arial, sans-serif;   /* menus 500, libellés et boutons 600 */
 
-  --text-base: 1rem;        /* 16 px */
-  --text-small: 0.875rem;   /* 14 px : légendes */
-  --text-ui: 0.9375rem;     /* 15 px : menus et boutons */
-  --h1: clamp(1.875rem, 1.5rem + 1vw, 2.375rem); /* 30 px mobile → 38 px */
-  --h2: clamp(1.3125rem, 1.1rem + 0.8vw, 1.75rem); /* 21 → 28 px */
-  --h3: 1.1875rem;                             /* 19 px */
-  --leading: 1.5;
+  --text-base: 0.875rem;    /* 14 px : gabarit compact du back-office */
+  --text-small: 0.8125rem;  /* 13 px : légendes */
+  --text-ui: 0.875rem;       /* 14 px : menus et boutons */
+  --h1: clamp(1.25rem, 1.1rem + 0.5vw, 1.5rem);   /* 20 → 24 px */
+  --h2: clamp(1.0625rem, 1rem + 0.3vw, 1.25rem);   /* 17 → 20 px */
+  --h3: 1rem;                                  /* 16 px */
+  --leading: 1.45;
 
   /* Espacements et formes */
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
-  --space-4: 1rem;
-  --space-5: 1.5rem;
-  --space-6: 2rem;
-  --space-7: 3rem;
-  --space-8: 4.5rem;
-  --radius: 6px;
-  --target: 2.75rem;        /* 44 px minimum pour toute zone cliquable */
-  --measure: 68ch;          /* longueur de ligne confortable */
+  --space-4: 0.875rem;
+  --space-5: 1rem;
+  --space-6: 1.25rem;
+  --space-7: 2rem;
+  --space-8: 2.5rem;
+  --radius: 8px;
+  --target: 2.5rem;         /* 40 px : hauteur des champs et boutons (comme le back-office) */
+  --measure: 75ch;          /* longueur de ligne confortable */
 }
