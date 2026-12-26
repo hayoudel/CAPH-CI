@@ -162,7 +162,7 @@ function FormulaireOpportunite({ opp: o, onClose }: { opp: Opportunite | null; o
             <div className="space-y-4">
                 {f.erreurGlobale && <Alert kind="error">{f.erreurGlobale}</Alert>}
                 <Input label="Titre" required value={v.titre} onChange={(e) => f.set("titre", e.target.value)} error={f.erreurs.titre} data-autofocus />
-                <Grille>
+                <Grille cols={3}>
                     <div className="space-y-1.5">
                         <Select label="Type" required options={refs.pourSaisie("TYPE_OPPORTUNITE", o?.typeId)} placeholder="Choisir…" value={v.typeId} onChange={(e) => f.set("typeId", e.target.value)} error={f.erreurs.typeId} />
                         <ValeurHistorique visible={!!o && String(o.typeId) === v.typeId && refs.estInactif("TYPE_OPPORTUNITE", o.typeId)} libelle={o?.type.libelle ?? ""} />
@@ -173,8 +173,8 @@ function FormulaireOpportunite({ opp: o, onClose }: { opp: Opportunite | null; o
                     <Select searchable aucunResultat="Aucune région ne correspond à" label="Région" options={refs.pourSaisie("REGION", o?.regionId)} placeholder="Toutes / national" value={v.regionId} onChange={(e) => f.set("regionId", e.target.value)} />
                     <Input type="date" label="Date limite" value={v.dateLimite} onChange={(e) => f.set("dateLimite", e.target.value)} />
                 </Grille>
-                <Textarea label="Description" required rows={6} value={v.description} onChange={(e) => f.set("description", e.target.value)} error={f.erreurs.description} />
-                <Grille>
+                <Textarea label="Description" required rows={3} value={v.description} onChange={(e) => f.set("description", e.target.value)} error={f.erreurs.description} />
+                <Grille cols={3}>
                     <Input label="Lien de candidature" type="url" placeholder="https://…" value={v.lienCandidature} onChange={(e) => f.set("lienCandidature", e.target.value)} error={f.erreurs.lienCandidature} />
                     <Input label="E-mail de contact" type="email" value={v.contactEmail} onChange={(e) => f.set("contactEmail", e.target.value)} error={f.erreurs.contactEmail} />
                     <Select label="Statut" options={STATUTS.publication.filter((s) => s.value !== "PLANIFIEE")} value={v.statut} onChange={(e) => f.set("statut", e.target.value as StatutPublication)} />

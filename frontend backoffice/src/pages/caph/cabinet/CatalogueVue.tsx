@@ -21,11 +21,13 @@ export function CatalogueVue() {
     if (!categorie) return <div className="p-4"><Alert kind="warning">La catégorie de document « {CATEGORIE_CATALOGUE} » est introuvable. Créez-la dans Paramètres → Listes → Catégories de documents.</Alert></div>;
     return (
         <>
-            <div className="flex flex-wrap items-center gap-3 px-4 pt-3">
-                <p className="text-sm text-muted">Le catalogue publié le plus récent est proposé au téléchargement sur la page Cabinet du site.</p>
-                {peutModifier(user, "documents") && <Button className="ml-auto" icon={<Plus className="size-4" />} onClick={() => setEdition("nouveau")}>Ajouter un catalogue</Button>}
-            </div>
-            <ListeDocuments edition={edition} setEdition={setEdition} categorieFixe={categorie.id} />
+            <ListeDocuments
+                edition={edition}
+                setEdition={setEdition}
+                categorieFixe={categorie.id}
+                integre
+                actionAjout={peutModifier(user, "documents") && <Button className="sm:ml-auto" icon={<Plus className="size-4" />} onClick={() => setEdition("nouveau")}>Ajouter un catalogue</Button>}
+            />
         </>
     );
 }

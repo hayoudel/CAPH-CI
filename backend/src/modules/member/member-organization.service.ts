@@ -267,7 +267,7 @@ export function filtreCommunications(a: { id: number }): Prisma.CommunicationInt
         OR: [
             { cible: "TOUS" },
             { cible: "DELEGATION", delegation: { ophId: a.id } },
-            { cible: "ADHERENT", adherentId: a.id },
+            { cible: "ADHERENT", OR: [{ adherentId: a.id }, { adherents: { some: { adherentId: a.id } } }] },
         ],
     };
 }

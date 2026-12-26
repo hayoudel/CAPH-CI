@@ -123,7 +123,7 @@ function SaisieDevis({ onClose }: { onClose: () => void }) {
         <Modal open onClose={onClose} size="lg" title="Ajouter une demande de devis" footer={<><Button variant="secondary" onClick={onClose}>Annuler</Button><Button onClick={enregistrer} loading={action.isPending}>Enregistrer</Button></>}>
             <div className="space-y-4">
                 {f.erreurGlobale && <Alert kind="error">{f.erreurGlobale}</Alert>}
-                <Grille>
+                <Grille cols={3}>
                     <Input label="Organisation" required value={v.organisation} onChange={(e) => f.set("organisation", e.target.value)} error={f.erreurs.organisation} data-autofocus />
                     <Input label="Nom du contact" required value={v.nomContact} onChange={(e) => f.set("nomContact", e.target.value)} error={f.erreurs.nomContact} />
                     <Input label="Fonction" value={v.fonction} onChange={(e) => f.set("fonction", e.target.value)} />

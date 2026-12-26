@@ -40,7 +40,7 @@ export default function JournalPage() {
     };
 
     return (
-        <Page titre="Journal d'activité" description="Actions enregistrées par l'API : connexions, contenus, validations, référentiels, comptes." actions={<Button variant="secondary" icon={<Download className="size-4" />} onClick={exporter} loading={export_} disabled={!data?.meta.total}>Exporter en CSV ({data?.meta.total ?? 0})</Button>}>
+        <Page titre="Journal d'activité" description="Actions enregistrées par les utilisateurs : connexions, contenus, validations, référentiels, comptes." actions={<Button variant="secondary" icon={<Download className="size-4" />} onClick={exporter} loading={export_} disabled={!data?.meta.total}>Exporter en CSV ({data?.meta.total ?? 0})</Button>}>
             <Card padded={false}>
                 <Barre>
                     <Select label="Utilisateur" options={(options?.utilisateurs ?? []).map((u) => ({ value: String(u.id), label: u.nom }))} placeholder="Tous" value={f.userId} onChange={set("userId")} className="sm:w-56" />

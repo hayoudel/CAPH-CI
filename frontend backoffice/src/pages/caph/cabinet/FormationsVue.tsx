@@ -114,7 +114,7 @@ function FormulaireFormation({ x, onClose }: { x: CabinetFormation | null; onClo
             <div className="space-y-4">
                 {f.erreurGlobale && <Alert kind="error">{f.erreurGlobale}</Alert>}
                 <Input label="Titre" required value={v.titre} onChange={(e) => f.set("titre", e.target.value)} error={f.erreurs.titre} data-autofocus />
-                <Grille>
+                <Grille cols={3}>
                     <Select label="Service" options={optionsServices} placeholder="Aucun" value={v.expertiseId} onChange={(e) => f.set("expertiseId", e.target.value)} />
                     <Select label="Modalité" options={MODALITES} placeholder="Choisir…" value={v.modalite} onChange={(e) => f.set("modalite", e.target.value)} />
                     <Input label="Durée" placeholder="ex. 3 jours" value={v.duree} onChange={(e) => f.set("duree", e.target.value)} />

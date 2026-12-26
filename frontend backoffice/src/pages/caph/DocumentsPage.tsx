@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { Archive, Download, FileText, Pencil, Plus, Send, Trash2 } from "lucide-react";
 import { peutModifier, STATUTS } from "@/constants";
 import { useAuth } from "@/context/AuthContext";
@@ -32,11 +32,17 @@ export default function DocumentsPage() {
     );
 }
 
+/** Années sélectionnables : de l'année prochaine (documents publiés d'avance) jusqu'à 1960, la plus récente en premier. Recalculée à chaque ouverture du formulaire. */
+const listeAnnees = () => {
+    const max = new Date().getFullYear() + 1;
+    return Array.from({ length: max - 1960 + 1 }, (_, i) => ({ value: String(max - i), label: String(max - i) }));
+};
+
 /**
  * Liste + formulaire des documents. Réutilisée telle quelle par Cabinet de conseil → Catalogue
  * avec une catégorie imposée (categorieFixe).
  */
-export function ListeDocuments({ edition, setEdition, categorieFixe }: { edition: DocumentItem | "nouveau" | null; setEdition: (e: DocumentItem | "nouveau" | null) => void; categorieFixe?: number }) {
+export function ListeDocuments({ edition, setEdition, categorieFixe, integre, actionAjout }: { edition: DocumentItem | "nouveau" | null; setEdition: (e: DocumentItem | "nouveau" | null) => void; categorieFixe?: number; integre?: boolean; actionAjout?: ReactNode }) {
     const { user } = useAuth();
     const gestion = peutModifier(user, "documents");
     const toast = useToast();
@@ -51,14 +57,18 @@ export function ListeDocuments({ edition, setEdition, categorieFixe }: { edition
     const filtre = (cle: keyof typeof filtres) => (e: React.ChangeEvent<HTMLSelectElement>) => (setFiltres((f) => ({ ...f, [cle]: e.target.value })), setPage(1));
     const telecharger = (d: DocumentItem) => downloadFile(`/admin/documents/${d.id}/download`, undefined, d.nomFichier).catch((e) => toast.error("Téléchargement impossible", apiError(e).message));
 
+    // « integre » : affichée dans une carte existante (Cabinet de conseil), sans seconde carte imbriquée
+    const Conteneur = integre ? Fragment : Card;
+    const propsConteneur = integre ? {} : { padded: false };
     return (
         <>
-            <Card padded={false}>
+            <Conteneur {...propsConteneur}>
                 <Barre>
                     <SearchInput value={q} onChange={(v) => (setQ(v), setPage(1))} className="sm:w-72" label="Rechercher un document" />
                     {!categorieFixe && <Select label="Catégorie" options={refs.pourFiltre("CATEGORIE_DOCUMENT")} placeholder="Toutes" value={filtres.categorieId} onChange={filtre("categorieId")} className="sm:w-60" />}
                     <Select label="Statut" options={STATUTS.publication.filter((s) => s.value !== "PLANIFIEE")} placeholder="Tous" value={filtres.statut} onChange={filtre("statut")} className="sm:w-40" />
                     <Select label="Accès" options={STATUTS.visibilite} placeholder="Tous" value={filtres.visibilite} onChange={filtre("visibilite")} className="sm:w-48" />
+                    {actionAjout}
                     <EffacerFiltres actif={!!(q || filtres.statut || filtres.visibilite || (!categorieFixe && filtres.categorieId))} onClick={() => { setQ(""); setFiltres({ categorieId: categorieFixe ? String(categorieFixe) : "", statut: "", visibilite: "" }); setPage(1); }} />
                 </Barre>
                 {error ? (
@@ -96,7 +106,7 @@ export function ListeDocuments({ edition, setEdition, categorieFixe }: { edition
                     />
                 )}
                 <Pagination meta={data?.meta} onPage={setPage} />
-            </Card>
+            </Conteneur>
             {edition && <FormulaireDocument d={edition === "nouveau" ? null : edition} categorieFixe={categorieFixe} onClose={() => setEdition(null)} />}
             {dialog}
         </>
@@ -148,13 +158,17 @@ function FormulaireDocument({ d, categorieFixe, onClose }: { d: DocumentItem | n
                     )}
                     {f.erreurs.fichierUrl && <p className="text-[13px] font-medium text-red-600" role="alert">{f.erreurs.fichierUrl}</p>}
                 </div>
-                <Input label="Titre" required value={v.titre} onChange={(e) => f.set("titre", e.target.value)} error={f.erreurs.titre} />
-                <Grille>
+                <Grille cols={3}>
+                    <div className="sm:col-span-2">
+                    <Input label="Titre" required value={v.titre} onChange={(e) => f.set("titre", e.target.value)} error={f.erreurs.titre} />
+                    </div>
+                    <Select label="Année" options={listeAnnees()} placeholder="Non précisée" value={v.annee} onChange={(e) => f.set("annee", e.target.value)} error={f.erreurs.annee} />
+                </Grille>
+                <Grille cols={3}>
                     <div className="space-y-1.5">
                         <Select label="Catégorie" required options={refs.pourSaisie("CATEGORIE_DOCUMENT", d?.categorieId)} placeholder="Choisir…" value={v.categorieId} onChange={(e) => f.set("categorieId", e.target.value)} error={f.erreurs.categorieId} />
                         <ValeurHistorique visible={!!d && String(d.categorieId) === v.categorieId && refs.estInactif("CATEGORIE_DOCUMENT", d.categorieId)} libelle={d?.categorie.libelle ?? ""} />
                     </div>
-                    <Input label="Année" inputMode="numeric" maxLength={4} value={v.annee} onChange={(e) => f.set("annee", e.target.value.replace(/\D/g, ""))} error={f.erreurs.annee} />
                     <Select label="Accès" options={STATUTS.visibilite} value={v.visibilite} onChange={(e) => f.set("visibilite", e.target.value as Visibilite)} help="Membres : visible dans l'espace membres. Interne : personnel CAPH-CI uniquement." />
                     <Select label="Statut" options={STATUTS.publication.filter((s) => s.value !== "PLANIFIEE")} value={v.statut} onChange={(e) => f.set("statut", e.target.value as StatutPublication)} />
                 </Grille>

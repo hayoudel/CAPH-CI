@@ -42,7 +42,7 @@ export function InfosVue() {
             <fieldset disabled={!gestion} className="space-y-4">
                 <Textarea label="Présentation" rows={5} value={v.presentation} onChange={(e) => f.set("presentation", e.target.value)} />
                 <Textarea label="Mission" rows={3} value={v.mission} onChange={(e) => f.set("mission", e.target.value)} />
-                <Grille>
+                <Grille cols={3}>
                     <Input label="Adresse" value={v.adresse} onChange={(e) => f.set("adresse", e.target.value)} />
                     <Input label="Horaires" placeholder="ex. Lun–Ven, 8h–17h" value={v.horaires} onChange={(e) => f.set("horaires", e.target.value)} />
                     <Input label="Téléphone" type="tel" value={v.telephone} onChange={(e) => f.set("telephone", e.target.value)} />

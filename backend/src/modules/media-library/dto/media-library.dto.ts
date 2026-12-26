@@ -11,7 +11,8 @@ export class MediaDto {
     /** Fichier public (/uploads/…) ou lien vidéo externe (https://…) */
     @IsString() @MinLength(1, { message: "Le fichier est obligatoire." }) url: string;
     @IsOptional() @Transform(vide) @IsString() miniatureUrl?: string | null;
-    @IsString() @MinLength(3, { message: "Le texte alternatif est obligatoire (accessibilité)." }) @MaxLength(300) texteAlternatif: string;
+    /** Facultatif : description pour les lecteurs d'écran (le front peut se rabattre sur le titre si vide). */
+    @IsOptional() @IsString() @MaxLength(300) texteAlternatif?: string;
     @IsString() @MinLength(2, { message: "La légende est obligatoire." }) @MaxLength(500) legende: string;
     @IsOptional() @Transform(vide) @IsString() sousTitresUrl?: string | null;
     @IsOptional() @Transform(vide) @Type(() => Number) @IsInt() @Min(0) duree?: number | null;

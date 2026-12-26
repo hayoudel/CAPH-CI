@@ -19,7 +19,9 @@ import { Modal, useConfirm } from "@/components/ui/Modal";
 import { Pagination } from "@/components/ui/Pagination";
 import { RichTextEditor } from "@/components/ui/RichTextEditor";
 import { Barre, EffacerFiltres, Erreur, FIL_CAPH, Grille, Page, ValeurHistorique, versChaine, versId } from "@/components/shared";
-import type { Actualite } from "@/types";
+import { Tabs } from "@/components/ui/Tabs";
+import type { Actualite, Publicite } from "@/types";
+import { ApercuPublicite, FormulairePublicite, PublicitesPanel } from "./PublicitesPanel";
 
 export default function ActualitesPage() {
     const [q, setQ] = useState("");
@@ -27,6 +29,9 @@ export default function ActualitesPage() {
     const [page, setPage] = useState(1);
     const [edition, setEdition] = useState<Actualite | "nouvelle" | null>(null);
     const [apercu, setApercu] = useState<Actualite | null>(null);
+    const [onglet, setOnglet] = useState<"actualites" | "publicites">("actualites");
+    const [pubEdition, setPubEdition] = useState<Publicite | "nouvelle" | null>(null);
+    const [pubApercu, setPubApercu] = useState<Publicite | null>(null);
     const dq = q; // délai de saisie géré par SearchInput
     const refs = useReferentiels();
     const orgs = useOrganisations();
@@ -50,11 +55,23 @@ export default function ActualitesPage() {
 
     return (
         <Page
-            titre="Actualités"
-            fil={[FIL_CAPH, { label: "Actualités" }]}
-            actions={<Button icon={<Plus className="size-4" />} onClick={() => setEdition("nouvelle")}>Nouvelle actualité</Button>}
+            titre="Actualités & Publicités"
+            fil={[FIL_CAPH, { label: "Actualités & Publicités" }]}
+            actions={
+                <>
+                    {onglet === "actualites" && <Button icon={<Plus className="size-4" />} onClick={() => setEdition("nouvelle")}>Nouvelle actualité</Button>}
+                    {onglet === "publicites" && <Button icon={<Plus className="size-4" />} onClick={() => setPubEdition("nouvelle")}>Nouvelle publicité</Button>}
+                </>
+            }
         >
-            <Card padded={false}>
+            <Tabs
+                className="mb-4"
+                value={onglet}
+                onChange={(id) => setOnglet(id as "actualites" | "publicites")}
+                tabs={[{ id: "actualites", label: "Actualités" }, { id: "publicites", label: "Publicités" }]}
+            />
+            {onglet === "publicites" && <PublicitesPanel onModifier={setPubEdition} onApercu={setPubApercu} />}
+            {onglet === "actualites" && <Card padded={false}>
                 <Barre>
                     <SearchInput value={q} onChange={(v) => (setQ(v), setPage(1))} className="sm:w-72" label="Rechercher une actualité" />
                     <Select label="Statut" options={STATUTS.publication} placeholder="Tous" value={filtres.statut} onChange={filtre("statut")} className="sm:w-44" />
@@ -95,7 +112,9 @@ export default function ActualitesPage() {
                     />
                 )}
                 <Pagination meta={data?.meta} onPage={setPage} />
-            </Card>
+            </Card>}
+            {pubEdition && <FormulairePublicite publicite={pubEdition === "nouvelle" ? null : pubEdition} onClose={() => setPubEdition(null)} />}
+            {pubApercu && <ApercuPublicite publicite={pubApercu} onClose={() => setPubApercu(null)} onModifier={() => (setPubEdition(pubApercu), setPubApercu(null))} />}
             {edition && <FormulaireActualite actualite={edition === "nouvelle" ? null : edition} onClose={() => setEdition(null)} />}
             {apercu && <Apercu actualite={apercu} onClose={() => setApercu(null)} onModifier={() => (setEdition(apercu), setApercu(null))} />}
             {dialog}
@@ -107,7 +126,6 @@ type Mode = "BROUILLON" | "PUBLIEE" | "PLANIFIEE";
 
 function FormulaireActualite({ actualite, onClose }: { actualite: Actualite | null; onClose: () => void }) {
     const refs = useReferentiels();
-    const orgs = useOrganisations();
     const action = useAction(["/admin/news"]);
     const a = actualite;
     const f = useFormulaire({
@@ -162,30 +180,34 @@ function FormulaireActualite({ actualite, onClose }: { actualite: Actualite | nu
                 {f.erreurGlobale && <Alert kind="error">{f.erreurGlobale}</Alert>}
                 <Input label="Titre" required value={v.titre} onChange={(e) => f.set("titre", e.target.value)} error={f.erreurs.titre} maxLength={200} data-autofocus />
                 <Textarea label="Résumé" value={v.resume} onChange={(e) => f.set("resume", e.target.value)} rows={2} maxLength={400} showCount />
-                <RichTextEditor label="Contenu" required value={v.contenu} onChange={(h) => f.set("contenu", h)} error={f.erreurs.contenu} />
+                <RichTextEditor compact label="Contenu" required value={v.contenu} onChange={(h) => f.set("contenu", h)} error={f.erreurs.contenu} />
                 <Grille>
                     <div className="space-y-1.5">
                         <Select label="Catégorie" required options={refs.pourSaisie("CATEGORIE_ACTUALITE", a?.categorieId)} placeholder="Choisir…" value={v.categorieId} onChange={(e) => f.set("categorieId", e.target.value)} error={f.erreurs.categorieId} />
                         <ValeurHistorique visible={!!a && String(a.categorieId) === v.categorieId && refs.estInactif("CATEGORIE_ACTUALITE", a.categorieId)} libelle={a?.categorie.libelle ?? ""} />
                     </div>
-                    <Select label="Organisation" options={orgs.options} value={v.adherentId} onChange={(e) => f.set("adherentId", e.target.value)} help="Organisation à l'origine de l'article." />
                     <div className="space-y-1.5">
                         <Select label="Domaine d'intervention" options={refs.domainesSaisie(a?.domaineId)} placeholder="Aucun" value={v.domaineId} onChange={(e) => f.set("domaineId", e.target.value)} />
                         <ValeurHistorique visible={!!a?.domaineId && String(a.domaineId) === v.domaineId && refs.domaineInactif(a.domaineId)} libelle={a?.domaine?.titre ?? ""} />
                     </div>
                 </Grille>
-                <div className="space-y-2">
-                    <p className="text-[13px] font-semibold">Image</p>
-                    {v.imageUrl ? (
-                        <div className="flex items-start gap-3">
-                            <img src={fileUrl(v.imageUrl)} alt={v.texteAlternatif || "Aperçu de l'image"} className="h-24 w-36 rounded-lg border border-line object-cover" />
-                            <Button variant="ghost" size="sm" onClick={() => f.set("imageUrl", "")}>Retirer l'image</Button>
+                {v.imageUrl ? (
+                    <Grille>
+                        <div className="space-y-2">
+                            <p className="text-[13px] font-semibold">Image</p>
+                            <div className="flex items-center gap-3">
+                                <img src={fileUrl(v.imageUrl)} alt={v.texteAlternatif || "Aperçu de l'image"} className="h-16 w-24 rounded-lg border border-line object-cover" />
+                                <Button variant="ghost" size="sm" onClick={() => f.set("imageUrl", "")}>Retirer l'image</Button>
+                            </div>
                         </div>
-                    ) : (
+                        {v.imageUrl && <Input label="Texte alternatif" required value={v.texteAlternatif} onChange={(e) => f.set("texteAlternatif", e.target.value)} error={f.erreurs.texteAlternatif} help="Ce que montre l'image, pour les lecteurs d'écran." />}
+                    </Grille>
+                ) : (
+                    <div className="space-y-2">
+                        <p className="text-[13px] font-semibold">Image</p>
                         <FileDropzone compact accept="image/jpeg,image/png,image/webp" hint="JPG, PNG ou WebP — 25 Mo maximum" onUploaded={(x) => f.set("imageUrl", x.url)} />
-                    )}
-                    {v.imageUrl && <Input label="Texte alternatif" required value={v.texteAlternatif} onChange={(e) => f.set("texteAlternatif", e.target.value)} error={f.erreurs.texteAlternatif} help="Ce que montre l'image, pour les lecteurs d'écran." />}
-                </div>
+                    </div>
+                )}
                 {a?.statut === "ARCHIVEE" ? (
                     <Alert kind="info">Cette actualité est archivée. Utilisez les actions de la liste pour la republier.</Alert>
                 ) : (
@@ -202,18 +224,10 @@ function FormulaireActualite({ actualite, onClose }: { actualite: Actualite | nu
                         ]}
                     />
                 )}
-                {v.mode === "PLANIFIEE" && a?.statut !== "ARCHIVEE" && (
-                    <Input
-                        type="datetime-local"
-                        label="Date de publication programmée"
-                        required
-                        value={v.datePlanifiee}
-                        onChange={(e) => f.set("datePlanifiee", e.target.value)}
-                        error={f.erreurs.datePlanifiee}
-                        help="L'article apparaîtra sur le site public à partir de cette date et heure."
-                    />
-                )}
-                <Checkbox label="Mettre en avant sur la page d'accueil" checked={v.misEnAvant} onChange={(c) => f.set("misEnAvant", c)} />
+                <Grille>
+                    <div className={v.mode === "PLANIFIEE" ? "sm:pt-6" : undefined}><Checkbox label="Mettre en avant sur la page d'accueil" checked={v.misEnAvant} onChange={(c) => f.set("misEnAvant", c)} /></div>
+                    {v.mode === "PLANIFIEE" && a?.statut !== "ARCHIVEE" && <Input type="datetime-local" label="Date de publication programmée" required value={v.datePlanifiee} onChange={(e) => f.set("datePlanifiee", e.target.value)} error={f.erreurs.datePlanifiee} />}
+                </Grille>
             </div>
         </Modal>
     );

@@ -135,7 +135,7 @@ function FormulaireDelegation({ d, restreint, onClose }: { d: Delegation | null;
         <Modal open onClose={onClose} size="lg" title={d ? "Modifier la délégation" : "Nouvelle délégation"} footer={<><Button variant="secondary" onClick={onClose}>Annuler</Button><Button onClick={enregistrer} loading={action.isPending}>Enregistrer</Button></>}>
             <div className="space-y-4">
                 {f.erreurGlobale && <Alert kind="error">{f.erreurGlobale}</Alert>}
-                <Grille>
+                <Grille cols={3}>
                     <Input label="Nom" required value={v.nom} onChange={(e) => f.set("nom", e.target.value)} error={f.erreurs.nom} disabled={restreint} data-autofocus={!restreint || undefined} />
                     <Select label="Statut" options={STATUTS.delegation} value={v.statut} onChange={(e) => f.set("statut", e.target.value as Delegation["statut"])} disabled={restreint} />
                     <Select label="OPH" required help="Organisation à laquelle appartient la délégation" options={organisations.options.filter((o) => o.value)} placeholder="Aucune" value={v.ophId} onChange={(e) => f.set("ophId", e.target.value)} error={f.erreurs.ophId} disabled={restreint} />

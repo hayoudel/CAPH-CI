@@ -119,13 +119,17 @@ function FormulairePartenaire({ p, onClose }: { p: Partenaire | null; onClose: (
         <Modal open onClose={onClose} size="lg" title={p ? "Modifier le partenaire" : "Ajouter un partenaire"} footer={<><Button variant="secondary" onClick={onClose}>Annuler</Button><Button onClick={enregistrer} loading={action.isPending}>Enregistrer</Button></>}>
             <div className="space-y-4">
                 {f.erreurGlobale && <Alert kind="error">{f.erreurGlobale}</Alert>}
-                <Grille>
+                <Grille cols={3}>
                     <Input label="Nom" required value={v.nom} onChange={(e) => f.set("nom", e.target.value)} error={f.erreurs.nom} data-autofocus />
                     <Input label="Sigle" value={v.sigle} onChange={(e) => f.set("sigle", e.target.value)} />
                     <div className="space-y-1.5">
                         <Select label="Type" required options={refs.pourSaisie("TYPE_PARTENAIRE", p?.typeId ?? undefined)} placeholder="Choisir…" value={v.typeId} onChange={(e) => f.set("typeId", e.target.value)} error={f.erreurs.typeId} />
                         <ValeurHistorique visible={!!p && p.typeId != null && String(p.typeId) === v.typeId && refs.estInactif("TYPE_PARTENAIRE", p.typeId)} libelle={p?.type?.libelle ?? ""} />
                     </div>
+                </Grille>
+                <Grille cols={3}>
+                    <Input label="Date de début" required type="date" value={v.dateDebut} onChange={(e) => f.set("dateDebut", e.target.value)} error={f.erreurs.dateDebut} />
+                    <Input label="Date de fin" type="date" value={v.dateFin} min={v.dateDebut || undefined} onChange={(e) => f.set("dateFin", e.target.value)} error={f.erreurs.dateFin} />
                     <Input label="Pays" value={v.pays} onChange={(e) => f.set("pays", e.target.value)} />
                 </Grille>
                 <Input label="Site internet" type="url" placeholder="https://…" value={v.siteWeb} onChange={(e) => f.set("siteWeb", e.target.value)} error={f.erreurs.siteWeb} />
@@ -141,10 +145,6 @@ function FormulairePartenaire({ p, onClose }: { p: Partenaire | null; onClose: (
                     )}
                 </div>
                 <Textarea label="Description" required rows={3} value={v.description} onChange={(e) => f.set("description", e.target.value)} error={f.erreurs.description} />
-                <Grille>
-                    <Input label="Date de début" required type="date" value={v.dateDebut} onChange={(e) => f.set("dateDebut", e.target.value)} error={f.erreurs.dateDebut} />
-                    <Input label="Date de fin" type="date" value={v.dateFin} min={v.dateDebut || undefined} onChange={(e) => f.set("dateFin", e.target.value)} error={f.erreurs.dateFin} />
-                </Grille>
                 <Checkbox label="Afficher le logo dans « Nos partenaires » sur le site" checked={v.visibleAccueil} onChange={(c) => f.set("visibleAccueil", c)} />
             </div>
         </Modal>

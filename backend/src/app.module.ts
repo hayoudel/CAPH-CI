@@ -15,6 +15,7 @@ import { IndicatorsModule } from "./modules/indicators/indicators.module";
 import { MediaLibraryModule } from "./modules/media-library/media-library.module";
 import { MemberModule } from "./modules/member/member.module";
 import { NewsModule } from "./modules/news/news.module";
+import { PublicitesModule } from "./modules/publicites/publicites.module";
 import { OphModule } from "./modules/oph/oph.module";
 import { OpportunitiesModule } from "./modules/opportunities/opportunities.module";
 import { PartnersModule } from "./modules/partners/partners.module";
@@ -47,6 +48,7 @@ import { PrismaModule } from "./prisma/prisma.module";
         MediaLibraryModule,
         MemberModule,
         NewsModule,
+        PublicitesModule,
         OphModule,
         OpportunitiesModule,
         PartnersModule,

@@ -179,14 +179,13 @@ function FormulaireProjet({ projet: p, partenaires, onClose }: { projet: Projet 
                     </Grille>
                     <Input label="Budget (FCFA)" inputMode="numeric" value={v.budget} onChange={(e) => f.set("budget", e.target.value.replace(/[^\d]/g, ""))} error={f.erreurs.budget} help={v.budget ? formatFCFA(Number(v.budget)) : undefined} />
                     <MultiSelect label="Partenaires" options={partenaires.map((x) => ({ value: String(x.id), label: x.sigle ? `${x.nom} (${x.sigle})` : x.nom }))} value={v.partenaireIds} onChange={(ids) => f.set("partenaireIds", ids)} />
-                    <Textarea label="Objectifs" value={v.objectifs} onChange={(e) => f.set("objectifs", e.target.value)} rows={3} />
-                    <Textarea label="Activités" value={v.activites} onChange={(e) => f.set("activites", e.target.value)} rows={3} />
-                    <Textarea label="Résultats" value={v.resultats} onChange={(e) => f.set("resultats", e.target.value)} rows={3} />
+                    <Textarea label="Objectifs" value={v.objectifs} onChange={(e) => f.set("objectifs", e.target.value)} rows={2} />
+                    <Textarea label="Activités" value={v.activites} onChange={(e) => f.set("activites", e.target.value)} rows={2} />
                 </section>
                 <section className="card space-y-4 p-4" aria-labelledby="pg-pub">
                     <h3 id="pg-pub" className="font-semibold">Présentation et publication</h3>
                     <Textarea label="Résumé" required value={v.resume} onChange={(e) => f.set("resume", e.target.value)} error={f.erreurs.resume} rows={2} maxLength={500} showCount />
-                    <Textarea label="Présentation" value={v.presentation} onChange={(e) => f.set("presentation", e.target.value)} rows={6} />
+                    <Textarea label="Présentation" value={v.presentation} onChange={(e) => f.set("presentation", e.target.value)} rows={4} />
                     <Select label="Organisation" options={orgs.options} value={v.adherentId} onChange={(e) => f.set("adherentId", e.target.value)} />
                     <div className="space-y-2">
                         <p className="text-[13px] font-semibold">Photo principale</p>
@@ -204,6 +203,7 @@ function FormulaireProjet({ projet: p, partenaires, onClose }: { projet: Projet 
                         <Select label="Publication" options={STATUTS.publication.filter((s) => s.value !== "PLANIFIEE")} value={v.statutPublication} onChange={(e) => f.set("statutPublication", e.target.value as StatutPublication)} />
                     </Grille>
                     <Checkbox label="Projet phare (mis en avant sur l'accueil)" checked={v.misEnAvant} onChange={(c) => f.set("misEnAvant", c)} />
+                    <Textarea label="Résultats" value={v.resultats} onChange={(e) => f.set("resultats", e.target.value)} rows={2} />
                 </section>
             </div>
         </Modal>

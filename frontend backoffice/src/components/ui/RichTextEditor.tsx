@@ -4,7 +4,7 @@ import { cn } from "@/lib/cn";
 import { Field } from "./Field";
 
 // Éditeur de contenu riche léger (contentEditable) — sortie HTML
-export function RichTextEditor({ label, value, onChange, error, required }: { label?: string; value: string; onChange: (html: string) => void; error?: string; required?: boolean }) {
+export function RichTextEditor({ label, value, onChange, error, required, compact }: { label?: string; value: string; onChange: (html: string) => void; error?: string; required?: boolean; compact?: boolean }) {
     const ref = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
@@ -52,7 +52,7 @@ export function RichTextEditor({ label, value, onChange, error, required }: { la
                     aria-multiline="true"
                     aria-label={label ?? "Contenu"}
                     onInput={(e) => onChange((e.target as HTMLDivElement).innerHTML)}
-                    className="prose-content min-h-[220px] px-3.5 py-3 text-sm leading-relaxed outline-none [&_blockquote]:border-l-4 [&_blockquote]:border-accent-400 [&_blockquote]:pl-3 [&_blockquote]:italic"
+                    className={`prose-content ${compact ? "min-h-[110px]" : "min-h-[220px]"} px-3.5 py-3 text-sm leading-relaxed outline-none [&_blockquote]:border-l-4 [&_blockquote]:border-accent-400 [&_blockquote]:pl-3 [&_blockquote]:italic`}
                 />
             </div>
         </Field>

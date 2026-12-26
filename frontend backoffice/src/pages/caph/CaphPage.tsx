@@ -5,7 +5,7 @@ import { useAuth } from "@/context/AuthContext";
 import { Page } from "@/components/shared";
 
 const MODULES_CAPH: { m: Module; to: string; titre: string; description: string; icon: LucideIcon }[] = [
-    { m: "actualites", to: "actualites", titre: "Actualités", description: "Articles, communiqués et nouvelles du réseau.", icon: Megaphone },
+    { m: "actualites", to: "actualites", titre: "Actualités & Publicités", description: "Articles, communiqués, nouvelles du réseau et annonces en popup.", icon: Megaphone },
     { m: "projets", to: "projets", titre: "Projets & Programmes", description: "Fiches projets, partenaires, résultats.", icon: FolderKanban },
     { m: "opportunites", to: "opportunites", titre: "Opportunités", description: "Emplois, stages, bourses, appels à projets.", icon: Briefcase },
     { m: "agenda", to: "agenda", titre: "Agenda", description: "Réunions, formations, forums et journées.", icon: CalendarDays },

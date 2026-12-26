@@ -70,6 +70,20 @@ export class ReferencesService {
         return maj;
     }
 
+    async supprimer(id: number, auteur: UtilisateurConnecte) {
+        const option = await this.prisma.referentiel.findUniqueOrThrow({ where: { id }, include: { _count: true } });
+        const { _count: usages } = option;
+        const utilisations = Object.values(usages).reduce((somme, n) => somme + n, 0);
+        if (utilisations > 0) {
+            throw new BadRequestException(`« ${option.libelle} » est utilisée par ${utilisations} élément(s) : désactivez-la plutôt que de la supprimer.`);
+        }
+        if (option.actif && (await this.prisma.referentiel.count({ where: { liste: option.liste, actif: true } })) <= 1) {
+            throw new BadRequestException("Chaque liste doit garder au moins une option active.");
+        }
+        await this.prisma.referentiel.delete({ where: { id } });
+        await this.tracer(auteur, `Suppression de « ${option.libelle} » (${LIBELLES_LISTES[option.liste].libelle})`, id);
+    }
+
     private async verifierDoublon(liste: ListeReferentiel, libelle: string, saufId?: number) {
         const existant = await this.prisma.referentiel.findFirst({
             where: { liste, libelle: { equals: libelle, mode: "insensitive" }, NOT: saufId ? { id: saufId } : undefined },

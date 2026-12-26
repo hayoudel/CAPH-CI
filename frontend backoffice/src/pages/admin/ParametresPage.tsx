@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { CheckCircle2, Globe, Pencil, Plus, Power, PowerOff, XCircle } from "lucide-react";
+import { CheckCircle2, Globe, Pencil, Plus, Power, PowerOff, Trash2, XCircle } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useAction, useDonnee } from "@/hooks/useApi";
 import { useFormulaire } from "@/hooks/useFormulaire";
@@ -12,7 +12,7 @@ import { Button, IconButton } from "@/components/ui/Button";
 import { Card, CardBody, CardHeader, CardHeaderBar, InfoRow } from "@/components/ui/Card";
 import { Alert, EmptyState, Spinner } from "@/components/ui/Feedback";
 import { Input, SearchInput } from "@/components/ui/Field";
-import { Modal } from "@/components/ui/Modal";
+import { Modal, useConfirm } from "@/components/ui/Modal";
 import { TabBar } from "@/components/ui/Tabs";
 import { Breadcrumb } from "@/components/ui/Breadcrumb";
 import { Erreur, Grille } from "@/components/shared";
@@ -27,9 +27,7 @@ type Parametres = {
 };
 
 const ONGLETS = [
-    { id: "general", label: "Général" }, { id: "referentiels", label: "Référentiels" }, { id: "securite", label: "Sécurité" },
-    { id: "notifications", label: "Notifications" },
-];
+    { id: "general", label: "Général" }, { id: "referentiels", label: "Référentiels" }, { id: "notifications", label: "Notifications" }, ];
 
 export default function ParametresPage() {
     const { user } = useAuth();
@@ -43,7 +41,6 @@ export default function ParametresPage() {
             <div>
                 <Breadcrumb separator="slash" items={[{ label: "CAPH-CI", to: "/" }, { label: "Paramètres" }]} />
                 <h1 className="mt-1 font-display text-xl font-bold text-slate-900">Paramètres</h1>
-                <p className="text-sm text-slate-500">Configuration du site et de la plateforme d'administration</p>
                 {!admin && <p className="mt-1 text-[13px] text-slate-500">Consultation : seul l'Administrateur général peut modifier les paramètres.</p>}
             </div>
             <TabBar label="Rubriques des paramètres" tabs={ONGLETS} value={onglet} onChange={(id) => setParams({ onglet: id })} />
@@ -62,7 +59,7 @@ export default function ParametresPage() {
                             <InfoRow label="Validité du code">{`${data.securite.dureeCodeMinutes} minutes, ${data.securite.tentativesMax} essais`}</InfoRow>
                             <InfoRow label="Durée de session">{`${data.securite.dureeSessionJours} jours sans activité, puis reconnexion`}</InfoRow>
                             <InfoRow label="Mots de passe">Au moins 10 caractères, majuscule, minuscule et chiffre ; stockés chiffrés (bcrypt)</InfoRow>
-                            <InfoRow label="Droits">Vérifiés par l'API à chaque requête selon le rôle</InfoRow>
+                            <InfoRow label="Droits">Vérifiés par le serveur à chaque action, selon le rôle</InfoRow>
                         </dl>
                     )}
                     {onglet === "notifications" && (
@@ -70,7 +67,7 @@ export default function ParametresPage() {
                             {data.notifications.emailsConnectes ? (
                                 <Alert kind="success" title="Envoi d'e-mails connecté">Codes de connexion, invitations, accusés de réception et décisions sont envoyés.</Alert>
                             ) : (
-                                <Alert kind="warning" title="Envoi d'e-mails non connecté">Aucun serveur SMTP n'est configuré sur l'API (variable SMTP_HOST). En développement, les e-mails s'affichent dans la console de l'API.</Alert>
+                                <Alert kind="warning" title="Envoi d'e-mails non connecté">Aucun serveur d'envoi d'e-mails n'est configuré sur la plateforme. Tant qu'il ne l'est pas, les e-mails ne sont pas envoyés : contactez l'équipe technique.</Alert>
                             )}
                             <Routage p={data} admin={admin} />
                         </div>
@@ -253,6 +250,7 @@ function Referentiels({ admin }: { admin: boolean }) {
     const [q, setQ] = useState("");
     const [edition, setEdition] = useState<Edition | null>(null);
     const action = useAction(["/admin/references", "/admin/domains"]);
+    const { confirm, dialog } = useConfirm();
 
     // Domaines d'intervention (Projets & Programmes) + listes simples
     const groupes = useMemo(() => [
@@ -268,6 +266,15 @@ function Referentiels({ admin }: { admin: boolean }) {
         const base = choix === "DOMAINES" ? "/admin/domains" : "/admin/references";
         action.mutate({ method: "post", path: `${base}/${id}/${activer ? "reactivate" : "deactivate"}`, succes: `« ${libelle} » ${activer ? "réactivé" : "désactivé"}` });
     };
+
+    const supprimer = (id: number, libelle: string) =>
+        confirm({
+            title: "Supprimer l'option",
+            message: <>« {libelle} » sera définitivement supprimée. Si elle est déjà utilisée par des contenus, la suppression sera refusée : désactivez-la plutôt.</>,
+            danger: true,
+            confirmLabel: "Supprimer",
+            onConfirm: () => action.mutateAsync({ method: "delete", path: `${choix === "DOMAINES" ? "/admin/domains" : "/admin/references"}/${id}`, succes: `« ${libelle} » supprimée` }),
+        });
 
     return (
         <div className="grid gap-6 lg:grid-cols-[280px_1fr]">
@@ -306,6 +313,7 @@ function Referentiels({ admin }: { admin: boolean }) {
                                         ) : (
                                             <IconButton size="sm" label={`Réactiver « ${o.libelle} »`} onClick={() => etat(o.id, o.libelle, true)}><Power className="size-4" /></IconButton>
                                         )}
+                                        <IconButton size="sm" label={`Supprimer « ${o.libelle} »`} onClick={() => supprimer(o.id, o.libelle)}><Trash2 className="size-4 text-red-600" /></IconButton>
                                     </>
                                 )}
                             </li>
@@ -313,6 +321,7 @@ function Referentiels({ admin }: { admin: boolean }) {
                     </ul>
                 )}
             </section>
+            {dialog}
             {edition && <EditionOption e={edition} existants={choix === "DOMAINES" ? (domaines ?? []).map((d) => d.titre) : (liste?.options ?? []).map((o) => o.libelle)} onClose={() => setEdition(null)} />}
         </div>
     );

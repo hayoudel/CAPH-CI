@@ -6,13 +6,13 @@ import { useAction, useDonnee } from "@/hooks/useApi";
 import { useFormulaire } from "@/hooks/useFormulaire";
 import { nomOrganisation, useOrganisations, useReferentiels } from "@/hooks/useReferentiels";
 import { cn } from "@/lib/cn";
-import { formatDateLong, formatDateTime, formatTime, toInputDate } from "@/lib/format";
+import { formatDateLong, formatDateTime, formatTime, toInputDate, toInputDateTime } from "@/lib/format";
 import { fileUrl } from "@/lib/api";
 import { Button, IconButton } from "@/components/ui/Button";
 import { FileDropzone } from "@/components/ui/FileDropzone";
 import { Card, InfoRow } from "@/components/ui/Card";
 import { Alert, EmptyState, Spinner } from "@/components/ui/Feedback";
-import { Checkbox, Input, SearchInput, Select, Textarea } from "@/components/ui/Field";
+import { Input, SearchInput, Select, Textarea } from "@/components/ui/Field";
 import { Drawer, Modal, useConfirm } from "@/components/ui/Modal";
 import { Segmented } from "@/components/ui/Tabs";
 import { EffacerFiltres, Erreur, FIL_CAPH, Grille, Page, ValeurHistorique, versChaine, versId } from "@/components/shared";
@@ -169,8 +169,6 @@ export default function AgendaPage() {
     );
 }
 
-const heure = (d?: string | null) => (d ? `${String(new Date(d).getHours()).padStart(2, "0")}:${String(new Date(d).getMinutes()).padStart(2, "0")}` : "");
-
 function FormulaireEvenement({ init, onClose }: { init: Evenement | { date: string }; onClose: () => void }) {
     const e = "id" in init ? init : null;
     const refs = useReferentiels();
@@ -178,22 +176,24 @@ function FormulaireEvenement({ init, onClose }: { init: Evenement | { date: stri
     const { data: delegations } = useDonnee<{ id: number; nom: string }[]>("/admin/delegations/options");
     const action = useAction(["/admin/events"]);
     const f = useFormulaire({
-        titre: e?.titre ?? "", typeId: versChaine(e?.typeId), date: e ? toInputDate(e.dateDebut) : (init as { date: string }).date,
-        heure: e ? heure(e.dateDebut) : "09:00", dateFin: toInputDate(e?.dateFin), heureFin: heure(e?.dateFin), journeeEntiere: e?.journeeEntiere ?? false,
+        titre: e?.titre ?? "", typeId: versChaine(e?.typeId),
+        // Date et heure dans un seul champ : choisir la date propose directement l'heure
+        debut: e ? toInputDateTime(e.dateDebut) : `${(init as { date: string }).date}T09:00`, fin: toInputDateTime(e?.dateFin),
         lieu: e?.lieu ?? "", contact: e?.contact ?? "", description: e?.description ?? "", imageUrl: e?.imageUrl ?? "", adherentId: versChaine(e?.adherentId), delegationId: versChaine(e?.delegationId),
         inscriptionOuverte: e?.inscriptionOuverte ?? false, placesMax: e?.placesMax ? String(e.placesMax) : "",
     });
     const v = f.valeurs;
-    const debut = () => new Date(`${v.date}T${v.journeeEntiere ? "00:00" : v.heure || "00:00"}`);
-    const fin = () => (v.dateFin ? new Date(`${v.dateFin}T${v.journeeEntiere ? "23:59" : v.heureFin || "23:59"}`) : null);
+    const debut = () => new Date(v.debut);
+    const fin = () => (v.fin ? new Date(v.fin) : null);
 
     const enregistrer = async () => {
         const ok = await f.soumettre(
             () => {
                 const corps = {
                     titre: v.titre.trim(), typeId: Number(v.typeId), dateDebut: debut().toISOString(), dateFin: fin()?.toISOString() ?? null,
-                    journeeEntiere: v.journeeEntiere, lieu: v.lieu, contact: v.contact.trim() || null, description: v.description, imageUrl: v.imageUrl || null, adherentId: versId(v.adherentId), delegationId: versId(v.delegationId),
-                    inscriptionOuverte: v.inscriptionOuverte, placesMax: v.placesMax ? Number(v.placesMax) : null,
+                    journeeEntiere: false, lieu: v.lieu, contact: v.contact.trim() || null, description: v.description, imageUrl: v.imageUrl || null, adherentId: versId(v.adherentId), delegationId: versId(v.delegationId),
+                    // Plus de case dédiée : les inscriptions en ligne sont ouvertes dès qu'un nombre de places est indiqué (un événement déjà ouvert le reste)
+                    inscriptionOuverte: !!v.placesMax || (e?.inscriptionOuverte ?? false), placesMax: v.placesMax ? Number(v.placesMax) : null,
                 };
                 return e
                     ? action.mutateAsync({ method: "patch", path: `/admin/events/${e.id}`, data: corps, succes: "Événement enregistré", silencieux: true })
@@ -202,8 +202,8 @@ function FormulaireEvenement({ init, onClose }: { init: Evenement | { date: stri
             () => ({
                 titre: v.titre.trim().length < 3 ? "Le titre doit contenir au moins 3 caractères." : "",
                 typeId: !v.typeId ? "Choisissez un type." : "",
-                date: !v.date ? "La date est obligatoire." : "",
-                dateFin: fin() && fin()! < debut() ? "La fin ne peut pas précéder le début." : "",
+                debut: !v.debut ? "La date est obligatoire." : "",
+                fin: fin() && fin()! < debut() ? "La fin ne peut pas précéder le début." : "",
                 description: !v.description.trim() ? "La description est obligatoire." : "",
                 // Image obligatoire à la création ; en modification, l'image enregistrée est conservée (on ne peut que la remplacer)
                 imageUrl: !v.imageUrl && (!e || !!e.imageUrl) ? (e ? "Ajoutez une nouvelle image pour remplacer celle que vous avez retirée." : "Ajoutez une image : elle est obligatoire pour créer un événement.") : "",
@@ -217,22 +217,20 @@ function FormulaireEvenement({ init, onClose }: { init: Evenement | { date: stri
             <div className="space-y-4">
                 {f.erreurGlobale && <Alert kind="error">{f.erreurGlobale}</Alert>}
                 <Input label="Titre" required value={v.titre} onChange={(x) => f.set("titre", x.target.value)} error={f.erreurs.titre} data-autofocus />
-                <div className="space-y-1.5">
-                    <Select label="Type" required options={refs.pourSaisie("TYPE_EVENEMENT", e?.typeId)} placeholder="Choisir…" value={v.typeId} onChange={(x) => f.set("typeId", x.target.value)} error={f.erreurs.typeId} />
-                    <ValeurHistorique visible={!!e && String(e.typeId) === v.typeId && refs.estInactif("TYPE_EVENEMENT", e.typeId)} libelle={e?.type.libelle ?? ""} />
-                </div>
-                <Checkbox label="Journée entière" checked={v.journeeEntiere} onChange={(c) => f.set("journeeEntiere", c)} />
-                <Grille>
-                    <Input type="date" label="Date" required value={v.date} onChange={(x) => f.set("date", x.target.value)} error={f.erreurs.date} />
-                    {!v.journeeEntiere && <Input type="time" label="Heure" value={v.heure} onChange={(x) => f.set("heure", x.target.value)} />}
-                    <Input type="date" label="Date de fin (facultatif)" value={v.dateFin} min={v.date} onChange={(x) => f.set("dateFin", x.target.value)} error={f.erreurs.dateFin} />
-                    {!v.journeeEntiere && v.dateFin && <Input type="time" label="Heure de fin" value={v.heureFin} onChange={(x) => f.set("heureFin", x.target.value)} />}
+                <Grille cols={3}>
+                    <div className="space-y-1.5">
+                        <Select label="Type" required options={refs.pourSaisie("TYPE_EVENEMENT", e?.typeId)} placeholder="Choisir…" value={v.typeId} onChange={(x) => f.set("typeId", x.target.value)} error={f.erreurs.typeId} />
+                        <ValeurHistorique visible={!!e && String(e.typeId) === v.typeId && refs.estInactif("TYPE_EVENEMENT", e.typeId)} libelle={e?.type.libelle ?? ""} />
+                    </div>
+                    <Input type="datetime-local" label="Date et heure de début" required value={v.debut} onChange={(x) => f.set("debut", x.target.value)} error={f.erreurs.debut} />
+                    <Input type="datetime-local" label="Date et heure de fin (facultatif)" value={v.fin} min={v.debut} onChange={(x) => f.set("fin", x.target.value)} error={f.erreurs.fin} />
                 </Grille>
-                <Grille>
+                <Grille cols={3}>
                     <Input label="Lieu" value={v.lieu} onChange={(x) => f.set("lieu", x.target.value)} />
                     <Input label="Contact (facultatif)" value={v.contact} onChange={(x) => f.set("contact", x.target.value)} placeholder="Nom, téléphone ou e-mail" maxLength={200} error={f.erreurs.contact} />
+                    <Input label="Nombre de places (facultatif)" inputMode="numeric" value={v.placesMax} onChange={(x) => f.set("placesMax", x.target.value.replace(/\D/g, ""))} help="Indiqué = inscriptions en ligne ouvertes" />
                 </Grille>
-                <Textarea label="Description" required rows={4} value={v.description} onChange={(x) => f.set("description", x.target.value)} error={f.erreurs.description} />
+                <Textarea label="Description" required rows={3} value={v.description} onChange={(x) => f.set("description", x.target.value)} error={f.erreurs.description} />
                 <div className="space-y-2">
                     <p className="text-[13px] font-semibold text-ink">
                         Image{(!e || e.imageUrl) && <span className="ml-0.5 text-red-600" aria-hidden>*</span>}
@@ -252,8 +250,6 @@ function FormulaireEvenement({ init, onClose }: { init: Evenement | { date: stri
                     <Select label="Organisation" options={orgs.options} value={v.adherentId} onChange={(x) => f.set("adherentId", x.target.value)} />
                     <Select label="Délégation" options={(delegations ?? []).map((d) => ({ value: String(d.id), label: d.nom }))} placeholder="Aucune" value={v.delegationId} onChange={(x) => f.set("delegationId", x.target.value)} />
                 </Grille>
-                <Checkbox label="Ouvrir les inscriptions en ligne" checked={v.inscriptionOuverte} onChange={(c) => f.set("inscriptionOuverte", c)} />
-                {v.inscriptionOuverte && <Input label="Nombre de places (facultatif)" inputMode="numeric" value={v.placesMax} onChange={(x) => f.set("placesMax", x.target.value.replace(/\D/g, ""))} className="sm:w-60" />}
             </div>
         </Modal>
     );

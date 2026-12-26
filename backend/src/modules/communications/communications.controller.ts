@@ -18,6 +18,15 @@ export class CommunicationsController {
         return this.service.liste(q);
     }
 
+    @ApiOperation({
+        summary: "Nouveaux membres (destinataires possibles)",
+        description: "Derniers adhérents actifs, du plus récent au plus ancien (30 par défaut, 100 maximum), pour cibler une communication. `q` recherche par dénomination, sigle ou numéro d'adhérent.",
+    })
+    @Get("nouveaux-membres")
+    nouveauxMembres(@Query("q") q?: string, @Query("limite") limite?: string) {
+        return this.service.nouveauxMembres(q, Number(limite) || 30);
+    }
+
     @ApiOperation({ summary: "Détail et suivi de lecture", description: "Comptes destinataires, lus et non lus." })
     @Get(":id")
     detail(@Param("id", ParseIntPipe) id: number) {

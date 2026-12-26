@@ -18,7 +18,7 @@ export class DocumentDto {
     @IsString() mimeType: string;
     @Type(() => Number) @IsInt() @Min(0) taille: number;
 
-    @IsOptional() @Transform(vide) @Type(() => Number) @IsInt() @Min(1990) @Max(2100) annee?: number | null;
+    @IsOptional() @Transform(vide) @Type(() => Number) @IsInt() @Min(1960, { message: "L'année doit être comprise entre 1960 et 2100." }) @Max(2100) annee?: number | null;
     @IsOptional() @Transform(vide) @Type(() => Number) @IsInt() projetId?: number | null;
     @IsOptional() @Transform(vide) @Type(() => Number) @IsInt() delegationId?: number | null;
 }

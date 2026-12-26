@@ -13,6 +13,7 @@ import { CommunicationDto, CommunicationMajDto, CommunicationQueryDto } from "./
 const INCLUDE = {
     delegation: SEL.delegation,
     adherent: SEL.adherent,
+    adherents: { select: { adherent: SEL.adherent } },
     auteur: SEL.personne,
     _count: { select: { lectures: true } },
 } satisfies Prisma.CommunicationInterneInclude;
@@ -39,6 +40,17 @@ export class CommunicationsService {
             this.prisma.communicationInterne.count({ where }),
         ]);
         return resultat(items, total, page, limit);
+    }
+
+    /** Derniers adhérents actifs (les plus récents d'abord) pour choisir les destinataires. */
+    nouveauxMembres(q: string | undefined, limite: number) {
+        const terme = q?.trim();
+        return this.prisma.adherent.findMany({
+            where: { statut: "ACTIF", ...(terme ? { OR: recherche(terme, ["denomination", "sigle", "nom", "prenoms", "numeroAdherent"]) } : {}) },
+            select: { id: true, denomination: true, sigle: true, nom: true, prenoms: true, numeroAdherent: true, dateAdhesion: true, ville: true },
+            orderBy: [{ dateAdhesion: "desc" }, { id: "desc" }],
+            take: Math.min(Math.max(limite, 1), 100),
+        });
     }
 
     /** Détail avec suivi de lecture : destinataires, lus, non lus. */
@@ -71,7 +83,7 @@ export class CommunicationsService {
     async creer(dto: CommunicationDto, user: UtilisateurConnecte) {
         const donnees = await this.verifier(dto);
         const c = await this.prisma.communicationInterne.create({
-            data: { ...donnees, publieeLe: dto.publieeLe ?? new Date(), auteurId: user.id },
+            data: { ...donnees.base, adherents: { create: donnees.adherentIds.map((adherentId) => ({ adherentId })) }, publieeLe: dto.publieeLe ?? new Date(), auteurId: user.id },
             include: INCLUDE,
         });
         await this.tracer(user, `Envoi de la communication « ${c.titre} »`, c.id);
@@ -80,11 +92,12 @@ export class CommunicationsService {
     }
 
     async modifier(id: number, dto: CommunicationMajDto, user: UtilisateurConnecte) {
-        const actuel = await this.prisma.communicationInterne.findUniqueOrThrow({ where: { id } });
-        const donnees = await this.verifier({ ...actuel, ...dto } as CommunicationDto);
+        const actuel = await this.prisma.communicationInterne.findUniqueOrThrow({ where: { id }, include: { adherents: true } });
+        const actuels = actuel.adherents.map((x) => x.adherentId);
+        const donnees = await this.verifier({ ...actuel, adherentIds: actuels, ...dto } as CommunicationDto);
         const c = await this.prisma.communicationInterne.update({
             where: { id },
-            data: { ...donnees, publieeLe: dto.publieeLe ?? actuel.publieeLe },
+            data: { ...donnees.base, adherents: { deleteMany: {}, create: donnees.adherentIds.map((adherentId) => ({ adherentId })) }, publieeLe: dto.publieeLe ?? actuel.publieeLe },
             include: INCLUDE,
         });
         if (dto.pieceJointeUrl !== undefined && actuel.pieceJointeUrl && dto.pieceJointeUrl !== actuel.pieceJointeUrl) {
@@ -108,7 +121,8 @@ export class CommunicationsService {
 
     /** Cohérence des destinataires ; seuls les champs utiles à la cible sont conservés. */
     private async verifier(dto: CommunicationDto) {
-        const { cible, delegationId, adherentId, titre, contenu, pieceJointeUrl } = dto;
+        const { cible, delegationId, titre, contenu, pieceJointeUrl } = dto;
+        const adherentIds = cible === "ADHERENT" ? [...new Set([...(dto.adherentIds ?? []), ...(dto.adherentIds?.length || !dto.adherentId ? [] : [dto.adherentId])])] : [];
         if (pieceJointeUrl) this.uploads.chemin(pieceJointeUrl);
         if (cible === "DELEGATION") {
             if (!delegationId || !(await this.prisma.delegation.findUnique({ where: { id: delegationId } }))) {
@@ -116,17 +130,20 @@ export class CommunicationsService {
             }
         }
         if (cible === "ADHERENT") {
-            if (!adherentId || !(await this.prisma.adherent.findUnique({ where: { id: adherentId } }))) {
-                throw new BadRequestException("Choisissez l'adhérent destinataire.");
-            }
+            if (!adherentIds.length) throw new BadRequestException("Sélectionnez au moins un membre destinataire.");
+            const trouves = await this.prisma.adherent.count({ where: { id: { in: adherentIds } } });
+            if (trouves !== adherentIds.length) throw new BadRequestException("Un des membres sélectionnés n'existe pas.");
         }
         return {
-            titre,
-            contenu,
-            cible,
-            pieceJointeUrl: pieceJointeUrl ?? null,
-            delegationId: cible === "DELEGATION" ? delegationId : null,
-            adherentId: cible === "ADHERENT" ? adherentId : null,
+            adherentIds,
+            base: {
+                titre,
+                contenu,
+                cible,
+                pieceJointeUrl: pieceJointeUrl ?? null,
+                delegationId: cible === "DELEGATION" ? delegationId : null,
+                adherentId: null, // remplacé par la liste adherentIds (table communication_adherent)
+            },
         };
     }
 
@@ -149,10 +166,13 @@ export class CommunicationsService {
     }
 
     /** Comptes membres concernés par une communication. */
-    private filtreDestinataires(c: Pick<CommunicationInterne, "cible" | "delegationId" | "adherentId">): Prisma.UserWhereInput {
+    private filtreDestinataires(c: Pick<CommunicationInterne, "cible" | "delegationId" | "adherentId"> & { adherents?: { adherentId?: number; adherent?: { id: number } }[] }): Prisma.UserWhereInput {
         const base = { role: { in: ROLES_MEMBRES }, adherentId: { not: null } };
         if (c.cible === "DELEGATION") return { ...base, adherent: { delegationsOph: { some: { id: c.delegationId ?? -1 } } } };
-        if (c.cible === "ADHERENT") return { ...base, adherentId: c.adherentId ?? -1 };
+        if (c.cible === "ADHERENT") {
+            const ids = [...(c.adherents ?? []).map((x) => x.adherentId ?? x.adherent?.id ?? -1), ...(c.adherentId ? [c.adherentId] : [])];
+            return { ...base, adherentId: { in: ids.length ? ids : [-1] } };
+        }
         return base;
     }
 

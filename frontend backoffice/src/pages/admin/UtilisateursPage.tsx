@@ -39,7 +39,7 @@ export default function UtilisateursPage() {
     return (
         <Page
             titre="Utilisateurs & Rôles"
-            description="Comptes du back-office et de l'espace membres. Les droits sont vérifiés par le serveur à chaque requête : ce que l'écran masque, l'API le refuse aussi."
+            description="Comptes du back-office et de l'espace membres. Chaque utilisateur n'a accès qu'aux fonctionnalités prévues pour son rôle."
             actions={espace === "personnel" && <Button icon={<Plus className="size-4" />} onClick={() => setEdition("nouveau")}>Nouveau compte</Button>}
         >
             <Card padded={false}>
@@ -149,8 +149,8 @@ function FormulaireUtilisateur({ u, roles, moiId, onClose }: { u: Utilisateur | 
                     <Input label="Prénoms" required value={v.prenoms} onChange={(e) => f.set("prenoms", e.target.value)} error={f.erreurs.prenoms} data-autofocus />
                     <Input label="Nom" required value={v.nom} onChange={(e) => f.set("nom", e.target.value)} error={f.erreurs.nom} />
                 </Grille>
-                {!u && <Input label="Adresse e-mail" type="email" required value={v.email} onChange={(e) => f.set("email", e.target.value)} error={f.erreurs.email} />}
-                <Grille>
+                <Grille cols={u ? 2 : 3}>
+                    {!u && <Input label="Adresse e-mail" type="email" required value={v.email} onChange={(e) => f.set("email", e.target.value)} error={f.erreurs.email} />}
                     <Input label="Téléphone" type="tel" value={v.telephone} onChange={(e) => f.set("telephone", e.target.value)} />
                     <Input label="Fonction" value={v.fonction} onChange={(e) => f.set("fonction", e.target.value)} />
                 </Grille>

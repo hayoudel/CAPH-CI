@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseIntPipe, Patch, Post } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Patch, Post } from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { Role } from "@prisma/client";
 import { ROLES_PERSONNEL } from "../../common/constants/roles";
@@ -44,6 +44,17 @@ export class ReferencesController {
     @Roles(Role.ADMINISTRATEUR_GENERAL)
     desactiver(@Param("id", ParseIntPipe) id: number, @UtilisateurCourant() user: UtilisateurConnecte) {
         return this.service.changerEtat(id, false, user);
+    }
+
+    @ApiOperation({
+        summary: "Supprimer une option",
+        description: "Suppression définitive, réservée à l'Administrateur général. Refusée (400) si l'option est utilisée par un contenu (région, catégorie, type…) ou si c'est la dernière option active de la liste : il faut alors la désactiver.",
+    })
+    @Delete(":id")
+    @HttpCode(HttpStatus.NO_CONTENT)
+    @Roles(Role.ADMINISTRATEUR_GENERAL)
+    supprimer(@Param("id", ParseIntPipe) id: number, @UtilisateurCourant() user: UtilisateurConnecte) {
+        return this.service.supprimer(id, user);
     }
 
     @ApiOperation({ summary: "Réactiver une option" })

@@ -30,7 +30,7 @@ export const TYPES = {
     categoriePersonne: opts({ PERSONNE_HANDICAPEE: ["Personne handicapée"], PARENT_TUTEUR_REPRESENTANT: ["Parent / tuteur / représentant"], ENGAGEMENT_RECONNU: ["Engagement reconnu"] }),
     media: opts({ PHOTO: ["Photo"], VIDEO: ["Vidéo"] }),
     rapport: opts({ ACTIVITE: ["Rapport d'activité"], FINANCIER: ["Rapport financier"] }),
-    cible: opts({ TOUS: ["Tous les membres"], DELEGATION: ["Une délégation"], ADHERENT: ["Un adhérent"] }),
+    cible: opts({ TOUS: ["Tous les membres"], DELEGATION: ["Une délégation"], ADHERENT: ["Nouveaux membres"] }),
 };
 
 export const labelOf = (list: Option[], value?: string | null) => list.find((o) => o.value === value)?.label ?? value ?? "";

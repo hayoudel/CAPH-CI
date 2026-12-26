@@ -41,6 +41,13 @@ export type Actualite = Validation & {
     valideePar: Personne | null; valideeLe: string | null; createdAt: string; updatedAt: string;
 };
 
+export type TypePublicite = "IMAGE_TEXTE" | "IMAGE_SEULE";
+export type Publicite = {
+    id: number; titre: string; type: TypePublicite; imageUrl: string; texteAlternatif: string; texte: string | null;
+    lienUrl: string | null; libelleLien: string | null; statut: StatutPublication; dateDebut: string | null; dateFin: string | null;
+    ordre: number; createdAt: string; updatedAt: string;
+};
+
 export type StatutProjet = "EN_PREPARATION" | "EN_COURS" | "TERMINE" | "SUSPENDU";
 export type Projet = Validation & {
     id: number; titre: string; slug: string; resume: string | null; presentation: string | null; objectifs: string | null; activites: string | null;
@@ -91,7 +98,7 @@ export type Rapport = {
 export type CibleCommunication = "TOUS" | "DELEGATION" | "ADHERENT";
 export type Communication = {
     id: number; titre: string; contenu: string; cible: CibleCommunication; delegationId: number | null; adherentId: number | null;
-    delegation: { id: number; nom: string } | null; adherent: AdherentRef | null; pieceJointeUrl: string | null; publieeLe: string;
+    delegation: { id: number; nom: string } | null; adherent: AdherentRef | null; adherents?: { adherent: AdherentRef }[]; pieceJointeUrl: string | null; publieeLe: string;
     archiveeLe: string | null; auteur: Personne | null; createdAt: string; updatedAt: string; _count: { lectures: number };
 };
 export type CommunicationDetail = Communication & {

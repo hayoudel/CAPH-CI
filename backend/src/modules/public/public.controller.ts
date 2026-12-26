@@ -11,12 +11,16 @@ import {
     PublicOpportunitiesQueryDto,
     PublicProjectsQueryDto,
 } from "./dto/public.dto";
+import { PublicitesService } from "../publicites/publicites.service";
 import { PublicService } from "./public.service";
 
 @Public()
 @Controller("public")
 export class PublicController {
-    constructor(private readonly service: PublicService) {}
+    constructor(
+        private readonly service: PublicService,
+        private readonly publicites: PublicitesService,
+    ) {}
 
     // ─── Site ───
 
@@ -127,6 +131,22 @@ export class PublicController {
     @Get("delegations/:id")
     delegation(@Param("id", ParseIntPipe) id: number) {
         return this.service.delegation(id);
+    }
+
+    // ─── Publicités (popup d'accueil) ───
+
+    @ApiTags("Public · Publicités")
+    @ApiOperation({
+        summary: "Publicités à afficher en popup",
+        description:
+            "À appeler à l'arrivée du visiteur. Renvoie un tableau (éventuellement vide) des publicités publiées dont la période d'affichage est en cours, triées par `ordre` : afficher la première, ou les enchaîner. " +
+            "`type` = IMAGE_TEXTE : image + bandeau `texte` en dessous ; IMAGE_SEULE : image uniquement (`texte` = null). " +
+            "Si `lienUrl` est renseigné, l'annonce est cliquable (`libelleLien` = libellé accessible). Le popup se ferme par une croix. " +
+            "`updatedAt` change quand l'annonce est modifiée : pratique pour mémoriser côté navigateur qu'un visiteur l'a déjà fermée. `imageUrl` est relatif à l'hôte de l'API.",
+    })
+    @Get("popups")
+    popups() {
+        return this.publicites.popupsActifs();
     }
 
     // ─── Actualités ───

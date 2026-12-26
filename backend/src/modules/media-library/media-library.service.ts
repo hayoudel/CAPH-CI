@@ -35,7 +35,7 @@ export class MediaLibraryService {
 
     async creerMedia(dto: MediaDto, user: UtilisateurConnecte) {
         this.verifierUrl(dto.url);
-        const m = await this.prisma.media.create({ data: { ...dto, auteurId: user.id } });
+        const m = await this.prisma.media.create({ data: { ...dto, texteAlternatif: dto.texteAlternatif ?? "", auteurId: user.id } });
         await this.tracer(user, `Ajout ${dto.type === "PHOTO" ? "de la photo" : "de la vidéo"} « ${m.titre} »`, m.id);
         return m;
     }

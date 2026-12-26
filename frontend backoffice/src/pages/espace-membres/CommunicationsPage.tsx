@@ -4,8 +4,7 @@ import { peutModifier, STATUTS, TYPES } from "@/constants";
 import { useAuth } from "@/context/AuthContext";
 import { useAction, useDonnee, useListe } from "@/hooks/useApi";
 import { useFormulaire } from "@/hooks/useFormulaire";
-import { useOrganisations } from "@/hooks/useReferentiels";
-import { formatDateTime, formatSize } from "@/lib/format";
+import { formatDate, formatDateTime, formatSize } from "@/lib/format";
 import { Badge, StatusBadge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, InfoRow } from "@/components/ui/Card";
@@ -20,8 +19,14 @@ import { Segmented } from "@/components/ui/Tabs";
 import { Barre, EffacerFiltres, Erreur, Page, versChaine } from "@/components/shared";
 import type { CibleCommunication, Communication, CommunicationDetail, FichierEnvoye } from "@/types";
 
-const destinataires = (c: Communication) =>
-    c.cible === "DELEGATION" ? `Délégation ${c.delegation?.nom ?? ""}`.trim() : c.cible === "ADHERENT" ? (c.adherent?.sigle ?? c.adherent?.denomination ?? "Un adhérent") : "Tous les membres";
+const nomMembre = (a?: { sigle: string | null; denomination: string | null } | null) => a?.sigle ?? a?.denomination ?? "Membre";
+
+const destinataires = (c: Communication) => {
+    if (c.cible === "DELEGATION") return `Délégation ${c.delegation?.nom ?? ""}`.trim();
+    if (c.cible !== "ADHERENT") return "Tous les membres";
+    const membres = c.adherents?.length ? c.adherents.map((x) => x.adherent) : c.adherent ? [c.adherent] : [];
+    return membres.length === 1 ? nomMembre(membres[0]) : `${membres.length} membres`;
+};
 
 /** Communications internes envoyées aux comptes de l'espace membres, avec suivi de lecture. */
 export default function CommunicationsPage() {
@@ -97,14 +102,15 @@ export default function CommunicationsPage() {
 
 function FormulaireCommunication({ c, onClose }: { c: Communication | null; onClose: () => void }) {
     const action = useAction(["/admin/communications"]);
-    const organisations = useOrganisations();
     const { data: delegations } = useDonnee<{ id: number; nom: string }[]>("/admin/delegations/options");
     const [fichier, setFichier] = useState<FichierEnvoye | null>(null);
     const [retirerFichier, setRetirerFichier] = useState(false);
     const f = useFormulaire({
         titre: c?.titre ?? "", contenu: c?.contenu ?? "", cible: (c?.cible ?? "TOUS") as CibleCommunication,
-        delegationId: versChaine(c?.delegationId), adherentId: versChaine(c?.adherentId),
+        delegationId: versChaine(c?.delegationId),
     });
+    // Membres ciblés (cible « Nouveaux membres ») : sélection multiple
+    const [membres, setMembres] = useState<Record<number, string>>(() => Object.fromEntries((c?.adherents?.length ? c.adherents.map((x) => x.adherent) : c?.adherent ? [c.adherent] : []).map((a) => [a.id, nomMembre(a)])));
     const v = f.valeurs;
     const enregistrer = async () => {
         const ok = await f.soumettre(
@@ -112,7 +118,7 @@ function FormulaireCommunication({ c, onClose }: { c: Communication | null; onCl
                 const corps = {
                     titre: v.titre.trim(), contenu: v.contenu.trim(), cible: v.cible,
                     delegationId: v.cible === "DELEGATION" ? Number(v.delegationId) : null,
-                    adherentId: v.cible === "ADHERENT" ? Number(v.adherentId) : null,
+                    adherentIds: v.cible === "ADHERENT" ? Object.keys(membres).map(Number) : [],
                     ...(fichier ? { pieceJointeUrl: fichier.url } : retirerFichier ? { pieceJointeUrl: null } : {}),
                 };
                 return c
@@ -123,7 +129,7 @@ function FormulaireCommunication({ c, onClose }: { c: Communication | null; onCl
                 titre: v.titre.trim().length < 3 ? "Le titre doit contenir au moins 3 caractères." : "",
                 contenu: !v.contenu.trim() ? "Le message est obligatoire." : "",
                 delegationId: v.cible === "DELEGATION" && !v.delegationId ? "Choisissez la délégation." : "",
-                adherentId: v.cible === "ADHERENT" && !v.adherentId ? "Choisissez l'adhérent." : "",
+                adherentIds: v.cible === "ADHERENT" && !Object.keys(membres).length ? "Sélectionnez au moins un membre." : "",
             }),
         );
         if (ok) onClose();
@@ -141,13 +147,11 @@ function FormulaireCommunication({ c, onClose }: { c: Communication | null; onCl
                 {!c && <Alert kind="info">Les comptes membres destinataires la verront dans leur espace et recevront un e-mail.</Alert>}
                 <Input label="Titre" required value={v.titre} onChange={(e) => f.set("titre", e.target.value)} error={f.erreurs.titre} />
                 <Textarea label="Message" required rows={8} value={v.contenu} onChange={(e) => f.set("contenu", e.target.value)} error={f.erreurs.contenu} />
-                <RadioGroup label="Destinataires" name="cible" inline options={TYPES.cible} value={v.cible} onChange={(x) => f.set("cible", x as CibleCommunication)} />
+                <RadioGroup label="Destinataires" name="cible" inline options={TYPES.cible.filter((o) => o.value !== "DELEGATION" || c?.cible === "DELEGATION")} value={v.cible} onChange={(x) => f.set("cible", x as CibleCommunication)} />
                 {v.cible === "DELEGATION" && (
-                    <Select label="Délégation" required options={(delegations ?? []).map((d) => ({ value: String(d.id), label: d.nom }))} placeholder="Choisir…" value={v.delegationId} onChange={(e) => f.set("delegationId", e.target.value)} error={f.erreurs.delegationId} help="Toutes les OPH rattachées à cette délégation." />
+                        <Select label="Délégation" required options={(delegations ?? []).map((d) => ({ value: String(d.id), label: d.nom }))} placeholder="Choisir…" value={v.delegationId} onChange={(e) => f.set("delegationId", e.target.value)} error={f.erreurs.delegationId} help="Toutes les OPH rattachées à cette délégation." />
                 )}
-                {v.cible === "ADHERENT" && (
-                    <Select label="Adhérent" required options={organisations.options.filter((o) => o.value)} placeholder="Choisir…" value={v.adherentId} onChange={(e) => f.set("adherentId", e.target.value)} error={f.erreurs.adherentId} />
-                )}
+                {v.cible === "ADHERENT" && <SelecteurMembres selection={membres} onChange={setMembres} error={f.erreurs.adherentIds} />}
                 <div className="space-y-1.5">
                     <p className="text-[13px] font-semibold">Pièce jointe (facultatif)</p>
                     {fichier ? (
@@ -160,6 +164,50 @@ function FormulaireCommunication({ c, onClose }: { c: Communication | null; onCl
                 </div>
             </div>
         </Modal>
+    );
+}
+
+/** Derniers adhérents (les plus récents d'abord) à cocher pour cibler la communication ; la recherche retrouve aussi les plus anciens. */
+function SelecteurMembres({ selection, onChange, error }: { selection: Record<number, string>; onChange: (s: Record<number, string>) => void; error?: string }) {
+    const [q, setQ] = useState("");
+    const { data, isLoading } = useDonnee<{ id: number; denomination: string | null; sigle: string | null; nom: string | null; prenoms: string | null; numeroAdherent: string; dateAdhesion: string; ville: string | null }[]>(`/admin/communications/nouveaux-membres?limite=30${q.trim() ? `&q=${encodeURIComponent(q.trim())}` : ""}`);
+    const ids = Object.keys(selection).map(Number);
+    const bascule = (id: number, nom: string) => {
+        const suite = { ...selection };
+        if (id in suite) delete suite[id]; else suite[id] = nom;
+        onChange(suite);
+    };
+    const visibles = data ?? [];
+    const tousCoches = visibles.length > 0 && visibles.every((m) => m.id in selection);
+    const toutBasculer = () => {
+        const suite = { ...selection };
+        visibles.forEach((m) => (tousCoches ? delete suite[m.id] : (suite[m.id] = m.sigle ?? m.denomination ?? (`${m.prenoms ?? ""} ${m.nom ?? ""}`.trim() || "Membre"))));
+        onChange(suite);
+    };
+    return (
+        <fieldset className="space-y-2">
+            <legend className="text-[13px] font-semibold">Membres destinataires <span className="text-danger">*</span> <span className="font-normal text-muted">· {ids.length} sélectionné{ids.length > 1 ? "s" : ""}</span></legend>
+            <div className="flex flex-wrap items-center gap-3">
+                <SearchInput value={q} onChange={setQ} className="sm:w-64" label="Rechercher un membre" />
+                {visibles.length > 0 && <Button variant="link" onClick={toutBasculer}>{tousCoches ? "Tout décocher" : "Tout cocher"}</Button>}
+            </div>
+            <ul className="max-h-56 divide-y divide-line overflow-y-auto rounded-lg border border-line" aria-busy={isLoading}>
+                {visibles.map((m) => {
+                    const nom = m.sigle ?? m.denomination ?? (`${m.prenoms ?? ""} ${m.nom ?? ""}`.trim() || "Membre");
+                    return (
+                        <li key={m.id}>
+                            <label className="flex cursor-pointer items-center gap-3 px-3 py-2 hover:bg-slate-50">
+                                <input type="checkbox" className="size-4 accent-brand-700" checked={m.id in selection} onChange={() => bascule(m.id, nom)} />
+                                <span className="min-w-0 flex-1 text-sm"><span className="font-medium">{m.denomination ?? (nom || "Membre")}</span>{m.sigle && m.denomination && <span className="text-muted"> ({m.sigle})</span>}</span>
+                                <span className="shrink-0 text-xs text-muted">{m.ville ? `${m.ville} · ` : ""}adhésion {formatDate(m.dateAdhesion)}</span>
+                            </label>
+                        </li>
+                    );
+                })}
+                {!isLoading && !visibles.length && <li className="px-3 py-4 text-center text-sm text-muted">Aucun membre trouvé.</li>}
+            </ul>
+            {error && <p className="text-[13px] font-medium text-red-600" role="alert">{error}</p>}
+        </fieldset>
     );
 }
 

@@ -30,12 +30,12 @@ function VignetteImage({ m, className }: { m: Media; className?: string }) {
     const src = m.type === "PHOTO" ? fileUrl(m.url) : m.miniatureUrl ? fileUrl(m.miniatureUrl) : null;
     if (ko || !src)
         return (
-            <div className={`flex flex-col items-center justify-center gap-1 bg-slate-100 text-muted ${className}`} role="img" aria-label={ko ? `Média indisponible : ${m.texteAlternatif}` : m.texteAlternatif}>
+            <div className={`flex flex-col items-center justify-center gap-1 bg-slate-100 text-muted ${className}`} role="img" aria-label={ko ? `Média indisponible : ${m.texteAlternatif || m.titre}` : m.texteAlternatif || m.titre}>
                 {ko ? <ImageOff className="size-7" aria-hidden /> : <Play className="size-7" aria-hidden />}
                 <span className="text-xs">{ko ? "Média indisponible" : "Vidéo"}</span>
             </div>
         );
-    return <img src={src} alt={m.texteAlternatif} onError={() => setKo(true)} loading="lazy" className={`object-cover ${className}`} />;
+    return <img src={src} alt={m.texteAlternatif || m.titre} onError={() => setKo(true)} loading="lazy" className={`object-cover ${className}`} />;
 }
 
 export default function MediathequePage() {
@@ -134,7 +134,7 @@ export default function MediathequePage() {
                         <Vignette m={apercu} className="max-h-[60vh] w-full rounded-lg object-contain" />
                     )}
                     <dl className="mt-4 divide-y divide-line">
-                        <InfoRow label="Texte alternatif">{apercu.texteAlternatif}</InfoRow>
+                        <InfoRow label="Texte alternatif">{apercu.texteAlternatif || "—"}</InfoRow>
                         <InfoRow label="Légende">{apercu.legende}</InfoRow>
                         <InfoRow label="Galerie">{apercu.album?.titre}</InfoRow>
                         {apercu.type === "VIDEO" && <InfoRow label="Sous-titres">{apercu.sousTitresUrl ? <Badge tone="green">Disponibles</Badge> : <Badge tone="amber">À ajouter</Badge>}</InfoRow>}
@@ -170,7 +170,6 @@ function FormulaireMedia({ m, typeDefaut, albums, onClose }: { m: Media | null; 
             () => ({
                 titre: v.titre.trim().length < 2 ? "Le titre est obligatoire." : "",
                 url: !v.url ? (source === "lien" ? "Indiquez le lien de la vidéo." : "Déposez le fichier.") : source === "lien" && !/^https:\/\//.test(v.url) ? "Le lien doit commencer par https://" : "",
-                texteAlternatif: v.texteAlternatif.trim().length < 3 ? "Le texte alternatif est obligatoire (accessibilité)." : "",
                 legende: v.legende.trim().length < 2 ? "La légende est obligatoire." : "",
             }),
         );
@@ -181,8 +180,10 @@ function FormulaireMedia({ m, typeDefaut, albums, onClose }: { m: Media | null; 
         <Modal open onClose={onClose} size="lg" title={m ? "Modifier le média" : photo ? "Ajouter une photo" : "Ajouter une vidéo"} footer={<><Button variant="secondary" onClick={onClose}>Annuler</Button><Button onClick={enregistrer} loading={action.isPending}>Enregistrer</Button></>}>
             <div className="space-y-4">
                 {f.erreurGlobale && <Alert kind="error">{f.erreurGlobale}</Alert>}
-                {!m && <RadioGroup name="type" label="Type" inline value={v.type} onChange={(t) => (f.set("type", t as "PHOTO" | "VIDEO"), f.set("url", ""))} options={[{ value: "PHOTO", label: "Photo" }, { value: "VIDEO", label: "Vidéo" }]} />}
-                {!photo && <RadioGroup name="source" label="Source" inline value={source} onChange={(s) => (setSource(s as "fichier" | "lien"), f.set("url", ""))} options={[{ value: "fichier", label: "Fichier MP4 / WebM" }, { value: "lien", label: "Lien (YouTube…)" }]} />}
+                <div className="flex flex-wrap gap-x-8 gap-y-3">
+                    {!m && <RadioGroup name="type" label="Type" inline value={v.type} onChange={(t) => (f.set("type", t as "PHOTO" | "VIDEO"), f.set("url", ""))} options={[{ value: "PHOTO", label: "Photo" }, { value: "VIDEO", label: "Vidéo" }]} />}
+                    {!photo && <RadioGroup name="source" label="Source" inline value={source} onChange={(s) => (setSource(s as "fichier" | "lien"), f.set("url", ""))} options={[{ value: "fichier", label: "Fichier MP4 / WebM" }, { value: "lien", label: "Lien (YouTube…)" }]} />}
+                </div>
                 {source === "lien" && !photo ? (
                     <Input label="Lien de la vidéo" type="url" placeholder="https://…" value={v.url} onChange={(e) => f.set("url", e.target.value)} error={f.erreurs.url} />
                 ) : v.url ? (
@@ -193,10 +194,12 @@ function FormulaireMedia({ m, typeDefaut, albums, onClose }: { m: Media | null; 
                         {f.erreurs.url && <p className="mt-1 text-[13px] font-medium text-red-600" role="alert">{f.erreurs.url}</p>}
                     </div>
                 )}
-                <Input label="Titre" required value={v.titre} onChange={(e) => f.set("titre", e.target.value)} error={f.erreurs.titre} />
-                <Input label="Texte alternatif" required value={v.texteAlternatif} onChange={(e) => f.set("texteAlternatif", e.target.value)} error={f.erreurs.texteAlternatif} help="Décrivez ce que montre le média pour les personnes qui ne le voient pas." />
+                <Grille>
+                    <Input label="Titre" required value={v.titre} onChange={(e) => f.set("titre", e.target.value)} error={f.erreurs.titre} />
+                    <Select label="Galerie" options={albums.map((a) => ({ value: String(a.id), label: a.titre }))} placeholder="Aucune" value={v.albumId} onChange={(e) => f.set("albumId", e.target.value)} />
+                </Grille>
+                <Input label="Texte alternatif (facultatif)" value={v.texteAlternatif} onChange={(e) => f.set("texteAlternatif", e.target.value)} error={f.erreurs.texteAlternatif} help="Décrivez ce que montre le média pour les personnes qui ne le voient pas." />
                 <Textarea label="Légende" required rows={2} value={v.legende} onChange={(e) => f.set("legende", e.target.value)} error={f.erreurs.legende} />
-                <Select label="Galerie" options={albums.map((a) => ({ value: String(a.id), label: a.titre }))} placeholder="Aucune" value={v.albumId} onChange={(e) => f.set("albumId", e.target.value)} />
                 {!photo && (
                     <div className="space-y-2">
                         <p className="text-[13px] font-semibold">Sous-titres (.vtt)</p>
