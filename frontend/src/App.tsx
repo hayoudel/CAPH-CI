@@ -6,7 +6,6 @@ import { PublicLayout } from './layouts/PublicLayout';
 import { DirectoryDetailPage, DirectoryPage } from './pages/DirectoryPage';
 import { EvenementsPage } from './pages/content/EvenementsPage';
 import { CommunicationDetailPage, CommunicationsPage } from './pages/content/CommunicationsPage';
-import { CotisationsPage } from './pages/content/CotisationsPage';
 import { DocumentsPage } from './pages/content/DocumentsPage';
 import { NewsDetailPage, NewsListPage } from './pages/content/NewsPage';
 import { ProjectDetailPage, ProjectsPage } from './pages/projects/ProjectsPage';
@@ -76,9 +75,6 @@ export function App() {
           <Route element={<RequireAuth droit="redaction" />}>
             <Route path="espace/actualites" element={<NewsListPage />} />
             <Route path="espace/actualites/:id" element={<NewsDetailPage />} />
-          </Route>
-          <Route element={<RequireAuth droit="cotisations" />}>
-            <Route path="espace/cotisations" element={<CotisationsPage />} />
           </Route>
         </Route>
       </Route>

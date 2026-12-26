@@ -80,7 +80,7 @@
 @media (max-width: 40rem) { .back-bar { padding: var(--space-2) var(--space-4) 0; } }
 
 /* ── Gabarit de l'espace connecté (maquette) ── */
-.shell { min-height: 100vh; display: grid; grid-template-columns: 14.5rem minmax(0, 1fr); grid-template-rows: auto 1fr; grid-template-areas: 'top top' 'side main'; }
+.shell { min-height: 100vh; display: grid; grid-template-columns: 14.5rem minmax(0, 1fr); grid-template-rows: auto 1fr; grid-template-areas: 'side top' 'side main'; }
 .shell__header { grid-area: top; position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: var(--space-4); padding: var(--space-2) var(--space-5); background: #fff; border-bottom: 1px solid var(--line); }
 .shell__marque { display: flex; align-items: baseline; gap: var(--space-3); text-decoration: none; color: var(--ink-2); font-size: var(--text-small); }
 .shell__marque strong { color: var(--brand); font-size: 1.0625rem; font-weight: 700; letter-spacing: 0.01em; }

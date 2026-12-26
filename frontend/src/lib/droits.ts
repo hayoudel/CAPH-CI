@@ -5,7 +5,7 @@ import type { SessionUser } from '../api/types';
  * Le Représentant habilité a aussi les droits du Secrétaire général et du Trésorier.
  * L'affichage s'y conforme ; la vraie vérification reste faite par l'API.
  */
-const REP = 'REPRESENTANT_HABILITE', SG = 'SECRETAIRE_GENERAL', TRES = 'TRESORIER', PP = 'ADHERENT_PERSONNE_PHYSIQUE';
+const REP = 'REPRESENTANT_HABILITE', SG = 'SECRETAIRE_GENERAL', TRES = 'TRESORIER';
 
 export const DROITS = {
   /** Fiche de l'OPH, équipe, rapports : comptes rattachés à une OPH. */
@@ -17,7 +17,6 @@ export const DROITS = {
   /** Proposer des projets, des opportunités et des documents. */
   propositions: [REP],
   rapports: [SG, TRES],
-  cotisations: [TRES, PP],
 } as const;
 export type Droit = keyof typeof DROITS;
 

@@ -106,11 +106,6 @@ export interface Communication {
   pieceJointe: { protegee: true } | { protegee: false; url: string } | null;
 }
 
-export interface Cotisation {
-  id: number; annee: number; montant: number; statut: 'EN_ATTENTE' | 'PAYEE' | 'ANNULEE';
-  moyenPaiement: string | null; referencePaiement: string | null; datePaiement: string | null;
-}
-
 // ─── Compte, OPH et équipe ───
 
 export interface MonCompte {
@@ -143,7 +138,6 @@ export interface TableauDeBord {
   communicationsNonLues: number;
   prochainsEvenements: (Omit<Evenement, 'delegation' | 'adherent'>)[];
   opportunitesOuvertes: (Omit<Opportunite, 'secteur' | 'region' | 'adherent'>)[];
-  cotisationAnneeEnCours: { annee: number; montant: number; statut: Cotisation['statut'] } | null;
 }
 
 // ─── Site public ───

@@ -3,12 +3,13 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   BookUser, Briefcase, Building2, CalendarDays, CircleUser, FileText, FolderKanban, FolderOpen,
-  LayoutDashboard, LogOut, Mail, Menu as MenuIcon, Newspaper, Users, Wallet, X, type LucideIcon,
+  LayoutDashboard, LogOut, Mail, Menu as MenuIcon, Newspaper, Users, X, type LucideIcon,
 } from 'lucide-react';
 import { api } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { useFocusOnNavigate } from '../lib/useFocusOnNavigate';
 import { Button } from '../ui/Button';
+import { Notifications } from './Notifications';
 
 import type { Droit } from '../lib/droits';
 
@@ -35,7 +36,6 @@ const NAV: NavGroup[] = [
   // Rubrique masquée du menu à la demande : les pages restent accessibles par leur adresse.
   { title: 'Ressources & services', masque: true, items: [
     { to: '/espace/documents', label: 'Documents', icon: FolderOpen },
-    { to: '/espace/cotisations', label: 'Cotisations', icon: Wallet, droit: 'cotisations' },
   ] },
   { title: 'Compte', bottom: true, items: [
     { to: '/espace/compte', label: 'Mon compte', icon: CircleUser },
@@ -86,8 +86,8 @@ export function AppShell() {
         <Button variant="ghost" className="menu-btn" aria-expanded={open} aria-controls="menu-principal" onClick={() => setOpen((o) => !o)}>
           {open ? <X aria-hidden="true" size={20} /> : <MenuIcon aria-hidden="true" size={20} />}<span>{open ? 'Fermer' : 'Menu'}</span>
         </Button>
-        <Link to="/espace" className="shell__marque"><strong>CAPH-CI</strong> <span>Espace membres</span></Link>
         <div className="shell__compte" role="region" aria-label="Mon compte">
+          <Notifications total={unreadCount} />
           <span className="avatar avatar--vert" aria-hidden="true">{initiales}</span>
           <span className="shell__qui"><strong>{who}</strong><span>{context}</span></span>
           <Button variant="secondary" className="btn--sm" onClick={signOut}>

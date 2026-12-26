@@ -16,7 +16,7 @@ import { Spinner } from '../../ui/Spinner';
 /** Rôles que le Représentant habilité attribue (le Représentant est nommé par la CAPH-CI). */
 const ROLES = [
   { value: 'SECRETAIRE_GENERAL', label: 'Secrétaire général : actualités, événements, rapports d’activité' },
-  { value: 'TRESORIER', label: 'Trésorier : cotisations et rapports financiers' },
+  { value: 'TRESORIER', label: 'Trésorier : rapports financiers' },
 ];
 const STATUS: Record<string, { label: string; cls: string }> = {
   ACTIF: { label: 'Compte actif', cls: 'badge--green' },

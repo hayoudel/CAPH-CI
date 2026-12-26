@@ -27,7 +27,6 @@ export const STATUTS_RAPPORT: Record<string, string> = { SOUMIS: 'Transmis', EN_
 export const badgeRapport = (s: string) => (s === 'VALIDE' ? 'badge badge--green' : s === 'A_COMPLETER' ? 'badge badge--danger' : s === 'EN_LECTURE' ? 'badge badge--orange' : 'badge badge--grey');
 
 export const STATUTS_PROJET: Record<string, string> = { EN_PREPARATION: 'En préparation', EN_COURS: 'En cours', TERMINE: 'Terminé', SUSPENDU: 'Suspendu' };
-export const STATUTS_COTISATION: Record<string, string> = { EN_ATTENTE: 'En attente de paiement', PAYEE: 'Payée', ANNULEE: 'Annulée' };
 export const STATUTS_ADHERENT: Record<string, string> = { ACTIF: 'Active', SUSPENDU: 'Suspendue', RADIE: 'Radiée' };
 export const VISIBILITES: Record<string, string> = { PUBLIC: 'Site public et membres', MEMBRES: 'Membres uniquement', INTERNE: 'Interne' };
 

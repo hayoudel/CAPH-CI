@@ -10,7 +10,6 @@ describe('droits de l’espace membres (même matrice que l’API)', () => {
     const rep = compte('REPRESENTANT_HABILITE');
     expect(peut(rep, 'gestion')).toBe(true);
     expect(peut(rep, 'redaction')).toBe(true);
-    expect(peut(rep, 'cotisations')).toBe(true);
     expect(typesRapport(rep)).toEqual(['ACTIVITE', 'FINANCIER']);
   });
   it('le Secrétaire général rédige mais ne gère pas l’OPH', () => {
@@ -24,7 +23,6 @@ describe('droits de l’espace membres (même matrice que l’API)', () => {
     const pp = compte('ADHERENT_PERSONNE_PHYSIQUE');
     expect(peut(pp, 'oph')).toBe(false);
     expect(peut(pp, 'rapports')).toBe(false);
-    expect(peut(pp, 'cotisations')).toBe(true);
   });
 });
 
